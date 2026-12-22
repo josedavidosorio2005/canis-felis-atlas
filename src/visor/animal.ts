@@ -147,8 +147,8 @@ export class Animal {
       for (const m of [...g.mallas, ...g.ids, ...g.rx]) { const { pase, lado } = m.userData as { pase: number; lado: number }; m.visible = pase === 5 ? hay[lado][0] && this.peludo : pase === 4 ? hay[lado][0] || hay[lado][1] : pase === 0 ? hay[lado][0] : hay[lado][1]; }
     }
   }
-  /** window along the body for a whole system: what lies outside is not even sent to be drawn */
-  ventana(g: Grupo, a: number, b: number) { (g.juego.propios.uZona.value as Vector2).set(a, b); for (const f of g.franjas) asomar(f, a, b); }
+  /** window along the body for a whole system: what lies outside is not even sent to be drawn. Tubes swell when drawn, hence the margin */
+  ventana(g: Grupo, a: number, b: number) { (g.juego.propios.uZona.value as Vector2).set(a, b); for (const f of g.franjas) asomar(f, a - 0.1, b + 0.1); }
   /** thinner hair, for a device that cannot keep the pace */
   static ralear() {
     capasPelo = Math.round(capasPelo * 0.65);
