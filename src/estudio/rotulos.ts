@@ -3,18 +3,20 @@ import { effect, signal } from '@preact/signals';
 import type { Visto } from '../visor/visor';
 import { visor } from './escena';
 import * as E from './estado';
-import { FICHAS } from './fichas';
+import { FICHAS, GRUPOS } from './fichas';
 
 export interface Rotulo { clave: string; t: string; sel: E.Sel; x: number; y: number; ax: number; ay: number; lado: 'i' | 'd'; /** width of the text */ an: number; /** in two lines */ doble?: boolean; /** over the model */ sobre?: boolean }
 export const lista = signal<Rotulo[]>([]);
 export const visibles = signal(false);
 
-/** parts in series get one common name while many of them are in view */
-const SERIES: [RegExp, string][] = [
+/** parts in series get one common name while many of them are in view. The bones of the head have their own once they fill enough of the picture (last number) */
+interface Serie { es: RegExp; n: string; todo?: string; cerca?: number }
+const SERIES: Serie[] = ([
+  [new RegExp(`^(${GRUPOS.cranium.join('|')})$`), FICHAS.cranium.n, 'cranium', 0.045], [/^d[ul]_/, 'Dientes', undefined, 0.03],
   [/^rib\d/, 'Costillas'], [/^cc\d/, 'Cartílagos costales'], [/^c[3-7]$/, 'Vértebras cervicales'], [/^t\d/, 'Vértebras torácicas'], [/^l\d/, 'Vértebras lumbares'], [/^cd\d/, 'Vértebras caudales'], [/^st\d/, 'Esternón'],
-  [/^carp_/, 'Huesos del carpo'], [/^mc\d/, 'Metacarpianos'], [/^f[pmd]\d/, 'Falanges de la mano'], [/^tars_/, 'Huesos del tarso'], [/^mt\d/, 'Metatarsianos'], [/^h[pmd]\d/, 'Falanges del pie'], [/^d[ul]_/, 'Dientes'],
+  [/^carp_/, 'Huesos del carpo'], [/^mc\d/, 'Metacarpianos'], [/^f[pmd]\d/, 'Falanges de la mano'], [/^tars_/, 'Huesos del tarso'], [/^mt\d/, 'Metatarsianos'], [/^h[pmd]\d/, 'Falanges del pie'],
   [/^pulmo_sin/, 'Pulmón izquierdo'], [/^pulmo_dex/, 'Pulmón derecho'],
-];
+] as [RegExp, string, string?, number?][]).map(([es, n, todo, cerca]) => ({ es, n, todo, cerca }));
 
 /** width of a name in the typeface of the labels */
 const lapiz = document.createElement('canvas').getContext('2d');
@@ -37,16 +39,17 @@ const ALTO = 29, ALTO2 = 45;
 function colocar(v: Visto[], w: number, h: number): Rotulo[] {
   const m = visor.margen, lado = canto(w), pie = ocupado('.pie:not(.segundo)'), brujula = ocupado('.brujula');
   // one entry per name, on its largest piece
-  const cuenta = new Map<string, number>();
-  const serieDe = (id: string) => SERIES.find(([r]) => r.test(id))?.[1];
-  for (const x of v) { const s = serieDe(x.ref.id); if (s) cuenta.set(x.especie + s, (cuenta.get(x.especie + s) ?? 0) + 1); }
+  const cuenta = new Map<string, { k: number; area: number }>();
+  const serieDe = (id: string) => SERIES.find((s) => s.es.test(id));
+  for (const x of v) { const s = serieDe(x.ref.id); if (!s) continue; const c = cuenta.get(x.especie + s.n) ?? { k: 0, area: 0 }; c.k++; c.area += x.n; cuenta.set(x.especie + s.n, c); }
+  const juntas = (e: string, s: Serie) => { const c = cuenta.get(e + s.n)!; return c.k > 3 && c.area < (s.cerca ?? 9); };
   const por = new Map<string, Visto & { t: string }>();
   for (const x of v) {
     if (x.ref.id === 'cutis' || x.n < 0.00025) continue;
-    const s = serieDe(x.ref.id), t = s && cuenta.get(x.especie + s)! > 3 ? s : FICHAS[x.ref.id]?.n;
+    const s = serieDe(x.ref.id), una = s && juntas(x.especie, s), t = una ? s.n : FICHAS[x.ref.id]?.n;
     if (!t) continue;
     const k = x.especie + t, b = por.get(k);
-    if (!b || b.n < x.n) por.set(k, { ...x, t: t.replace(/ \([^)]*\)/, '') });
+    if (!b || b.n < x.n) por.set(k, { ...x, ref: una && s.todo ? { id: s.todo, lado: 'i' } : x.ref, t: t.replace(/ \([^)]*\)/, '') });
   }
   const orden = [...por.values()].sort((a, b) => b.n - a.n);
   const hacer = (q: Visto & { t: string }, x: number, y: number, lado: 'i' | 'd'): Rotulo => ({ clave: q.especie + q.t, t: q.t, sel: { especie: q.especie, ...q.ref }, x, y, ax: q.x, ay: q.y, lado, an: ancho(q.t) });

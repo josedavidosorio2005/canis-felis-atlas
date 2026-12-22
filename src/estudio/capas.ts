@@ -23,6 +23,9 @@ export function capaDe(id: string, s: Sistema): Capa {
 /** system of the model that holds each layer */
 export const SISTEMA: Record<Capa, Sistema> = { piel: 'piel', musculo: 'musculo', ligamento: 'musculo', hueso: 'hueso', nervio: 'nervio', vaso: 'vaso', organo: 'organo', linfa: 'organo', encefalo: 'encefalo' };
 
+/** bones that lie inside others */
+export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer']);
+
 /** steps of the dissection slider */
 export const PLANOS = ['Piel', 'Cutáneos', 'Superficiales', 'Medios', 'Profundos', 'Esqueleto'] as const;
 

@@ -19,10 +19,11 @@ const alta = (id, f) => {
   f.c = f.c.filter(([, t]) => t && t !== '—');
   fichas[id] = f;
 };
-// serial parts share one text: {n} number, {m} next, {l} previous
+// serial parts share one text: {n} number, {m} next, {l} previous, {r} number in the Latin name
+const romano = (n) => 'X'.repeat(n / 10) + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n % 10];
 const serie = (t, id) => {
   const n = Number(id.match(/\d+$/)?.[0] ?? 0);
-  return t.replaceAll('{n}', n).replaceAll('{m}', n + 1).replaceAll('{l}', n - 1);
+  return t.replaceAll('{n}', n).replaceAll('{m}', n + 1).replaceAll('{l}', n - 1).replaceAll('{r}', romano(n));
 };
 
 for (const [g, ids, n, la, r, tipo, desc, art, cl, df] of leer('huesos'))
@@ -31,7 +32,7 @@ for (const [g, ids, n, la, r, tipo, desc, art, cl, df] of leer('huesos'))
     alta(id, { n: s(n), la: s(la), g, r, c: [['Tipo', tipo], ['Descripción', s(desc)], ['Se articula con', s(art)]], cl: s(cl), df: s(df ?? '') });
   }
 for (const [g, id, n, la, r, , o, i, v, a, cl, df, ho, hi, ne] of leer('musculos')) {
-  const l = (t) => (t ?? '').split(' ').filter(Boolean);
+  const l = (t) => (t ?? '').split(' ').filter((x) => x && x[0] !== '~'); // ~ only guides the model: the muscle ends in soft tissue there
   alta(id, { n, la, g, r, c: [['Origen', o], ['Inserción', i], ['Inervación', v], ['Acción', a]], cl, df, o: l(ho), i: l(hi), v: l(ne) });
 }
 for (const [g, id, n, la, r, o, t, m, s, cl, df] of leer('nervios')) alta(id, { n, la, g, r, c: [['Origen', o], ['Recorrido', t], ['Motor', m], ['Sensitivo', s]], cl, df });

@@ -105,7 +105,7 @@ input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .rama > .lista { margin-left: 24px; }
 .parte { display: block; width: 100%; padding: 7px 10px; border-radius: 8px; line-height: 1.22; min-height: 44px; }
 .parte span { display: block; } .parte em { font: italic 400 15.5px/1.2 var(--nombre); color: var(--suave); } .parte small { display: block; color: var(--suave); font-size: 15px; }
-@media (hover: hover) { button.parte:hover { background: var(--alto); } }
+@media (hover: hover) { button.parte:not([aria-current]):hover { background: var(--alto); } }
 .parte[aria-current] { background: var(--activo); color: var(--sobre); } .parte[aria-current] em, .parte[aria-current] small { color: inherit; opacity: .8; }
 
 /* ---- lessons ---- */
@@ -238,7 +238,8 @@ progress { appearance: none; -webkit-appearance: none; width: 100%; height: 5px;
 @media (hover: hover) { .rotulo:hover span { background: var(--activo); color: var(--sobre); text-shadow: none; } }
 .puntos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .punto { position: absolute; left: 0; top: 0; opacity: 0; } .punto i { position: absolute; width: 11px; height: 11px; margin: -5.500px; border-radius: 50%; background: #f2c84b; box-shadow: 0 0 0 2px #14302f; }
-.punto span { position: absolute; left: 10px; top: -13px; line-height: 26px; padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 86%, transparent); white-space: nowrap; font-weight: 500; font-size: 15.5px; }
+.punto u { position: absolute; left: 0; top: -.75px; height: 1.5px; width: 0; background: #f2c84b; transform-origin: 0 50%; }
+.punto span { position: absolute; left: 0; top: 0; transform: translate(10px, -13px); line-height: 26px; padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 86%, transparent); white-space: nowrap; font-weight: 500; font-size: 15.5px; }
 .aviso { position: fixed; left: 50%; top: 74px; transform: translate(-50%, -12px); background: var(--activo); color: var(--sobre); padding: 9px 16px; border-radius: 10px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 20; box-shadow: var(--sombra); max-width: calc(100vw - 32px); text-align: center; } .aviso.ver { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---- pyramid: only the four views on black ---- */
@@ -249,7 +250,9 @@ progress { appearance: none; -webkit-appearance: none; width: 100%; height: 5px;
 /* ---- about ---- */
 dialog { border: 1px solid var(--linea); border-radius: 16px; background: var(--panel); color: var(--texto); padding: 0; width: min(720px, calc(100vw - 24px)); max-height: min(86vh, 900px); box-shadow: var(--sombra); }
 dialog::backdrop { background: rgb(3 18 19 / .62); } dialog > div { padding: 26px 28px 30px; position: relative; } dialog h2 { font-size: 30px; margin-bottom: 8px; } dialog h3 { font: 600 20px/1.2 var(--nombre); margin-top: 26px; }
-dialog p { max-width: 66ch; } dialog p + p { margin-top: 8px; } dialog ul { display: grid; gap: 8px; padding-left: 18px; list-style: disc; max-width: 68ch; } dialog .creditos + p { margin-top: 14px; }
+dialog p { max-width: 66ch; } dialog p + p { margin-top: 8px; } dialog ul { display: grid; gap: 8px; padding-left: 18px; list-style: disc; max-width: 68ch; } dialog ul + p { margin-top: 14px; }
+/* stays in reach while the text scrolls */
+dialog .cerrar { position: sticky; top: 10px; margin: -16px -18px -28px auto; background: var(--panel); }
 .teclas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 24px; margin-top: 14px; } .teclas > div { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border: 0; } .teclas dt { min-width: 66px; }
 kbd { font: 500 15px/1 var(--texto-f); border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 6px; padding: 3px 8px; background: var(--alto); white-space: nowrap; }
 
@@ -272,7 +275,7 @@ kbd { font: 500 15px/1 var(--texto-f); border: 1px solid var(--linea); border-bo
   .hondura { right: 6px; top: 8px; height: min(44%, 250px); min-height: 176px; width: 112px; padding: 14px 0; } 
   .herramientas { bottom: 8px; width: calc(100% - 16px); max-width: none; } .fila { justify-content: safe center; } .fila button { font-size: 14px; } .ajuste { padding: 8px 10px; }
   .arriba { top: 10px; left: 10px; transform: none; max-width: calc(100% - 76px); padding-left: 12px; gap: 8px; } .cargando { bottom: 84px; } .punto span { font-size: 15px; }
-  dialog > div { padding: 22px 18px 26px; }
+  dialog > div { padding: 22px 18px 26px; } dialog .cerrar { margin: -12px -8px -32px auto; }
 }
 @media (max-width: 999px) and (max-height: 520px) { .barra h1 { display: none; } .barra { flex-wrap: nowrap; } .barra > .opciones { order: 1; flex: 0 1 auto; } .hoja, .panel.hoja, .panel.con-leccion { width: min(420px, 60%); justify-self: end; max-height: 100%; height: 100%; border-radius: 0; } .app:has(.hoja) .hondura { display: none; } .extendida .ficha { height: 100%; max-height: 100%; } .riel button { min-height: 40px; flex-direction: row; } .hondura { height: 60%; min-height: 130px; } .brujula { display: none; } }
 @keyframes subir { from { transform: translateY(28px); opacity: 0; } }

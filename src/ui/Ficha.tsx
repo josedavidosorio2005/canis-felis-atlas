@@ -1,9 +1,9 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { CAPAS } from '../estudio/capas';
-import { centrar, enPuesto, irA, margenDe, verInervados, verInserciones } from '../estudio/escena';
+import { centrar, enPuesto, irA, margenDe, verAccidentes, verInervados, verInserciones } from '../estudio/escena';
 import * as E from '../estudio/estado';
-import { ACCIDENTES, accidentesDe, FICHAS, musculosDe, nacenEn, terminanEn } from '../estudio/fichas';
+import { ACCIDENTES, accidentesDe, FICHAS, grupoDe, GRUPOS, musculosDe, nacenEn, terminanEn } from '../estudio/fichas';
 import { leccion } from '../estudio/guia';
 import { estaMarcada, marcarParte, notas } from '../estudio/memoria';
 import { decir, hayVoz } from '../estudio/voz';
@@ -59,7 +59,7 @@ function Contenido({ id }: { id: string }) {
   const inerva = capa === 'nervio' ? musculosDe(id).filter(E.existe) : [];
   const huesos = [...new Set([...(f.o ?? []), ...(f.i ?? [])])].filter(E.existe), nervios = (f.v ?? []).filter(E.existe);
   const nacen = capa === 'hueso' ? nacenEn(id).filter(E.existe) : [], terminan = capa === 'hueso' ? terminanEn(id).filter(E.existe) : [];
-  const acc = accidentesDe(id), otra = E.quien.value === 'ambos' ? null : E.quien.value === 'perro' ? 'gato' : 'perro';
+  const grupo = grupoDe(id), acc = accidentesDe(id), otra = E.quien.value === 'ambos' ? null : E.quien.value === 'perro' ? 'gato' : 'perro';
   return (
     <>
       <dl>{f.c.map(([k, t]) => <div key={k} class={E.inserciones.value ? (k === 'Origen' ? 'rojo' : k === 'Inserción' ? 'azul' : '') : ''}><dt>{k}</dt><dd>{t}</dd></div>)}</dl>
@@ -77,6 +77,8 @@ function Contenido({ id }: { id: string }) {
           {otra && !leccion.value && (!E.indices.value[otra] || E.ids.value[otra].has(id)) && <button class="enlace" onClick={() => { E.quien.value = 'ambos'; E.atraves.value = true; enPuesto(() => requestAnimationFrame(() => centrar(id, E.sel.value?.lado ?? 'i', margenDe(id)))); }}>Verla en las dos especies</button>}
         </section>
       )}
+      {GRUPOS[id] && <Relacion t="Huesos que lo forman" l={GRUPOS[id].filter(E.existe)} todos />}
+      {grupo && <Relacion t="Forma parte de" l={[grupo]} />}
       <Relacion t="Nervio" l={nervios} />
       <Relacion t="Huesos donde se fija" l={huesos} />
       <Relacion t="Músculos que inerva" l={inerva} />
@@ -85,7 +87,7 @@ function Contenido({ id }: { id: string }) {
       {acc.length > 0 && (
         <section>
           <h3>Accidentes óseos</h3>
-          <button class="ancho" aria-pressed={E.accidentes.value === id} onClick={() => { const on = E.accidentes.value === id; E.accidentes.value = on ? null : id; if (!on) { E.atraves.value = true; centrar(id, E.sel.value?.lado ?? 'i', margenDe(id)); } }}><I.Rotulos />{E.accidentes.value === id ? 'Quitar los puntos del modelo' : 'Señalarlos en el modelo'}</button>
+          <button class="ancho" aria-pressed={E.accidentes.value === id} onClick={() => { if (E.accidentes.value === id) E.accidentes.value = null; else verAccidentes(id); }}><I.Rotulos />{E.accidentes.value === id ? 'Quitar los puntos del modelo' : 'Señalarlos en el modelo'}</button>
           <dl class="accidentes">{acc.map((a) => <div key={a}><dt>{ACCIDENTES[a].n} <i lang="la">{ACCIDENTES[a].la}</i></dt><dd>{ACCIDENTES[a].t}</dd></div>)}</dl>
         </section>
       )}
@@ -93,8 +95,8 @@ function Contenido({ id }: { id: string }) {
     </>
   );
 }
-function Relacion({ t, l }: { t: string; l: string[] }) {
-  const todas = useSignal(false);
+function Relacion({ t, l, todos }: { t: string; l: string[]; todos?: boolean }) {
+  const todas = useSignal(!!todos);
   if (!l.length) return null;
   const v = todas.value || l.length <= 8 ? l : l.slice(0, 7);
   return (

@@ -24,6 +24,12 @@ export const nombre = (id: string) => FICHAS[id]?.n ?? id;
 export const latin = (id: string) => FICHAS[id]?.la ?? '';
 export const campo = (id: string, k: string) => FICHAS[id]?.c.find((c) => c[0] === k)?.[1];
 
+/** parts that can also be chosen as one: the skull and its bones, which are listed under it */
+export const GRUPOS: Record<string, string[]> = { cranium: Object.keys(FICHAS).filter((id) => id !== 'cranium' && FICHAS[id].g === FICHAS.cranium.g) };
+/** the same list with each group replaced by its parts */
+export const abrir = (l: Iterable<string>) => [...l].flatMap((id) => GRUPOS[id] ?? [id]);
+export const grupoDe = (id: string) => Object.keys(GRUPOS).find((g) => GRUPOS[g].includes(id));
+
 const regiones = new Map<string, Region[]>();
 export function enRegion(id: string, r: Region | null): boolean {
   if (!r) return true;
@@ -45,9 +51,10 @@ const RAMAS: Record<string, string[]> = {
   n_facialis: ['n_facialis_buccalis_dorsalis', 'n_facialis_buccalis_ventralis', 'n_auriculopalpebralis', 'n_auricularis_caudalis'], n_mandibularis: ['nn_masticatorii'], n_trigeminus: ['n_mandibularis', 'nn_masticatorii'], n_pudendus: ['n_rectalis_caudalis'],
 };
 export const musculosDe = (nervio: string) => [...new Set([nervio, ...(RAMAS[nervio] ?? [])].flatMap((n) => INERVA.get(n) ?? []))];
-export const nacenEn = (hueso: string) => ORIGEN.get(hueso) ?? [];
-export const terminanEn = (hueso: string) => INSERCION.get(hueso) ?? [];
-export const accidentesDe = (hueso: string) => Object.entries(ACCIDENTES).filter(([, a]) => a.h === hueso).map(([id]) => id);
+const deTodos = (m: Map<string, string[]>, id: string) => [...new Set(abrir([id]).flatMap((x) => m.get(x) ?? []))];
+export const nacenEn = (hueso: string) => deTodos(ORIGEN, hueso);
+export const terminanEn = (hueso: string) => deTodos(INSERCION, hueso);
+export const accidentesDe = (hueso: string) => { const l = abrir([hueso]); return Object.entries(ACCIDENTES).filter(([, a]) => l.includes(a.h)).map(([id]) => id); };
 
 // ---- search ---------------------------------------------------------------------------------------------------------------
 const plano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

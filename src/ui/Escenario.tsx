@@ -126,12 +126,12 @@ function Puntos() {
   useEffect(() => {
     if (!visor) return;
     const n = ref.current ? [...ref.current.children] as HTMLElement[] : [];
-    visor.etiquetas = l.map((p, i) => ({ el: n[i], especie: p.especie, punto: p.punto, normal: p.normal })).filter((e) => e.el);
+    visor.etiquetas = l.map((p, i) => ({ el: n[i], especie: p.especie, punto: p.punto, normal: p.normal, medio: p.medio })).filter((e) => e.el);
     visor.pedir();
     return () => { visor.etiquetas = []; };
   }, [l]);
   if (!l.length) return null;
-  return <div class="puntos" ref={ref}>{l.map((p) => <div class="punto" key={p.especie + p.id}><i /><span>{p.n}</span></div>)}</div>;
+  return <div class="puntos" ref={ref}>{l.map((p) => <div class="punto" key={p.especie + p.id}><u /><i /><span>{p.n}</span></div>)}</div>;
 }
 function Etiqueta() {
   const p = raton.value, e = E.encima.value;

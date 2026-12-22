@@ -1,11 +1,12 @@
-"""Step 0. Downloads the ten source models (Creative Commons, see CREDITOS.md) from the Objaverse mirror of Sketchfab and splits the two cat models
+"""Step 0. Downloads the thirteen source models (Creative Commons, see CREDITOS.md) from the Objaverse mirror of Sketchfab and splits the two cat models
 into loose pieces: cat_comps.pkl (all of them) and cat_mus.pkl (those of the ecorche that are not bones). Usage: python sources.py"""
 import gzip, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from common import *
 HUB = 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/'
 MODELS = ('65a6c5db1c4c477aba475af5d86d59a5', '521b1285f5344a61a017efef825ac147', 'af801a08ba7d4ac88fe7b71c92de0032', 'b420c41229744917a0ad3bbf8204337b', 'dd09806754c34918b883dd1338021ecb',
-          'a5d0bb8f55dc4f49b103cd20d65e0b17', '4c08824eb4914ff4b6e71b4dc2ba080e', 'ab92a2a9d9024447b0ed4c080ad17106', 'acb173cf049448d4ae927ddea2a89753', 'd897279031194df28f3baa1e1f5fbef8')
+          'a5d0bb8f55dc4f49b103cd20d65e0b17', '4c08824eb4914ff4b6e71b4dc2ba080e', 'ab92a2a9d9024447b0ed4c080ad17106', 'acb173cf049448d4ae927ddea2a89753', 'd897279031194df28f3baa1e1f5fbef8',
+          '023e49c605fb4308ba1a240361e15c3e', '1254ff5a110a45299b39a9469f565ea3', '143a5bbce9f448e0bf6d77a0b2e3ae96')                # skull of the dog, skull and jaw of the cat
 
 def fetch(u, out):
     if os.path.exists(out): return

@@ -1,7 +1,33 @@
-"""Bony landmarks: every label is located by a geometric rule evaluated on each species."""
+"""Bony landmarks: every label is located by a geometric rule evaluated on each species; those of the head are carried to the real skull and seated on its bones."""
 from fibres import *
 from nervous_build import species
 from body import vec
+from skull_fit import Fit, SIZE, to_head, to_world, PLATE, scene, shoot
+TEXT = [l.rstrip('\n').split('|') for l in open(os.path.join(os.path.dirname(__file__), '..', 'content', 'accidentes.txt'), encoding='utf8') if l.strip() and l[0] != '#']
+# those that are read straight from the scans: (a, d), or (a, 1 = from above, -1 = from below, l)
+SEEN = dict(perro=dict(pr_paracond=(-73., -30.5), pr_retroart=(-43.4, -26.6), meato=(-60.8, -17.), can_optico=(-23.6, -3.8), fis_orbit=(-29.4, -8.4), for_alar=(-28., -12.8), for_oval=(-41.6, -15.2, 16.4), fis_palat=(80.5, -1, 5.5), cr_sagital=(-47., 1, 1.), bulla=(-60., -1, 18.), for_infraorb=(47.2, -3.), m_ment=(73.4, -53.4), m_fosa=(-12., -27.), m_cond=(-38., -20.4), seno_front=(-8., 1, 9.)),
+            gato=dict(pr_paracond=(-31.5, -11.2), pr_retroart=(-12.3, -8.), meato=(-20.4, -7.), can_optico=(-3.3, .8), fis_orbit=(-6., -1.3), for_alar=(-9.3, -3.), for_oval=(-12.3, -4.5, 11.2), fis_palat=(33.4, -1, 2.2), cr_sagital=(-28., 1, 1.), bulla=(-20., -1, 12.), for_infraorb=(25.2, 1.2), m_ment=(28.8, -18.8), m_fosa=(-1.5, -8.5), m_cond=(-10.6, -5.6), m_ang=(-12.2, -14.4), m_coron=(-5.4, 4.6), seno_front=(1., 1, 5.)))
+def on_skull(sp, L):
+    """the marks of the head on the bones of the scan"""
+    NV, GG, eye, _ = load('nerves.pkl')[sp]; F = Fit(sp, NV, eye); H = lambda v: to_head(sp, np.atleast_2d(v), F.h.R); e = SIZE[sp]; host = {t[0]: t[1] for t in TEXT}; out = {k: v for k, v in L.items() if not k.startswith('o_') and k != 'paladar'}; face = {}
+    for n in set(host.values()) & set(F.bones): q = F.bones[n]; X = H(q['v']); ok = (q['flag'] < .25) | (q['flag'].min() > .25); face[n] = X[ok], to_head_dir(X[ok], q['n'][ok], F.h.R, sp)
+    def seat(k, X, w=(1, 1, 1), up=None):
+        V, N = face[host[k]]; d = np.linalg.norm((V - X) * w, axis=1)
+        if up is not None: d = d + 1e3 * ((N * up).sum(1) < .3)
+        i = d.argmin(); return to_world(sp, (V[i] + N[i] * .8 * e)[None], F.h.R)[0]
+    for k, b in host.items():
+        if b not in face or k in SEEN[sp]: continue
+        if k in out: out[k] = seat(k, H(F(np.asarray(L[k], float)[None], b != 'frontale'))[0])
+    for k, q in SEEN[sp].items():
+        V, N = face[host[k]]
+        if k in ('can_optico', 'fis_orbit', 'for_alar'): f = F.bones[host[k]]; g = f['f'][(f['flag'][f['f']] < .5).all(1)]; l = shoot(scene([H(f['v'])[g]]), np.array([[*q, .05]]), np.array([[0, 0, 1.]]))[0]; out[k] = seat(k, np.array([*q, l]))
+        elif len(q) == 2: m = N[:, 2] > -.2; l = V[m][np.linalg.norm(V[m][:, :2] - q, axis=1) < 2.2 * e][:, 2]; out[k] = seat(k, np.array([*q, l.max() if len(l) else 20 * e]), (1, 1, .25), (0, 0, 1) if k[:3] in ('mea', 'for', 'm_m') else None)
+        elif abs(q[1]) == 1: out[k] = seat(k, np.array([q[0], q[1] * 70 * e, q[2]]), (1, .05, 1), (0, q[1], 0))
+        else: out[k] = seat(k, np.array(q))
+    X = lambda *q: np.array(q, float); bs, bn = face['basisphenoidale']; q = F.bones['basisphenoidale']; I = H(q['v'][q['flag'] > .5]); i = I[(np.abs(I[:, 2]) < 2 * e)]; hy = H(F.h.brain['hypophysis'][0]).mean(0) * [1, 1, 0]; top = i[np.linalg.norm(i[:, :1] - hy[:1], axis=1) < 3 * e]; out['silla'] = to_world(sp, X(hy[0], top[:, 1].max() + .4 * e if len(top) else hy[1], 0)[None], F.h.R)[0]
+    out['lam_cribosa'] = to_world(sp, X(PLATE[sp] + .5 * e, H(F.h.brain['bulbus_olfactorius'][0])[:, 1].mean(), 2.6 * e)[None], F.h.R)[0]; V, N = face['pars_petrosa']; i = np.lexsort((V[:, 2] + 0 * V[:, 0],))[:1]; m = N[:, 2] < -.6; c = V[m].mean(0); out['poro_int'] = to_world(sp, (V[m][np.linalg.norm(V[m] - c, axis=1).argmin()] - [0, 0, .4 * e])[None], F.h.R)[0]
+    V, N = face['pterygoideum']; out['hamulo'] = to_world(sp, V[(V @ [-.35, -1, 0]).argmax()][None], F.h.R)[0]; c = H(out['m_cond'])[0]; out['fosa_mand'] = seat('fosa_mand', c + [1.5 * e, 9 * e, 0], (1, 1, 1), (0, -1, 0)); out['for_magnum'] = F.h.inside['mouth']; ey = F.eye(); out['orbita'] = ey['c'] + ey['A'][2] * ey['r'] * .2; return out
+def to_head_dir(X, n, R, sp): d = to_head(sp, to_world(sp, X, R) + n * 1e-3, R) - X; return d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-12)
 def marks(sp):
     b, B, M, eye = species(sp); H, BX = b.H, b.BX; mm = b.mm; u = b.u; NRM = {}; T_ = {}; NV = load('nerves.pkl')[sp][0]
     def snap(n, p, d=None, off=.6):
@@ -23,5 +49,7 @@ def marks(sp):
         fe_cab=fh, fe_cue=P('femur', .055, 'cr'), fe_tma=E('femur', 'la+do', y=(.8, 1)), fe_tme=P('femur', .17, 'me+ca'), fe_tro=E('femur', 'cr', y=(0, .16)), fe_cla=E('femur', 'ca+ve', x=(.62, 1), y=(0, .15)), fe_cme=E('femur', 'ca+ve', x=(0, .38), y=(0, .15)), ti_tub=E('tibia', 'cr', y=(.82, .97)), ti_cre=P('tibia', .17, 'cr'), ti_mes=E('tibia', 'do'), ti_cla=E('tibia', 'la', y=(.88, 1)), ti_mal=E('tibia', 'me+ve', y=(0, .1)), fi_cab=E('fibula', 'do'), fi_mal=E('fibula', 've'), ca_tub=E('calcaneus', 'ca+do'), ta_tro=E('talus', 'do'))
     L['hu_surco'] = snap('humerus', .5 * (L['hu_tma'] + L['hu_tme']) + mm(0, -2, 3), 'cr'); L['fe_fos'] = snap('femur', .64 * L['fe_tma'] + .36 * L['fe_tme'] + mm(0, -1, 0), 'ca'); L['fe_int'] = snap('femur', .5 * (L['fe_cla'] + L['fe_cme']) + mm(0, 1, 4)); return {k: np.asarray(v, float) for k, v in L.items()}
 if __name__ == '__main__':
-    R = {sp: marks(sp) for sp in ('gato', 'perro')}; save(R, 'landmarks.pkl'); ids = [l.split('|')[0] for l in open(os.path.join(os.path.dirname(__file__), '..', 'content', 'accidentes.txt'), encoding='utf8') if l[0] != '#']; print(len(ids), set(ids) ^ set(R['gato']))
+    R = {}
+    for sp in ('gato', 'perro'): R[sp] = on_skull(sp, marks(sp))
+    save(R, 'landmarks.pkl'); ids = [t[0] for t in TEXT]; print(len(ids), set(ids) ^ set(R['gato']))
     for sp, u in (('gato', 1 / 140), ('perro', 1.8)): json.dump({k: v.tolist() for k, v in R[sp].items()}, open(W(f'lab/lm_{sp}.json'), 'w'))

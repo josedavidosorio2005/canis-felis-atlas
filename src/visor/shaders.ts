@@ -38,7 +38,7 @@ void main(){
   if (uPase == 3) ok = ok && est.x > .05;
   if (!ok) { gl_Position = vec4(2., 2., 2., 1.); return; }
   #ifdef TUBO
-  vec3 n = aNor; vec3 p = aPos.xyz + n * (aTub.y * uInfla + est.y * min(aTub.y * .55, .011 * uEsc)); vTub = aTub; vF = vec3(0.); vA = vec2(0., 1.);
+  vec3 n = aNor; vec3 p = aPos.xyz + n * (aTub.y * uInfla + est.y * min(aTub.y * .55, .0016 * length((viewMatrix * modelMatrix * vec4(aPos.xyz, 1.)).xyz))); vTub = aTub; vF = vec3(0.); vA = vec2(0., 1.);
   #else
   vec3 n = octD(aNor / 32767.); vec3 p = uO + aPos.xyz * uE;
   vF = mat3(modelMatrix) * octD(aExt.xy / 127.); vA = aExt.zw / 127.;
@@ -86,6 +86,7 @@ void main(){
   #ifdef HUESO
   // cortical shell: longer path where the surface is seen edge-on, which draws the cortices as on a real plate
   float c = abs(dot(normalize(vN), normalize(cameraPosition - vW))); float cor = min(.0105 * uEsc / max(c, .03), .085 * uEsc) * step(.05, vEst.x);
+  cor *= 1. - smoothstep(.0, .05, vA.x); // the inner table of the skull has a wall of its own
   sal = vec4(0., g + cor * min(vRx.y * 8., 3.4), 0., 1.);
   #else
   sal = vec4(g, 0., 0., 1.);

@@ -1,20 +1,27 @@
 # id|hueso|nombre|latín|texto
-occ_prot|cranium|Protuberancia occipital externa|Protuberantia occipitalis externa|Punto palpable en la nuca: marca la línea media para la punción de la cisterna magna.
-occ_cond|cranium|Cóndilo occipital|Condylus occipitalis|Se articula con el atlas; permite asentir con la cabeza.
-for_magnum|cranium|Agujero magno|Foramen magnum|Paso de la médula oblongada, que continúa como médula espinal.
-cr_sagital|cranium|Cresta sagital externa|Crista sagittalis externa|Aumenta el origen del músculo temporal; muy alta en perros de cabeza potente.
-o_parietal|cranium|Hueso parietal|Os parietale|Techo caudal de la bóveda craneal, bajo el músculo temporal.
-o_frontal|cranium|Hueso frontal|Os frontale|Contiene el seno frontal; se trepana por encima de la línea entre las órbitas.
-pr_zigfront|cranium|Apófisis cigomática del frontal|Processus zygomaticus|Límite dorsocaudal de la órbita. En carnívoros la completa el ligamento orbitario.
-o_nasal|cranium|Hueso nasal|Os nasale|Techo de la cavidad nasal.
-o_maxila|cranium|Maxilar|Maxilla|Aloja los dientes superiores; el PM4 superior tiene tres raíces y su absceso drena bajo el ojo.
-o_incisivo|cranium|Hueso incisivo|Os incisivum|Lleva los incisivos superiores.
-arco_zig|cranium|Arco cigomático|Arcus zygomaticus|Origen del masetero; protege la órbita y se palpa con facilidad.
-for_infraorb|cranium|Agujero infraorbitario|Foramen infraorbitale|Salida del nervio infraorbitario: lugar del bloqueo dental del maxilar.
-bulla|cranium|Bulla timpánica|Bulla tympanica|Pared del oído medio. Grande y tabicada en el gato; se abre en la osteotomía de bulla.
-meato|cranium|Meato acústico externo|Porus acusticus externus|Donde el conducto auditivo entra en el hueso temporal.
-orbita|cranium|Órbita|Orbita|Cavidad del ojo; su pared ventral es solo tejido blando.
-paladar|cranium|Hueso palatino|Os palatinum|Parte caudal del paladar duro.
+occ_prot|occipitale|Protuberancia occipital externa|Protuberantia occipitalis externa|Punto palpable en la nuca: marca la línea media para la punción de la cisterna magna.
+occ_cond|occipitale|Cóndilo occipital|Condylus occipitalis|Se articula con el atlas; permite asentir con la cabeza.
+for_magnum|occipitale|Agujero magno|Foramen magnum|Paso de la médula oblongada, que continúa como médula espinal.
+pr_paracond|occipitale|Apófisis paracondilar|Processus paracondylaris|Saliente ventral junto al cóndilo; en él nace el digástrico. En el gato es corto y se adosa a la bulla.
+cr_sagital|parietale|Cresta sagital externa|Crista sagittalis externa|Aumenta el origen del músculo temporal; muy alta en perros de cabeza potente.
+fosa_mand|temporale|Fosa mandibular|Fossa mandibularis|Superficie del temporal donde se articula el cóndilo de la mandíbula.
+pr_retroart|temporale|Apófisis retroarticular|Processus retroarticularis|Tope caudal de la articulación temporomandibular: impide que el cóndilo se luxe hacia atrás.
+seno_front|frontale|Seno frontal|Sinus frontalis|Cavidad con aire entre las dos láminas del hueso, encima del etmoides y del extremo rostral del encéfalo. El punto marca dónde se trepana; con el corte sagital se ve por dentro.
+pr_zigfront|frontale|Apófisis cigomática del frontal|Processus zygomaticus|Límite dorsocaudal de la órbita. En carnívoros lo completa el ligamento orbitario.
+arco_zig|zygomaticum|Arco cigomático|Arcus zygomaticus|Lo forman el cigomático y la apófisis cigomática del temporal. Origen del masetero; protege la órbita y se palpa con facilidad.
+for_infraorb|maxilla|Agujero infraorbitario|Foramen infraorbitale|Salida del nervio infraorbitario: lugar del bloqueo dental del maxilar.
+bulla|temporale|Bulla timpánica|Bulla tympanica|Pared del oído medio. Grande y tabicada en el gato; se abre en la osteotomía de bulla.
+meato|temporale|Meato acústico externo|Porus acusticus externus|Donde el conducto auditivo entra en el hueso temporal.
+poro_int|pars_petrosa|Poro acústico interno|Porus acusticus internus|Entrada de los nervios facial y vestibulococlear en la parte petrosa. Está en la cara interna: oculta el resto del cráneo para verlo.
+silla|basisphenoidale|Silla turca|Sella turcica|Aloja la hipófisis, en la cara interna del basiesfenoides.
+for_oval|basisphenoidale|Agujero oval|Foramen ovale|Salida del nervio mandibular hacia los músculos masticadores.
+for_alar|basisphenoidale|Agujero redondo|Foramen rotundum|Paso del nervio maxilar. En el perro se abre dentro del canal alar y el nervio sale por el agujero alar rostral.
+fis_orbit|basisphenoidale|Fisura orbitaria|Fissura orbitalis|Paso de los nervios oculomotor, troclear, abducente y oftálmico hacia la órbita.
+can_optico|praesphenoidale|Canal óptico|Canalis opticus|Paso del nervio óptico; está en el ala del preesfenoides.
+hamulo|pterygoideum|Hámulo pterigoideo|Hamulus pterygoideus|Gancho por el que gira el tendón del tensor del velo del paladar.
+lam_cribosa|ethmoidale|Lámina cribosa|Lamina cribrosa|Tabique perforado que separa la nariz del encéfalo: lo atraviesan los filetes del nervio olfatorio.
+fis_palat|incisivum|Fisura palatina|Fissura palatina|Abertura a cada lado de la línea media, detrás de los incisivos; por ella pasa el conducto incisivo.
+orbita|frontale|Órbita|Orbita|Cavidad del ojo, entre los huesos frontal, lagrimal, cigomático, palatino y esfenoides; su pared ventral es solo tejido blando.
 m_sinf|mandibula|Sínfisis mandibular|Symphysis mandibulae|Unión fibrosa de ambas mandíbulas; se separa con frecuencia en gatos caídos de altura.
 m_cuerpo|mandibula|Cuerpo de la mandíbula|Corpus mandibulae|Parte horizontal que lleva los dientes.
 m_ment|mandibula|Agujero mentoniano|Foramen mentale|Salida del nervio mentoniano: bloqueo de labio e incisivos inferiores.

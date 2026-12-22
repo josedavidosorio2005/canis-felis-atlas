@@ -1,7 +1,7 @@
 // Practice: find a part, name it, questions about its anatomy, and flashcards that come back when they are about to be forgotten.
 import { batch, computed, signal } from '@preact/signals';
 import type { Especie, Lado } from '../visor/tipos';
-import { capaDe, delSexo, REGIONES, type Capa, type Region } from './capas';
+import { capaDe, delSexo, DENTRO, REGIONES, type Capa, type Region } from './capas';
 import { centrar, irVista, margenDe, visor } from './escena';
 import * as E from './estado';
 import { ACCIDENTES, campo, enRegion, FICHAS, nombre } from './fichas';
@@ -48,7 +48,7 @@ const RONDA = 10;
 
 export function guionPara(id: string, resaltada: boolean): E.Guion {
   const c = E.capaPorId.value.get(id) ?? 'hueso', p = visor.animales[0]?.porId.get(id), sel = resaltada ? [id] : undefined;
-  if (c === 'hueso' || c === 'ligamento') return { capas: { hueso: resaltada && c === 'ligamento' ? 0.5 : 1, ligamento: c === 'ligamento' ? 1 : 0 }, sel, ten: 0.3 };
+  if (c === 'hueso' || c === 'ligamento') return { capas: { hueso: resaltada && c === 'ligamento' ? 0.5 : 1, ligamento: c === 'ligamento' ? 1 : 0 }, sel, velo: resaltada && DENTRO.has(id), ten: 0.3 };
   if (c === 'musculo') return { capas: { hueso: 1, musculo: 1 }, prof: p?.capa ?? 1, sel, velo: resaltada, ten: 0.3 };
   if (c === 'encefalo') return { capas: { encefalo: 1, hueso: 0.12 }, solo: ['cranium'], sel, velo: resaltada, ten: 0.3 };
   if (c === 'nervio' || c === 'vaso') return { capas: { hueso: 0.28, [c]: 1 }, sel, velo: resaltada, ten: 0.35 };
@@ -79,15 +79,18 @@ function teoria(id: string): Omit<Pregunta, 'id' | 'lado'> | null {
   }
   return malas.length < 3 ? null : { texto: `${n}. ${frase}`, resaltado: id, opciones: barajar([{ t: buena, ok: true }, ...malas]) };
 }
+const palabras = (t: string) => t.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
 function deAccidente(): Pregunta | null {
-  const l = Object.values(ACCIDENTES).filter((a) => E.ids.value[especie()].has(a.h) && enRegion(a.h, zona.value));
+  // a landmark that names its bone would give the answer away
+  const delata = (a: (typeof ACCIDENTES)[string]) => { const h = palabras(nombre(a.h)).filter((w) => w !== 'hueso').map((w) => w.slice(0, 6)); return palabras(`${a.n} ${a.la}`).some((w) => h.some((x) => w.startsWith(x))); };
+  const l = Object.values(ACCIDENTES).filter((a) => E.ids.value[especie()].has(a.h) && enRegion(a.h, zona.value) && !delata(a));
   if (!l.length) return null;
   const a = azar(l), otros = DE_OTROS(a.h, 3, (x) => E.capaPorId.value.get(x) === 'hueso' && FICHAS[x].n !== FICHAS[a.h].n);
   return otros.length < 3 ? null : { id: a.h, lado: 'i', texto: `¿En qué hueso está? ${a.n} (${a.la})`, opciones: barajar([{ t: nombre(a.h), ok: true }, ...otros.map((x) => ({ t: nombre(x), ok: false }))]) };
 }
 
 /** always inside another organ: they can be lit up, never touched */
-const NO_SE_TOCAN = new Set(['os_penis', 'vesica_fellea', 'rectus_medialis']);
+const NO_SE_TOCAN = new Set(['os_penis', 'vesica_fellea', 'rectus_medialis', ...DENTRO]);
 export function empezar(juego: Juego, lista?: string[]) {
   const pool = (lista ?? disponibles.value).filter((id) => juego !== 'encuentra' || !NO_SE_TOCAN.has(id));
   if (!pool.length) return;

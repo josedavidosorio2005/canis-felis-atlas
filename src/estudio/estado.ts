@@ -3,6 +3,7 @@ import { batch, computed, signal } from '@preact/signals';
 import type { Especie, Indice, Lado } from '../visor/tipos';
 import type { Corte, Estilo } from '../visor/visor';
 import { capaDe, delSexo, type Capa, type Region } from './capas';
+import { abrir, GRUPOS } from './fichas';
 
 export type Quien = Especie | 'ambos';
 export type Sexo = 'm' | 'h';
@@ -56,6 +57,8 @@ export interface Guion {
   solo?: string[];
   no?: string[];
   lado?: Lado;
+  /** parts seen on both sides although only `lado` is shown */
+  dos?: string[];
   /** what covers the highlighted parts becomes translucent */
   velo?: boolean;
   ten?: number;
@@ -68,13 +71,13 @@ export const marcas = signal<Marca[]>([]);
 
 /** loaded indices, so that the interface knows which parts exist in each species */
 export const indices = signal<Partial<Record<Especie, Indice>>>({});
-const idsDe = (i?: Indice) => new Set(i ? [...i.partes, ...i.nervios, ...i.ganglios, ...i.vasos].map((p) => p.id) : []);
+const idsDe = (i?: Indice) => new Set(i ? [...i.grupos, ...i.partes, ...i.nervios, ...i.ganglios, ...i.vasos].map((p) => p.id) : []);
 export const ids = computed<Record<Especie, Set<string>>>(() => ({ perro: idsDe(indices.value.perro), gato: idsDe(indices.value.gato) }));
 export const existe = (id: string) => especies.value.some((e) => ids.value[e].has(id)) && delSexo(id, sexo.value);
 export const capaPorId = computed(() => {
   const m = new Map<string, Capa>();
   for (const i of Object.values(indices.value)) {
-    for (const p of i.partes) m.set(p.id, capaDe(p.id, p.s));
+    for (const p of [...i.grupos, ...i.partes]) m.set(p.id, capaDe(p.id, p.s));
     for (const p of [...i.nervios, ...i.ganglios]) m.set(p.id, 'nervio');
     for (const p of i.vasos) m.set(p.id, 'vaso');
   }
@@ -132,14 +135,19 @@ export function ocultar(id: string) {
   recordar();
   batch(() => {
     ocultas.value = new Set([...ocultas.value, id]);
-    if (sel.value?.id === id) sel.value = null;
+    if (sel.value && [id, ...abrir([id])].includes(sel.value.id)) sel.value = null;
   });
 }
+/** the hidden parts without this one; a group that holds it is opened, and the parts of a group come back with it */
+function sinOcultar(id: string): Set<string> {
+  const suyas = new Set([id, ...abrir([id])]);
+  return new Set([...ocultas.value].flatMap((x) => (x !== id && GRUPOS[x]?.includes(id) ? GRUPOS[x] : [x])).filter((x) => !suyas.has(x)));
+}
+/** true when the part is on the list, by itself or with its group */
+export const estaEn = (l: ReadonlySet<string> | null, id: string) => { if (!l) return false; const t = new Set(abrir(l)); return abrir([id]).some((x) => t.has(x)); };
 export function mostrarOculta(id: string) {
   recordar();
-  const n = new Set(ocultas.value);
-  n.delete(id);
-  ocultas.value = n;
+  ocultas.value = sinOcultar(id);
 }
 export function aislar(lista: string[] | null) {
   recordar();
@@ -210,11 +218,7 @@ export function elegir(s: Sel | null, ver = false) {
     }
     sel.value = s;
     atraves.value = !!s && ver;
-    if (s && ocultas.value.has(s.id)) {
-      const n = new Set(ocultas.value);
-      n.delete(s.id);
-      ocultas.value = n;
-    }
-    if (s && solo.value && !solo.value.has(s.id)) { solo.value = null; contexto.value = false; }
+    if (s && estaEn(ocultas.value, s.id)) ocultas.value = sinOcultar(s.id);
+    if (s && solo.value && !estaEn(solo.value, s.id)) { solo.value = null; contexto.value = false; }
   });
 }

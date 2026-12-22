@@ -15,13 +15,28 @@ export interface Paso {
   vista?: 'izquierda' | 'derecha' | 'craneal' | 'caudal' | 'dorsal' | 'ventral' | 'tres';
   giro?: [number, number];
   lado?: Lado;
+  dos?: string[]; // parts seen on both sides although only `lado` is shown
   estilo?: 'real' | 'holo' | 'rayos';
   puntos?: string[]; // labelled landmarks
   velo?: boolean; // everything that is not selected becomes translucent
 }
 export interface Leccion { id: string; t: string; r: string; tema: string; especie?: Especie; pasos: Paso[] }
 
+const SUPERIORES = ['du_i1', 'du_i2', 'du_i3', 'du_c', 'du_p1', 'du_p2', 'du_p3', 'du_p4', 'du_m1', 'du_m2'], INFERIORES = ['dl_i1', 'dl_i2', 'dl_i3', 'dl_c', 'dl_p1', 'dl_p2', 'dl_p3', 'dl_p4', 'dl_m1', 'dl_m2', 'dl_m3'], CABEZA = ['cranium', 'mandibula', ...SUPERIORES, ...INFERIORES];
+
 export const LECCIONES: Leccion[] = [
+  {
+    id: 'craneo', t: 'El cráneo, hueso por hueso', r: 'Techo, cara, órbita, base y cavidad nasal, con la salida de cada nervio.', tema: 'Anatomía',
+    pasos: [
+      { t: 'El neurocráneo', x: 'Protege el encéfalo. Lo forman el occipital, los parietales, los frontales, los temporales, los dos esfenoides y el etmoides. En el gato joven se distingue además el interparietal.', capas: { hueso: 1 }, sel: ['occipitale', 'interparietale', 'parietale', 'frontale', 'temporale', 'basisphenoidale', 'praesphenoidale'], solo: [...CABEZA, 'c1', 'c2'], foco: ['cranium'], margen: 1.35, giro: [0.35, -0.15] },
+      { t: 'El viscerocráneo', x: 'Forma la cara: nasal, incisivo, maxilar, lagrimal, cigomático, palatino, pterigoides y vómer. Lleva los dientes superiores y rodea la cavidad nasal.', capas: { hueso: 1 }, sel: ['nasale', 'incisivum', 'maxilla', 'lacrimale', 'zygomaticum', 'palatinum', 'pterygoideum', 'vomer'], solo: [...CABEZA, 'c1', 'c2'], foco: ['cranium'], margen: 1.35, giro: [-0.5, -0.1] },
+      { t: 'La órbita', x: 'El frontal forma el techo, el lagrimal y el cigomático el borde rostral, y el palatino con los esfenoides el fondo. Por detrás, entre el frontal y el cigomático, solo la cierra un ligamento. Por eso un absceso detrás del ojo duele al abrir la boca: la mandíbula lo comprime.', capas: { hueso: 1 }, sel: ['frontale', 'lacrimale', 'zygomaticum', 'palatinum', 'praesphenoidale'], solo: ['cranium', ...SUPERIORES], puntos: ['pr_zigfront', 'can_optico'], foco: ['lacrimale', 'praesphenoidale'], margen: 2.6, giro: [-0.55, -0.1] },
+      { t: 'La salida de cada nervio', x: 'Canal óptico: nervio óptico. Fisura orbitaria: oculomotor, troclear, abducente y oftálmico. Agujero redondo: maxilar. Agujero oval: mandibular. Si fallan varios a la vez, busca la lesión donde pasan juntos.', capas: { hueso: 0.55, nervio: 1 }, solo: ['frontale', 'parietale', 'temporale', 'praesphenoidale', 'basisphenoidale', 'palatinum', 'pterygoideum', 'occipitale', 'n_opticus', 'n_oculomotorius', 'n_trochlearis', 'n_abducens', 'n_ophthalmicus', 'n_maxillaris', 'n_mandibularis', 'n_trigeminus', 'ggl_trigeminale'], sel: ['n_opticus', 'n_oculomotorius', 'n_trochlearis', 'n_abducens', 'n_ophthalmicus', 'n_maxillaris', 'n_mandibularis'], puntos: ['can_optico', 'fis_orbit', 'for_alar', 'for_oval'], foco: ['praesphenoidale', 'basisphenoidale'], margen: 1.9, giro: [-0.25, 0.1] },
+      { t: 'La base', x: 'Desde abajo y sin la mandíbula: la bulla timpánica es el relieve más fácil de reconocer. Delante quedan el agujero oval, el gancho del pterigoides y el paladar duro. Detrás, los cóndilos a los lados del agujero magno.', capas: { hueso: 1 }, solo: ['cranium', ...SUPERIORES], puntos: ['bulla', 'for_oval', 'hamulo', 'occ_cond', 'pr_paracond', 'fosa_mand', 'fis_palat'], foco: ['cranium'], margen: 1.02, giro: [0.9, 0.77] },
+      { t: 'La nariz por dentro', x: 'Sin los huesos del lado izquierdo se ven el cornete ventral, delante, y las volutas del etmoides, detrás. La lámina cribosa las separa del encéfalo. La cavidad de encima es el seno frontal. El aire sigue el meato ventral, por debajo de los cornetes: por ahí se pasa una sonda.', capas: { hueso: 1 }, dos: ['concha_nasalis_ventralis'], solo: CABEZA, sel: ['ethmoidale', 'concha_nasalis_ventralis', 'vomer'], puntos: ['lam_cribosa'], foco: ['ethmoidale', 'concha_nasalis_ventralis'], margen: 2, giro: [0, 0], lado: 'd' },
+      { t: 'El peñasco y el encéfalo', x: 'La parte petrosa del temporal queda dentro, apoyada sobre la bulla. Por su poro acústico entran los nervios facial y vestibulococlear, así que una otitis interna puede afectar a los dos. Más adelante, la silla turca aloja la hipófisis.', capas: { hueso: 1 }, solo: [...CABEZA, 'c1'], sel: ['pars_petrosa'], puntos: ['poro_int', 'silla', 'for_magnum'], foco: ['pars_petrosa', 'basisphenoidale'], margen: 2, giro: [0, 0], lado: 'd' },
+    ],
+  },
   {
     id: 'cefalica', t: 'Extraer sangre de la vena cefálica', r: 'Dónde está, qué la acompaña y cómo entrar.', tema: 'Venopunción',
     pasos: [

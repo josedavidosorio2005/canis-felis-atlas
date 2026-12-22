@@ -4,6 +4,7 @@ digit (0 to 9) per direction. src/visor/visor.ts turns the camera with it. The r
 import re
 from export import *
 from nervous_build import tube
+from skull_fit import SKULL
 AZ, POL, FOV = np.radians(np.arange(0, 360, 30)), (.6, 1.4, 2.3), 26
 MARGIN = dict(musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, organo=1.9, linfa=5, encefalo=1.8)
 def layer(n, s):
@@ -13,7 +14,7 @@ def layer(n, s):
 def depth(n, c, capa):
     if c == 'musculo': return 1 + capa
     if c == 'ligamento': return 5
-    if c == 'hueso': return 7
+    if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer') else 7
     if re.match('vesica_fellea|aorta|truncus_pulmonalis|vena_|venae_|ureter|os_penis|gl_adrenalis', n): return 10
     if re.match('ventriculus_|atrium_|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
@@ -22,16 +23,16 @@ SOLID = dict(hueso=('hueso',), ligamento=('ligamento',), musculo=('musculo', 'hu
 def views(parts, size):
     """parts: id -> (system, vertices, faces, paired, muscle layer), in the coordinates of the app"""
     mir = np.array([-1., 1, 1]); P = {}
-    for n, (s, v, f, paired, capa) in parts.items(): c = layer(n, s); P[n] = dict(c=c, h=depth(n, c, capa), v=v, f=f, t=np.concatenate([v[f]] + ([(v[f] * mir)[:, ::-1]] if paired else [])))
+    for n, (s, v, f, paired, capa, *outer) in parts.items(): c = layer(n, s); P[n] = dict(c=c, h=depth(n, c, capa), v=v, f=f, g=outer[0] if outer else f, t=np.concatenate([v[f]] + ([(v[f] * mir)[:, ::-1]] if paired else [])))
     scenes = {}
     def scene(c, h):
         """what stays solid around a part of layer c and depth h"""
         k = (c, h)
-        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for q in P.values() if q['c'] in SOLID[c] and q['h'] >= h]).astype(np.float32))
+        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n != 'cranium' and q['c'] in SOLID[c] and q['h'] >= h]).astype(np.float32))
         return scenes[k]
     D = np.array([[np.sin(p) * np.sin(a), np.cos(p), np.sin(p) * np.cos(a)] for p in POL for a in AZ]); out = {}
     def seen(q, sc, own=None):
-        v = q['v']; lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; r = np.linalg.norm(v - c, axis=1).max(); lim = min(max(r, .02 * size) * MARGIN[q['c']], max(r * 1.12, .5 * size)); x, n, _, _ = sample(v, q['f'], 420); cam = c + D * 1.45 * lim / np.tan(np.radians(FOV / 2)) * 1.15; a = np.zeros(len(D)); free = np.zeros(len(D))
+        v = q['v']; lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; r = np.linalg.norm(v - c, axis=1).max(); lim = min(max(r, .02 * size) * MARGIN[q['c']], max(r * 1.12, .5 * size)); x, n, _, _ = sample(v, q['g'], 420); cam = c + D * 1.45 * lim / np.tan(np.radians(FOV / 2)) * 1.15; a = np.zeros(len(D)); free = np.zeros(len(D))
         for i, k in enumerate(cam):
             d = k - x; L = np.linalg.norm(d, axis=1, keepdims=True); d /= L; w = np.abs((n * d).sum(1)); o = (x + d * .0012 * size).astype(np.float32); hit = sc.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0] - .0024 * size; a[i] = w[~hit].sum()
             if own is not None: hit = own.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0]; free[i] = w[~hit].sum()
@@ -45,7 +46,12 @@ def views(parts, size):
 def gather(sp):
     R = load(f'final_{sp}.pkl'); R_, g, mid, sc = R['X']; X = lambda v: (np.asarray(v, float) @ R_.T - [0, g, mid]) * sc; parts = {}
     for q in R['Q']:
-        if q['sys'] != 'piel': parts[q['id']] = (q['sys'], X(q['v']), q['f'], q['side'] == 'P', q.get('capa', 0))
+        if q['sys'] != 'piel': parts[q['id']] = (q['sys'], X(q['v']), q['f'], q['side'] == 'P', q.get('capa', 0), *([q['f'][(q['flag'][q['f']] < .25).all(1)]] if 'flag' in q and q['flag'].min() < .25 else []))
+    V, F, o = [], [], 0                                                      # the skull as a whole
+    for n, p in list(parts.items()):
+        if n not in SKULL or len(p) < 6: continue
+        for k in ([1, 1, 1], [-1, 1, 1])[:2 if p[3] else 1]: V.append(p[1] * k); F.append((p[5] if k[0] > 0 else p[5][:, ::-1]) + o); o += len(p[1])
+    parts['cranium'] = ('hueso', np.concatenate(V), np.concatenate(F), False, 0)
     for s, src in (('nervio', R['nerves']), ('vaso', R['vessels'])):
         for n, L in src.items():
             V, F, o = [], [], 0

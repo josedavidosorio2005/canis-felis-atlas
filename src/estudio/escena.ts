@@ -1,12 +1,12 @@
 // Keeps the 3D viewer in step with the state of the atlas.
 import { batch, computed, effect, signal, untracked } from '@preact/signals';
-import { Color } from 'three';
+import { Color, MathUtils } from 'three';
 import { Animal } from '../visor/animal';
 import type { Especie, Lado, Parte, Sistema, V3 } from '../visor/tipos';
 import { Visor, type Toque, type Vista } from '../visor/visor';
-import { capaDe, delSexo, SISTEMA, type Capa } from './capas';
+import { capaDe, delSexo, DENTRO, SISTEMA, type Capa } from './capas';
 import * as E from './estado';
-import { accidentesDe, ACCIDENTES, enRegion, FICHAS, musculosDe } from './fichas';
+import { abrir, accidentesDe, ACCIDENTES, enRegion, FICHAS, musculosDe } from './fichas';
 import { conoce, tema } from './memoria';
 
 export let visor: Visor;
@@ -97,7 +97,7 @@ function hondura(p: Parte, c: Capa): number {
   if (c === 'piel') return 0;
   if (c === 'musculo') return 1 + p.capa;
   if (c === 'ligamento') return 5;
-  if (c === 'hueso') return 7;
+  if (c === 'hueso') return DENTRO.has(p.id) ? 8 : 7;
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
   if (/^(vesica_fellea|aorta|truncus_pulmonalis|vena_|venae_|ureter|os_penis|gl_adrenalis)/.test(p.id)) return 10;
   if (/^(ventriculus_|atrium_|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
@@ -110,13 +110,12 @@ const VELO = [0.06, 0.1, 0.1, 0.1, 0.1, 0.16, 0.3, 0.2, 0.2, 0.2, 1];
 function pintar() {
   void llegada.value;
   const g = E.guion.value, c = capasVistas.value, estilo = E.estilo.value, rx = estilo === 'rayos', prof = g ? (g.prof ?? 0) : rx ? 0 : E.prof.value;
-  const elegida = E.sel.value, encima = E.encima.value, solo = g ? null : E.solo.value, ocultas = E.ocultas.value, region = g ? null : E.region.value, aparato = g ? null : E.aparato.value;
+  const elegida = E.sel.value, encima = E.encima.value, solo = !g && E.solo.value ? new Set(abrir(E.solo.value)) : null, ocultas = new Set(abrir(E.ocultas.value)), region = g ? null : E.region.value, aparato = g ? null : E.aparato.value;
   const sexo = E.sexo.value, lados = g ? (g.lado ?? 'ambos') : E.lados.value, sep = E.sep.value > 0.01, lamina = g || rx ? null : E.lamina.value;
-  const marcados = new Set(g?.sel ?? []);
-  if (elegida) marcados.add(elegida.id);
+  const marcados = new Set(abrir([...(g?.sel ?? []), ...(elegida ? [elegida.id] : [])]));
   const velo = (elegida && E.atraves.value) || !!g?.velo;
   const cordon = [...marcados].some((id) => esCordon(E.capaPorId.value.get(id))); // a nerve among nerves of the same yellow: the others step back
-  const restringidas = g?.solo ? new Set(g.solo.map((id) => E.capaPorId.value.get(id))) : null, permitidas = new Set(g?.solo ?? []), quitadas = new Set(g?.no ?? []);
+  const restringidas = g?.solo ? new Set(g.solo.map((id) => E.capaPorId.value.get(id))) : null, permitidas = new Set(abrir(g?.solo ?? [])), quitadas = new Set(abrir(g?.no ?? []));
   const cerrada = c.piel === 1 && !velo && !lamina && !E.corte.value && !sep && !region && !solo && estilo === 'real' && !g;
   const ambos = E.especies.value.length > 1, tenue = !!solo && E.contexto.value, clavos = tenue && E.inserciones.value;
 
@@ -136,11 +135,11 @@ function pintar() {
       if (ocultas.has(p.id) || quitadas.has(p.id) || !delSexo(p.id, sexo)) base = 0;
       for (const l of ['i', 'd'] as const) {
         if (l === 'd' && !p.par) continue;
-        let op = base, s = 0, ten = 0;
-        if (p.par && lados !== 'ambos' && l !== lados) op = 0;
+        const falta = p.par && lados !== 'ambos' && l !== lados && !g?.dos?.includes(p.id); // the side that is not shown
+        let op = falta ? 0 : base, s = 0, ten = 0;
         if (tenue && elegida && p.par && l !== elegida.lado) op = capa === 'hueso' ? Math.min(op, 0.13) : 0;
         const suyo = marcados.has(p.id) && (!elegida || elegida.id !== p.id || !p.par || elegida.lado === l || marcadoPorGuion(g, p.id));
-        if (suyo && !(p.par && lados !== 'ambos' && l !== lados)) {
+        if (suyo && !falta) {
           op = clavos ? 0.6 : 1;
           s = 1;
         } else {
@@ -158,12 +157,13 @@ function pintar() {
 const marcadoPorGuion = (g: E.Guion | null, id: string) => !!g?.sel?.includes(id);
 
 // ---- points on the bones ------------------------------------------------------------------------------------------------------------
-export interface Punto { id: string; n: string; especie: Especie; punto: V3; normal: V3 }
+export interface Punto { id: string; n: string; especie: Especie; punto: V3; /** hidden from behind, unless the bones are see-through */ normal?: V3; /** on the midline: seen from both sides */ medio: boolean }
 export const puntosExtra = signal<{ ids: string[]; lado: Lado } | null>(null);
 export const puntos = computed<Punto[]>(() => {
   void llegada.value;
   const hueso = E.accidentes.value, x = puntosExtra.value, lista = x ? x.ids : hueso ? accidentesDe(hueso) : [], lado = x ? x.lado : (E.sel.value?.lado ?? 'i');
   if (!lista.length || E.sep.value > 0.01) return [];
+  const claros = (E.guion.value?.capas.hueso ?? 1) < 0.9;
   return E.especies.value.flatMap((e) => {
     const a = animales.get(e);
     if (!a) return [];
@@ -171,9 +171,9 @@ export const puntos = computed<Punto[]>(() => {
       const q = a.indice.accidentes[id], h = a.porId.get(ACCIDENTES[id].h);
       if (!q || !h) return [];
       const m = lado === 'd' && h.par ? -1 : 1, d = [q[0] - h.c[0], q[1] - h.c[1], q[2] - h.c[2]], n = Math.hypot(...d) || 1;
-      // a point is seen from outside the body more than from the centre of its bone
-      const normal: V3 = [((d[0] / n) * 0.6 + Math.sign(q[0]) * (Math.abs(q[0]) > 0.02 ? 0.5 : 0)) * m, (d[1] / n) * 0.6, (d[2] / n) * 0.6];
-      return [{ id, n: ACCIDENTES[id].n, especie: e, punto: [q[0] * m, q[1], q[2]] as V3, normal }];
+      // a point is seen from outside the body more than from the centre of its bone; those of the hidden bones, only from this
+      const medio = Math.abs(q[0]) <= 0.02 || (DENTRO.has(h.id) && !h.par), normal: V3 = [((d[0] / n) * 0.6 + Math.sign(q[0]) * (medio || DENTRO.has(h.id) ? 0 : 0.5)) * m, (d[1] / n) * 0.6, (d[2] / n) * 0.6];
+      return [{ id, n: ACCIDENTES[id].n, especie: e, punto: [q[0] * m, q[1], q[2]] as V3, normal: claros ? undefined : normal, medio }];
     });
   });
 });
@@ -192,6 +192,20 @@ export function irA(id: string, lado?: Lado) {
   requestAnimationFrame(() => visor.enfocar(id, p?.par ? l : 'i', margenDe(id)));
 }
 export const margenDe = (id: string) => ({ piel: 1.05, musculo: 1.7, ligamento: 3.2, hueso: 1.5, nervio: 1.35, vaso: 1.35, organo: 1.9, linfa: 5, encefalo: 1.8 })[E.capaPorId.value.get(id) ?? 'hueso'];
+
+/** marks the landmarks of a bone, seen from the side that shows most of them; the one looked for counts more */
+export function verAccidentes(id: string, buscado?: string) {
+  batch(() => { E.accidentes.value = id; E.atraves.value = true; });
+  const l = puntos.value.filter((p) => p.especie === E.especies.value[0]), lado = E.sel.value?.lado ?? 'i', s = lado === 'd' ? -1 : 1;
+  let desde: [number, number] | undefined, nota = 0;
+  for (const pol of [1.1, 1.45, 1.8, 2.15]) for (let k = 0; k < 24; k++) {
+    const az = (k / 12) * Math.PI, d = [Math.sin(pol) * Math.sin(az), Math.cos(pol), Math.sin(pol) * Math.cos(az)];
+    let n = 0.12 * d[0] * s - 0.15 * Math.abs(pol - 1.45); // between equals, the usual view from the side
+    for (const p of l) if (p.normal) n += (p.id === buscado ? 3 : 1) * MathUtils.smoothstep(p.normal[0] * d[0] + p.normal[1] * d[1] + p.normal[2] * d[2] + (p.medio ? 0.2 : 0), 0, 0.3);
+    if (n > nota) { nota = n; desde = [az, pol]; }
+  }
+  requestAnimationFrame(() => centrar(id, lado, margenDe(id), desde));
+}
 
 /** lights up several parts at once over a quiet background (nerve and its muscles, dog and cat differences…) */
 export function mostrarJuntas(lista: string[], titulo: string, conHuesos = 0.25) {

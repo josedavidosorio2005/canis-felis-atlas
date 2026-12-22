@@ -15,7 +15,9 @@ export interface Visto extends Toque { n: number; x: number; y: number }
 export interface Corte { eje: 'sagital' | 'transversal' | 'dorsal'; pos: number; inv: boolean }
 interface Puesto { a: Animal; escena: Scene; ids: Scene[]; rx: Scene; foco: Vector3; real: Mesh; holo: Mesh[]; caja: Vector4; sombra: WebGLRenderTarget; sombraMal: boolean }
 interface Rect { p: Puesto; x: number; y: number; w: number; h: number; giro: number; cam: PerspectiveCamera }
-export interface Etiqueta { el: HTMLElement; especie: Especie; punto: V3; normal?: V3; r?: number }
+export interface Etiqueta { el: HTMLElement; especie: Especie; punto: V3; normal?: V3; /** on the midline: seen from both sides */ medio?: boolean; /** width of the name and place that it takes around its point */ an?: number; sitio?: number }
+/** places of a name around its point: side and height, the first ones preferred */
+const SITIOS = [[1, 0], [-1, 0], [1, -1], [1, 1], [-1, -1], [-1, 1], [0, -1.15], [0, 1.15], [1, -2], [1, 2], [-1, -2], [-1, 2], [1, -3], [1, 3], [-1, -3], [-1, 3]] as const;
 
 const FOV = 26, suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -216,7 +218,27 @@ export class Visor {
     this.rotular(); this.alDibujar?.();
   }
   private rotular() {
-    const q = new Vector3(), n = new Vector3(); for (const e of this.etiquetas) { const v = this.rects.find((k) => k.p.a.especie === e.especie); if (!v || this.modo === 'piramide') { e.el.style.opacity = '0'; continue; } q.set(...e.punto); let op = 1; if (e.normal) { n.set(...e.normal); const d = v.cam.position.clone().sub(q).normalize().dot(n); op = MathUtils.smoothstep(d, -0.12, 0.18); } q.project(v.cam); const x = v.x + (q.x * 0.5 + 0.5) * v.w, y = v.y + (0.5 - q.y * 0.5) * v.h; if (q.z > 1 || x < v.x - 40 || x > v.x + v.w + 40) op = 0; e.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.el.style.opacity = op.toFixed(2); e.el.style.pointerEvents = op > 0.4 ? '' : 'none'; }
+    const q = new Vector3(), n = new Vector3(), vivas: { e: Etiqueta; x: number; y: number; v: Rect }[] = [];
+    for (const e of this.etiquetas) {
+      const v = this.rects.find((k) => k.p.a.especie === e.especie); if (!v || this.modo === 'piramide') { e.el.style.opacity = '0'; continue; }
+      q.set(...e.punto); let op = 1;
+      if (e.normal) { n.set(...e.normal); const d = v.cam.position.clone().sub(q).normalize().dot(n); op = MathUtils.smoothstep(d + (e.medio ? 0.2 : 0), -0.12, 0.18); }
+      q.project(v.cam); const x = v.x + (q.x * 0.5 + 0.5) * v.w, y = v.y + (0.5 - q.y * 0.5) * v.h; if (q.z > 1 || x < v.x - 40 || x > v.x + v.w + 40) op = 0;
+      e.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.el.style.opacity = op.toFixed(2); e.el.style.pointerEvents = op > 0.4 ? '' : 'none'; if (op > 0.12) vivas.push({ e, x, y, v });
+    }
+    // a name that would cover another one, or another point, takes another place around its own
+    const cajas = vivas.map(({ x, y }) => [x - 8, y - 8, x + 8, y + 8]);
+    vivas.forEach(({ e, x, y, v }, i) => {
+      const s = e.el.lastElementChild as HTMLElement, hilo = e.el.firstElementChild as HTMLElement, an = (e.an ??= s.offsetWidth), caja = (k: number) => { const [a, b] = SITIOS[k], x0 = x + (a > 0 ? 10 : a < 0 ? -10 - an : -an / 2), y0 = y - 13 + b * 27; return [x0, y0, x0 + an, y0 + 26]; };
+      let sitio = 0, costo = 1e9;
+      for (let k = 0; k < SITIOS.length; k++) {
+        const c = caja(k); let t = k * 4 - (k === e.sitio ? 10 : 0) + Math.max(0, v.x + this.margen.l + 4 - c[0], c[2] - v.x - v.w + this.margen.r + 4) * 3;
+        cajas.forEach((z, j) => { if (j === i) return; const ox = Math.min(c[2], z[2]) - Math.max(c[0], z[0]), oy = Math.min(c[3], z[3]) - Math.max(c[1], z[1]); if (ox > 0 && oy > 0) t += 60 + ox * oy * 0.1; });
+        if (t < costo) { costo = t; sitio = k; }
+      }
+      const c = caja(sitio); cajas.push(c); if (e.sitio === sitio) return; e.sitio = sitio;
+      s.style.transform = `translate(${(c[0] - x).toFixed(1)}px, ${(c[1] - y).toFixed(1)}px)`; const [a, b] = SITIOS[sitio], hx = a * 14, hy = b * 27; hilo.style.width = `${Math.abs(b) > 0.5 ? Math.hypot(hx, hy).toFixed(1) : 0}px`; hilo.style.transform = `rotate(${Math.atan2(hy, hx).toFixed(3)}rad)`;
+    });
   }
   private bucle = (ms: number) => {
     requestAnimationFrame(this.bucle); if (document.hidden || !this.puestos.length) { this.antes = ms; return; } const real = (ms - this.antes) / 1000, dt = Math.min(0.05, real); this.antes = ms; const u = this.uni;

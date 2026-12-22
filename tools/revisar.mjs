@@ -10,11 +10,16 @@ const falla = (t) => fallos.push(t), avisa = (t) => avisos.push(t);
 const indice = {}, ids = {};
 for (const e of ESPECIES) {
   const i = (indice[e] = leer(`public/modelos/${e}/indice.json`));
-  const todas = [...i.partes, ...i.nervios, ...i.vasos, ...i.ganglios].map((p) => p.id);
+  const todas = [...i.grupos, ...i.partes, ...i.nervios, ...i.vasos, ...i.ganglios].map((p) => p.id);
   ids[e] = new Set(todas);
   if (ids[e].size !== todas.length) falla(`${e}: hay identificadores repetidos`);
   for (const id of ids[e]) if (!fichas[id]) falla(`${e}: "${id}" no tiene ficha`);
 
+  // a group holds the bones that the sheets list under it
+  for (const g of i.grupos) {
+    const suyas = Object.keys(fichas).filter((id) => id !== g.id && fichas[id].g === fichas[g.id]?.g && ids[e].has(id)).sort().join(' ');
+    if (suyas !== [...g.de].sort().join(' ')) falla(`${e}: el grupo "${g.id}" no coincide con sus fichas`);
+  }
   // files of the model
   for (const [s, d] of Object.entries(i.sistemas)) {
     const n = statSync(`${raiz}public/modelos/${e}/${s}.bin`).size, t = d.b.reduce((a, b) => a + b, 0);
@@ -51,6 +56,7 @@ for (const [id, f] of Object.entries(fichas)) nombres.set(f.n, [...(nombres.get(
 for (const [n, l] of nombres) if (l.length > 1) avisa(`${l.join(' y ')} se llaman igual: ${n}`);
 
 // lessons
+const DE_UNA = new Set(['interparietale']);     // a bone of its own only in the young cat: the lesson says so
 const vistas = new Set();
 for (const l of LECCIONES) {
   if (vistas.has(l.id)) falla(`lección repetida: ${l.id}`);
@@ -61,7 +67,7 @@ for (const l of LECCIONES) {
     if (!p.t || !p.x) falla(`${d}: falta el texto`);
     for (const campo of ['sel', 'solo', 'no', 'foco']) for (const id of p[campo] ?? []) {
       if (!enAlguna(id)) falla(`${d}: ${campo} usa "${id}", que no existe`);
-      else for (const e of especies) if (!ids[e].has(id)) avisa(`${d}: ${campo} usa "${id}", que no está en ${e}`);
+      else if ((campo === 'sel' && !DE_UNA.has(id)) || campo === 'foco') for (const e of especies) if (!ids[e].has(id)) avisa(`${d}: ${campo} usa "${id}", que no está en ${e}`);
     }
     for (const e of especies) {
       if (p.sel?.length && !p.sel.some((id) => ids[e].has(id))) falla(`${d}: no ilumina nada en ${e}`);

@@ -20,6 +20,13 @@ async function bajar(url: string, avance?: (b: number) => void): Promise<Uint8Ar
   const u = new Uint8Array(n); let o = 0; for (const x of t) { u.set(x, o); o += x.length; } return u;
 }
 
+/** the bytes of a file that holds one string in base64 */
+function deTexto(b: Uint8Array): Uint8Array {
+  const t = atob(new TextDecoder().decode(b).trim().slice(1, -1)), u = new Uint8Array(t.length); for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i); return u;
+}
+
+/** thin scrolls of the nose and the densest bone of the body */
+const DENSIDAD: Record<string, number> = { ethmoidale: 0.12, concha_nasalis_ventralis: 0.12, vomer: 0.25, pars_petrosa: 0.62 };
 /** One draw group: a whole system, or the paired / midline half of it */
 export interface Grupo { sistema: Sistema; geo: BufferGeometry; base: number; mallas: Mesh[]; ids: Mesh[]; rx: Mesh[]; juego: Juego; tri: number }
 
@@ -53,6 +60,8 @@ export class Animal {
       for (const t of l) this.alta({ i: this.partes.length, id: t.id, s, par: t.l === 'P', c: [0, 0, 0], r: 0.3, capa: 0 }, [0, 0, 0]);
       if (s === 'nervio') for (const g of indice.ganglios) this.alta({ i: this.partes.length, id: g.id, s, par: true, c: g.c, r: Math.max(...g.r), capa: 0 }, [0, 0, 0]);
     }
+    // a group has a place of its own but nothing to draw: its bones are drawn
+    indice.grupos.forEach((g, k) => { const i = this.partes.length + k; this.porId.set(g.id, { i, id: g.id, s: g.s, par: false, c: g.c, r: g.r, capa: 0 }); this.est.set(g.e, (3 * ANCHO + i) * 4); });
   }
   static async crear(especie: Especie, uni: Uniformes): Promise<Animal> {
     const r = await fetch(`${BASE}modelos/${especie}/indice.json`); if (!r.ok) throw new Error('indice ' + r.status);
@@ -67,7 +76,7 @@ export class Animal {
   /** centre and radiographic density (relative to the soft tissue around it) */
   private radio(p: Parte, tipo: number) {
     const o = (6 * ANCHO + p.i) * 4, t = this.est; t[o] = p.c[0]; t[o + 1] = p.c[1]; t[o + 2] = p.c[2];
-    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : p.id === 'cranium' ? (this.especie === 'gato' ? 0.21 : 0.10) : p.id === 'mandibula' ? 0.35 : /^rib/.test(p.id) ? 0.24 : 0.42) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : p.id === 'larynx' ? -0.35 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
+    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : (DENSIDAD[p.id] ?? (/^rib/.test(p.id) ? 0.24 : 0.42))) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : p.id === 'larynx' ? -0.35 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
   }
   bytes(s: Sistema): number { const m = this.indice.sistemas[s as Malla]; return m ? m.b[0] + m.b[1] : 0; }
   cargado(s: Sistema) { return this.grupos.has(s); }
@@ -78,7 +87,7 @@ export class Animal {
     return p;
   }
   private async malla(s: Malla, avance?: (b: number) => void) {
-    const m = this.indice.sistemas[s], bin = await bajar(`${BASE}modelos/${this.especie}/${s}.bin`, avance); await MeshoptDecoder.ready;
+    const m = this.indice.sistemas[s], texto = this.indice.texto, b = await bajar(`${BASE}modelos/${this.especie}/${s}.${texto ? 'json' : 'bin'}`, texto && avance ? (n) => avance(n * 0.75) : avance), bin = texto ? deTexto(b) : b; await MeshoptDecoder.ready;
     const v = new Uint8Array(m.v * 16), ix = new Uint32Array(m.t * 3); MeshoptDecoder.decodeVertexBuffer(v, m.v, 16, bin.subarray(0, m.b[0])); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ix.buffer), m.t * 3, 4, bin.subarray(m.b[0]));
     const u16 = new Uint16Array(v.buffer), i16 = new Int16Array(v.buffer), i8 = new Int8Array(v.buffer), pos = new Uint16Array(m.v * 4), nor = new Int16Array(m.v * 2), ext = new Int8Array(m.v * 4);
     for (let k = 0; k < m.v; k++) {

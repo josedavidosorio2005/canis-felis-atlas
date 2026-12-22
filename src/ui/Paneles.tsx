@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { CAPAS, REGIONES, type Capa } from '../estudio/capas';
-import { centrar, enPuesto, irA, irVista, mostrarJuntas } from '../estudio/escena';
+import { centrar, enPuesto, irA, irVista, mostrarJuntas, verAccidentes } from '../estudio/escena';
 import * as E from '../estudio/estado';
 import { buscar, DIFERENCIAS, enRegion, FICHAS, type Hallazgo } from '../estudio/fichas';
 import { abrirLeccion, cerrarLeccion, irAPaso, leccion } from '../estudio/guia';
@@ -134,7 +134,7 @@ function Rama({ clave, t, n, color, menor, children }: { clave: string; t: strin
 }
 function ir(h: Hallazgo) {
   irA(h.id);
-  E.accidentes.value = h.acc ? h.id : null;
+  if (h.acc) requestAnimationFrame(() => verAccidentes(h.id, h.acc)); else E.accidentes.value = null;
   if (movil.value) { panel.value = null; extendida.value = false; }
 }
 function Fila({ h }: { h: Hallazgo }) {

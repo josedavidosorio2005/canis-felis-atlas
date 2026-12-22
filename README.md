@@ -8,24 +8,28 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 
 | | Perro | Gato |
 |---|---|---|
-| Huesos, dientes y cartílagos | 137 | 151 |
+| Huesos, dientes y cartílagos | 174 | 169 |
 | Músculos y ligamentos | 153 | 154 |
 | Nervios y ganglios | 86 | 86 |
 | Arterias y venas | 36 | 36 |
 | Órganos y glándulas | 55 | 54 |
 | Partes del encéfalo | 12 | 12 |
 
-- **502 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **92 accidentes óseos** señalados sobre el hueso.
+- **527 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
-- **17 lecciones clínicas** paso a paso: venopunción, pulso femoral, epidural, bloqueos dentales, ligamento cruzado, reflejos, Horner y más.
-- **Perro y gato lado a lado**, con 20 diferencias explicadas sobre el modelo.
+- **18 lecciones** paso a paso: el cráneo hueso por hueso, venopunción, pulso femoral, epidural, bloqueos dentales, ligamento cruzado, reflejos, Horner y más.
+- **Perro y gato lado a lado**, con 22 diferencias explicadas sobre el modelo.
 - **Práctica:** encontrar partes, nombrarlas, preguntas de teoría y tarjetas con repaso espaciado.
 
 ## Qué es real y qué es un modelo didáctico
 
-- **Huesos del perro.** Cráneo, mandíbula, escápula, pelvis, huesos largos, atlas, C7, L1 y cuatro costillas son escaneos de huesos reales. El sacro y las vértebras T2 a T9 y L2 a L7 se ajustaron desde escaneos de coyote, y las demás costillas desde las reales. Manos, pies, esternón, cola y el resto de vértebras se adaptaron del esqueleto del gato.
-- **Huesos y músculos superficiales del gato.** Modelo esculpido a mano, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto.
+- **Cráneo.** El del perro, el del gato y sus mandíbulas son escaneos de ejemplares reales, separados hueso por hueso siguiendo las suturas. Donde la sutura apenas se ve, el límite es aproximado.
+  - Un escaneo solo registra la superficie. La cara interna de los huesos, las raíces y los alvéolos de los dientes, los senos frontales, el etmoides, las conchas nasales, el vómer y la porción petrosa son modelos didácticos ajustados a esa cavidad.
+  - Se enderezó el hocico del perro, se cerraron o abrieron pequeñas zonas dañadas y se alisaron las inscripciones del ejemplar del gato. Sus incisivos superiores se perdieron y son modelados.
+- **Resto del esqueleto del perro.** Escápula, pelvis, huesos largos, atlas, C7, L1 y cuatro costillas son escaneos de huesos reales. El sacro y las vértebras T2 a T9 y L2 a L7 se ajustaron desde escaneos de coyote, y las demás costillas desde las reales. Manos, pies, esternón, cola y el resto de vértebras se adaptaron del esqueleto del gato.
+- **Resto del esqueleto y músculos superficiales del gato.** Modelo esculpido a mano, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto.
 - **Músculos profundos, ligamentos, nervios y vasos.** Se construyeron con código a partir de los puntos óseos y los recorridos que describe la literatura.
 - **Órganos.** Las vísceras del abdomen proceden de la tomografía de un gato. El corazón, la laringe y el hioides proceden de perros. Los demás órganos, el encéfalo y la piel son modelos didácticos.
 - **La radiografía** es una simulación, no una imagen diagnóstica.
@@ -61,7 +65,7 @@ npm run dev
 | `src/ui/` | Interfaz con Preact |
 | `public/modelos/` | Modelos comprimidos, unos 3 MB por especie |
 | `pipeline/` | Código en Python que construye los modelos desde sus fuentes |
-| `tools/` | Compresión de modelos, textos a JSON y comprobaciones |
+| `tools/` | Compresión de modelos, textos a JSON, comprobaciones y copia sin archivos binarios |
 
 Para corregir un dato, edita el archivo de `content/` y ejecuta `npm run contenido`. `npm run comprobar` avisa si algo no cuadra entre modelos, fichas y lecciones.
 
