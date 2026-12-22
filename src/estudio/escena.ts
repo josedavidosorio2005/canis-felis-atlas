@@ -4,7 +4,7 @@ import { Color, MathUtils } from 'three';
 import { Animal } from '../visor/animal';
 import type { Especie, Lado, Parte, Sistema, V3 } from '../visor/tipos';
 import { Visor, type Toque, type Vista } from '../visor/visor';
-import { capaDe, delSexo, DENTRO, SISTEMA, type Capa } from './capas';
+import { capaDe, delSexo, DENTRO, SISTEMAS, type Capa } from './capas';
 import * as E from './estado';
 import { abrir, accidentesDe, ACCIDENTES, enRegion, FICHAS, musculosDe } from './fichas';
 import { conoce, tema } from './memoria';
@@ -21,10 +21,11 @@ export const fallo = signal<string | null>(null);
 const capasVistas = computed<Partial<E.Capas>>(() => (E.guion.value ? E.guion.value.capas : E.estilo.value === 'rayos' ? E.capasRx.value : E.capas.value));
 const necesarios = computed(() => {
   const s = new Set<Sistema>(), c = capasVistas.value;
-  for (const k of ['hueso', 'musculo', 'ligamento', 'piel', 'organo', 'linfa', 'nervio', 'vaso', 'encefalo'] as Capa[]) if ((c[k] ?? 0) > 0) s.add(SISTEMA[k]);
+  for (const k of ['hueso', 'musculo', 'ligamento', 'piel', 'organo', 'linfa', 'nervio', 'vaso', 'encefalo'] as Capa[]) if ((c[k] ?? 0) > 0) SISTEMAS[k].forEach((x) => s.add(x));
+  if (E.estilo.value === 'rayos' && !E.guion.value && (c.organo ?? 0) > 0) s.add('tronco'); // aorta and venae cavae show against the lungs
   for (const id of [E.sel.value?.id, ...(E.guion.value?.sel ?? []), ...(E.solo.value ?? [])]) {
     const k = id && E.capaPorId.value.get(id);
-    if (k) s.add(SISTEMA[k]);
+    if (k) SISTEMAS[k].forEach((x) => s.add(x));
   }
   return [...s].sort().join(' ');
 });
@@ -92,6 +93,8 @@ export function enPuesto(fn: () => void) {
 }
 
 // ---- what each part looks like ---------------------------------------------------------------------------------------------------
+/** vessels inside the chest and the belly: organs cover them */
+const HONDOS = /^(aorta|truncus_|vena_|venae_|aa_pulm|aa_lumb|vv_hep|v_azygos|v_brachioceph|v_cordis|a_subclavia|a_coron|a_coel|a_hep|a_gastr|a_uter|a_phren|[av]_(lienalis|mesent|renalis|ovar|testic))/;
 /** how deep each part lies: what has a lower number covers what has a higher one */
 function hondura(p: Parte, c: Capa): number {
   if (c === 'piel') return 0;
@@ -99,8 +102,9 @@ function hondura(p: Parte, c: Capa): number {
   if (c === 'ligamento') return 5;
   if (c === 'hueso') return DENTRO.has(p.id) ? 8 : 7;
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
-  if (/^(vesica_fellea|aorta|truncus_pulmonalis|vena_|venae_|ureter|os_penis|gl_adrenalis)/.test(p.id)) return 10;
-  if (/^(ventriculus_|atrium_|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
+  if (c === 'vaso') return HONDOS.test(p.id) ? 10 : 6;
+  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis)/.test(p.id)) return 10;
+  if (/^(ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
   if (c === 'organo' || c === 'encefalo' || /^(medulla_spinalis|cauda_equina|n_olfactorius|ggl_trigeminale)$/.test(p.id)) return 8;
   return 6;
 }
@@ -125,13 +129,14 @@ function pintar() {
     for (const p of a.partes) {
       const capa = capaDe(p.id, p.s);
       let base = c[capa] ?? 0;
+      if (rx && p.s === 'tronco' && !g) base = Math.max(base, c.organo ?? 0);
       if (capa === 'musculo' && p.capa < prof) base = 0;
       if (aparato && capa === 'organo' && FICHAS[p.id]?.sis !== aparato && !(aparato === 'Linfático' && FICHAS[p.id]?.sis === 'Endocrino')) base = 0;
       if (restringidas?.has(capa) && !permitidas.has(p.id)) base = 0;
       if (region && (capa === 'piel' || !enRegion(p.id, region))) base = 0;
       if (solo) base = solo.has(p.id) ? (tenue && !clavos && capa === 'musculo' ? 0.52 : 1) : tenue && capa === 'hueso' ? 0.13 : 0;
       if (cerrada && capa !== 'piel') base = 0;
-      if (sep && (capa === 'piel' || capa === 'nervio' || capa === 'vaso' || (capa === 'musculo' && p.capa === 0))) base = 0;
+      if (sep && (capa === 'piel' || capa === 'nervio' || p.s === 'vaso' || (capa === 'musculo' && p.capa === 0))) base = 0;
       if (ocultas.has(p.id) || quitadas.has(p.id) || !delSexo(p.id, sexo)) base = 0;
       for (const l of ['i', 'd'] as const) {
         if (l === 'd' && !p.par) continue;
@@ -265,7 +270,7 @@ export function iniciar(lienzo: HTMLCanvasElement) {
     void llegada.value;
     const g = E.guion.value, l = g || E.estilo.value === 'rayos' ? null : E.lamina.value, c = g ? null : E.corte.value;
     // skin in front, muscles in the middle, bones with their nerves and vessels behind
-    const zonas = l === 'progresiva' && !(E.sel.value && E.atraves.value) ? { piel: [0.64, 1], musculo: [0.33, 0.66], nervio: [0, 0.35], vaso: [0, 0.35] } as Partial<Record<Sistema, [number, number]>> : null;
+    const zonas = l === 'progresiva' && !(E.sel.value && E.atraves.value) ? { piel: [0.64, 1], musculo: [0.33, 0.66], nervio: [0, 0.35], vaso: [0, 0.35], tronco: [0, 0.35] } as Partial<Record<Sistema, [number, number]>> : null;
     visor.ponerCorte(c, zonas, l === 'mitad' ? { piel: 1 } : null);
   });
   effect(() => visor.separar(E.sep.value * 0.75));

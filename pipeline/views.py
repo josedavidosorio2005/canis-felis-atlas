@@ -7,16 +7,20 @@ from nervous_build import tube
 from skull_fit import SKULL
 AZ, POL, FOV = np.radians(np.arange(0, 360, 30)), (.6, 1.4, 2.3), 26
 MARGIN = dict(musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, organo=1.9, linfa=5, encefalo=1.8)
+# vessels inside the chest and the belly: organs cover them
+DEEP = 'aorta|truncus_|vena_|venae_|aa_pulm|aa_lumb|vv_hep|v_azygos|v_brachioceph|v_cordis|a_subclavia|a_coron|a_coel|a_hep|a_gastr|a_uter|a_phren|[av]_(lienalis|mesent|renalis|ovar|testic)'
 def layer(n, s):
     if s == 'musculo': return 'ligamento' if n.startswith(('lig_', 'meniscus')) else 'musculo'
-    if s == 'organo': return 'linfa' if n.startswith('ln_') or (n.startswith('gl_') and n != 'gl_adrenalis') else 'organo'
+    if s == 'organo': return 'linfa' if re.match('ln_|tonsilla|gl_(?!adrenalis|bulbourethralis|mammaria)', n) else 'organo'
+    if s == 'tronco': return 'vaso'
     return s
 def depth(n, c, capa):
     if c == 'musculo': return 1 + capa
     if c == 'ligamento': return 5
     if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer') else 7
-    if re.match('vesica_fellea|aorta|truncus_pulmonalis|vena_|venae_|ureter|os_penis|gl_adrenalis', n): return 10
-    if re.match('ventriculus_|atrium_|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
+    if c == 'vaso': return 10 if re.match(DEEP, n) else 6
+    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis', n): return 10
+    if re.match('ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
     return 6
 SOLID = dict(hueso=('hueso',), ligamento=('ligamento',), musculo=('musculo', 'hueso'), encefalo=('encefalo',), nervio=('nervio',), vaso=('vaso',), organo=('organo', 'linfa'), linfa=('organo', 'linfa'))
@@ -58,7 +62,7 @@ def gather(sp):
             for p in L:
                 if len(p[0]) < 2: continue
                 v, f = tube(p[0], p[1], 6); V.append(v); F.append(f + o); o += len(v)
-            parts[n] = (s, X(np.concatenate(V)), np.concatenate(F), n not in ('medulla_spinalis', 'cauda_equina', 'v_azygos_dextra', 'a_sacralis_mediana'), 0)
+            parts[n] = (s, X(np.concatenate(V)), np.concatenate(F), n not in MID + ('medulla_spinalis', 'cauda_equina'), 0)
     ball = trimesh.creation.icosphere(2)
     for n, (c, r) in R['ganglia'].items(): parts[n] = ('nervio', X(np.asarray(c) + ball.vertices * np.asarray(r)), np.asarray(ball.faces), True, 0)
     k = [q for q in R['Q'] if q['id'] == 'cutis'][0]; z = X(k['v'])[:, 2]; return parts, float(z.max() - z.min())

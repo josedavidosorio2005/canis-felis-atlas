@@ -17,11 +17,12 @@ export const CAPAS: { id: Capa; n: string; color: string }[] = [
 
 export function capaDe(id: string, s: Sistema): Capa {
   if (s === 'musculo') return id.startsWith('lig_') || id.startsWith('meniscus') ? 'ligamento' : 'musculo';
-  if (s === 'organo') return id.startsWith('ln_') || (id.startsWith('gl_') && id !== 'gl_adrenalis') ? 'linfa' : 'organo';
+  if (s === 'organo') return /^(ln_|tonsilla|gl_(?!adrenalis|bulbourethralis|mammaria))/.test(id) ? 'linfa' : 'organo';
+  if (s === 'tronco') return 'vaso';
   return s;
 }
-/** system of the model that holds each layer */
-export const SISTEMA: Record<Capa, Sistema> = { piel: 'piel', musculo: 'musculo', ligamento: 'musculo', hueso: 'hueso', nervio: 'nervio', vaso: 'vaso', organo: 'organo', linfa: 'organo', encefalo: 'encefalo' };
+/** systems of the model that hold each layer */
+export const SISTEMAS: Record<Capa, Sistema[]> = { piel: ['piel'], musculo: ['musculo'], ligamento: ['musculo'], hueso: ['hueso'], nervio: ['nervio'], vaso: ['vaso', 'tronco'], organo: ['organo'], linfa: ['organo'], encefalo: ['encefalo'] };
 
 /** bones that lie inside others */
 export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer']);
@@ -29,8 +30,8 @@ export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_p
 /** steps of the dissection slider */
 export const PLANOS = ['Piel', 'Cutáneos', 'Superficiales', 'Medios', 'Profundos', 'Esqueleto'] as const;
 
-const SOLO_HEMBRA = new Set(['uterus', 'ovarium', 'vagina']);
-const SOLO_MACHO = new Set(['prostata', 'penis', 'os_penis', 'testis', 'praeputium', 'scrotum']);
+const SOLO_HEMBRA = new Set(['uterus', 'ovarium', 'vagina', 'urethra_feminina', 'gl_mammaria', 'a_ovarica', 'v_ovarica', 'a_uterina']);
+const SOLO_MACHO = new Set(['prostata', 'penis', 'os_penis', 'testis', 'praeputium', 'scrotum', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis', 'a_testicularis', 'v_testicularis']);
 export const delSexo = (id: string, sexo: 'm' | 'h') => !(sexo === 'm' ? SOLO_HEMBRA : SOLO_MACHO).has(id);
 
 export const REGIONES = ['Cabeza', 'Cuello', 'Tronco', 'Miembro torácico', 'Miembro pelviano', 'Cola'] as const;

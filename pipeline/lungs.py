@@ -41,7 +41,7 @@ def lungs(sp, O):
         for ax in range(3):                                                                                                     # chambers that open to the outside are closed section by section
             for i in range(g.shape[ax]): s = [slice(None)] * 3; s[ax] = i; g[tuple(s)] = ndi.binary_fill_holes(g[tuple(s)])
         g = ndi.binary_erosion(g, st_, iterations=close); k = close + 2; return (ndi.distance_transform_edt(~g[k:-k, k:-k, k:-k]) * h).ravel()
-    hs = [n for n in ('ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum') if n in O]; fh = solid(hs + ['aorta', 'vena_cava_cranialis', 'vena_cava_caudalis'], 3); ft = np.minimum(solid(['trachea', 'oesophagus'], 1, 9 * u), solid(['truncus_pulmonalis'], 1, 13 * u))
+    hs = [n for n in ('ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum', 'auricula_cordis_sinistra', 'auricula_cordis_dextra') if n in O]; fh = solid(hs + ['aorta', 'vena_cava_cranialis', 'vena_cava_caudalis'], 3); ft = np.minimum(solid(['trachea', 'oesophagus'], 1, 9 * u), solid(['truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales'], 1, 13 * u))
     H = np.concatenate([O[n][0] for n in hs[:2]]); hc = .5 * (H.min(0) + H.max(0)); hr = .5 * np.ptp(H, axis=0); hg = (y - ys(z)) / np.maximum(ycord(z) - ys(z), 1e-6)
     f = smax(wall(P) + .9 * u, zdia(P) + 1.4 * u - z, 2 * u); f = smax(f, 1.3 * u - fh, 1.6 * u); f = smax(f, 1.2 * u - ft, 1.4 * u); full = f
     # cardiac notch: the heart touches the chest wall between ribs 4 and 6, low down

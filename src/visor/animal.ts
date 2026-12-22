@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, InstancedBufferGeometry, Mesh, NearestFilter, RGBAFormat, type Object3D, type RawShaderMaterial, type Vector2 } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
-import type { Especie, Indice, Lado, Parte, Ref, Sistema, V3 } from './tipos';
+import type { Especie, Indice, Lado, Malla, Parte, Ref, Sistema, V3 } from './tipos';
 import { colorDe } from './colores';
 import { bigotes } from './bigotes';
 import { asomar, cortarEnFranjas, type Franjas } from './franjas';
@@ -11,7 +11,6 @@ import { FILAS } from './shaders';
 export const ANCHO = 1024;
 /** layers of hair */
 let capasPelo = matchMedia('(pointer: coarse)').matches ? 10 : 18;
-type Malla = 'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel';
 const BASE = import.meta.env.BASE_URL;
 
 async function bajar(url: string, avance?: (b: number) => void): Promise<Uint8Array> {
@@ -79,7 +78,7 @@ export class Animal {
   /** centre and radiographic density (relative to the soft tissue around it) */
   private radio(p: Parte, tipo: number) {
     const o = (6 * ANCHO + p.i) * 4, t = this.est; t[o] = p.c[0]; t[o + 1] = p.c[1]; t[o + 2] = p.c[2];
-    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : (DENSIDAD[p.id] ?? (/^rib/.test(p.id) ? 0.24 : 0.42))) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : p.id === 'larynx' ? -0.35 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
+    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : (DENSIDAD[p.id] ?? (/^rib/.test(p.id) ? 0.24 : 0.42))) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : p.id === 'larynx' ? -0.35 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'tronco' ? (/pulmonales$/.test(p.id) ? 0.5 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
   }
   bytes(s: Sistema): number { const m = this.indice.sistemas[s as Malla]; return m ? m.b[0] + m.b[1] : 0; }
   cargado(s: Sistema) { return this.grupos.has(s); }
@@ -101,7 +100,7 @@ export class Animal {
     this.montar(s, g, m.tp * 3, m.o, m.e / 65535);
   }
   private trazos(s: 'nervio' | 'vaso') {
-    const { geo, pares, centros } = tubos(s === 'nervio' ? this.indice.nervios : this.indice.vasos, s === 'nervio' ? this.indice.ganglios : [], 8);
+    const { geo, pares, centros } = tubos(s === 'nervio' ? this.indice.nervios : this.indice.vasos, s === 'nervio' ? this.indice.ganglios : []);
     const ps = this.partes.filter((p) => p.s === s); centros.forEach((q, i) => { ps[i].c = q.c; ps[i].r = q.r; this.radio(ps[i], 0); }); this.montar(s, geo, pares, [0, 0, 0], 1);
   }
   private montar(s: Sistema, geo: BufferGeometry, pares: number, o: V3, e: number) {
@@ -154,8 +153,8 @@ export class Animal {
     capasPelo = Math.round(capasPelo * 0.65);
     for (const a of Animal.vivos) { const g = a.grupos.get('piel'); if (!g) continue; g.juego.propios.uCapas.value = capasPelo; for (const f of g.franjas) for (const x of f.geos) if (x instanceof InstancedBufferGeometry) x.instanceCount = capasPelo; }
   }
-  /** leaves a single system in the picking scene */
-  soloIds(s: Sistema) { for (const g of this.grupos.values()) if (g.sistema !== s) for (const m of g.ids) m.visible = false; }
+  /** leaves only these systems in the picking scene */
+  soloIds(...s: Sistema[]) { for (const g of this.grupos.values()) if (!s.includes(g.sistema)) for (const m of g.ids) m.visible = false; }
   /** centre of a part on one side, in the coordinates of the model */
   puntoDe(r: Ref, sep = 0): V3 | null {
     const p = this.porId.get(r.id); if (!p) return null; const o = (3 * ANCHO + p.i) * 4, x = p.c[0] + this.est[o] * sep; return [r.lado === 'd' && p.par ? -x : x, p.c[1] + this.est[o + 1] * sep, p.c[2] + this.est[o + 2] * sep];

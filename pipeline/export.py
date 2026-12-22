@@ -22,7 +22,7 @@ def budget(sys_, n, nf):
         if n[:2] in ('mc', 'mt'): return 520
         return 300
     if sys_ == 'musculo': return int(nf * .60) if nf > 1700 else max(500, int(nf * .52))
-    if sys_ == 'organo': return dict(hepar=6200, gaster=3600, jejunum_et_ileum=12500, colon=4400, larynx=5600, os_hyoideum=3000, trachea=5200, lien=2400, vena_portae=4200).get(n, int(min(nf, 3400) * (.45 if n[:3] in ('ln_', 'gl_') else .8)))
+    if sys_ == 'organo': return dict(hepar=6200, gaster=3600, jejunum_et_ileum=12500, colon=4400, larynx=5600, os_hyoideum=3000, trachea=5200, lien=2400, caecum=1500).get(n, int(min(nf, 3400) * (.45 if n[:3] in ('ln_', 'gl_') else .8)))
     if sys_ == 'encefalo': return int(nf * (.72 if nf < 4500 else .52))
     return nf if n != 'tori_digitales' else 5200
 def simplify(v, f, target):
@@ -38,7 +38,9 @@ def ao(v, n, tris, dmax, k=40):
     D = (H[None, :, :1] * t[:, None] + H[None, :, 1:2] * b[:, None] + H[None, :, 2:] * n[:, None]).reshape(-1, 3).astype(np.float32); q = np.repeat(v + n * dmax * .012, k, 0).astype(np.float32); r = sc.run(q, D, query='DISTANCE'); o = np.clip(1 - r / dmax, 0, 1); o = np.where(r > 1e6, 0, o)**.7; return 1 - o.reshape(len(v), k).mean(1)
 def one(a):
     """everything that belongs to a single part"""
-    sys_, n, v, f, extra = a; v1, f1 = simplify(v, f, budget(sys_, n, len(f))); r = dict(sys=sys_, id=n, v=v1, f=f1, n=fine_normals(v1, f1, v, f))
+    sys_, n, v, f, extra = a
+    if extra is not None and sys_ in ('organo', 'tronco'): return dict(sys=sys_, id=n, v=v, f=f, n=extra, fijo=True)                      # already light and with the normals of the scan: neighbours share their seams
+    v1, f1 = simplify(v, f, budget(sys_, n, len(f))); r = dict(sys=sys_, id=n, v=v1, f=f1, n=fine_normals(v1, f1, v, f))
     if sys_ == 'musculo':
         G_, t, s = extra; i = cKDTree(v).query(v1)[1]; r.update(fib=tangent(G_[i], r['n']), ten=t[i])
     return r
@@ -109,14 +111,17 @@ def tuck(Q, mm):
             q['v'] = v - u * d[:, None]; q['n'] = vnormals(q['v'], f); tot[q['id']] = tot.get(q['id'], 0) + int(hit.sum())
     print('tucked', dict(sorted(tot.items(), key=lambda x: -x[1])[:8]), len(tot))
 SH = {}
-def side_of(n, v, mm):
-    if n in ('coxae', 'auricula', 'tori_digitales') or n[:3] in ('rib',) or (n[:2] == 'cc' and n[2:].isdigit()): return 'P'
-    if n.startswith('pulmo_') or n.startswith('ren_') or n in ('lien',): return 'U'
+PAIR = ('coxae', 'auricula', 'tori_digitales', 'bulbus_oculi', 'gl_mandibularis', 'gl_parotis', 'gl_thyroidea', 'gl_sublingualis', 'gl_zygomatica', 'tonsilla_palatina')
+def side_of(n, v, mm, sys_):
+    """P: the left one, drawn on both sides; M: on the middle or with both sides drawn; U: only on one side"""
+    if n in PAIR or n[:3] in ('rib', 'ln_') or (n[:2] == 'cc' and n[2:].isdigit()): return 'P'
+    if n.startswith(('pulmo_', 'ren_', 'auricula_cordis')) or n == 'lien': return 'U'
+    if sys_ != 'hueso': return 'M'
     if n.rstrip('0123456789') in ('c', 't', 'l', 'cd', 'st') and n[-1].isdigit(): return 'M'                       # vertebrae and sternebrae, however thin
     return 'M' if v[:, 0].min() < -2.4 * mm else 'P'
 def build(sp):
     t0 = time.time(); T = table(TAB); cat = sp == 'gato'; mm = 1 / 140 if cat else 1.; sc = 1.4 if cat else .01
-    B = load('cat_base.pkl')[0] if cat else load('dog_skel.pkl')[0]; M = load('cat_base.pkl')[1] if cat else load('dog_muscles.pkl'); D, DD, er, erd = load('deep.pkl'); D, er = (D, er) if cat else (DD, erd); O = load('organs.pkl')[sp]; S = load('skin.pkl')[sp]; NV, GG, eye, _ = load('nerves.pkl')[sp]; VS = load('vessels.pkl')[sp]
+    B = load('cat_base.pkl')[0] if cat else load('dog_skel.pkl')[0]; M = load('cat_base.pkl')[1] if cat else load('dog_muscles.pkl'); D, DD, er, erd = load('deep.pkl'); D, er = (D, er) if cat else (DD, erd); O = load('organs.pkl')[sp]; ON = load('organ_normals.pkl')[sp]; CT = load('ct_lines.pkl')[sp]; S = load('skin.pkl')[sp]; NV, GG, eye, _ = load('nerves.pkl')[sp]; VS = load('vessels.pkl')[sp]
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
     pad = S['tori_digitales'][0]; zf = pad[:, 2] > pad[:, 2].mean(); a, h = pad[zf], pad[~zf]; pa, ph = a[np.argsort(a[:, 1])[:20]].mean(0), h[np.argsort(h[:, 1])[:20]].mean(0); ang = np.degrees(np.arctan2(pa[1] - ph[1], pa[2] - ph[2])); R_ = rot([1, 0, 0], ang); g = min((pa @ R_.T)[1], (ph @ R_.T)[1]); mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
     skip = DOGONLY if cat else CATONLY; mus = {}
@@ -133,22 +138,23 @@ def build(sp):
     # ---- the real skull, and all that is soft around it ---------------------------------------------------------------------
     for n in mus: v, g_, at = HD.muscle(mus[n][0], F_[n][0], F_[n][3:], T[n][2] == 'ojo'); mus[n] = (v, *mus[n][1:]); F_[n] = (g_, *F_[n][1:3], *at)
     O = {n: (HD.I.globe(v) if n == 'bulbus_oculi' else HD(v), f) if len(v) else (v, f) for n, (v, f) in O.items()}; S = {n: (HD(v), f) for n, (v, f) in S.items()}; GG = HD.ganglia(GG); NV, VS, eye = HD.nerves(NV), HD.vessels(VS), HD.eye()
-    print(sp, 'fibres and head', round(time.time() - t0, 1), 's'); P = [('hueso', n, v, f, None) for n, (v, f) in B.items() if not replaced(n)] + [('musculo', n, mus[n][0], mus[n][1], F_[n][:3]) for n in mus] + [('organo', n, v, f, None) for n, (v, f) in O.items() if len(f) > 40] + [('encefalo', n, v, f, None) for n, (v, f) in BR.items()] + [('piel', n, v, f, None) for n, (v, f) in S.items()]; P.sort(key=lambda q: -len(q[3]))
+    print(sp, 'fibres and head', round(time.time() - t0, 1), 's'); P = [('hueso', n, v, f, None) for n, (v, f) in B.items() if not replaced(n)] + [('musculo', n, mus[n][0], mus[n][1], F_[n][:3]) for n in mus] + [('tronco' if n in TRONCO else 'organo', n, v, f, ON.get(n)) for n, (v, f) in O.items() if len(f) > 40] + [('encefalo', n, v, f, None) for n, (v, f) in BR.items()] + [('piel', n, v, f, None) for n, (v, f) in S.items()]; P.sort(key=lambda q: -len(q[3]))
     with ProcessPoolExecutor(4) as ex: Q = list(ex.map(one, P, chunksize=3))
-    for q in Q: q['side'] = side_of(q['id'], q['v'], mm) if q['sys'] not in ('musculo', 'encefalo') else 'P'; q['capa'] = int(T[q['id']][3]) if q['sys'] == 'musculo' else 0
+    for q in Q: q['side'] = side_of(q['id'], q['v'], mm, q['sys']) if q['sys'] not in ('musculo', 'encefalo') else 'P'; q['capa'] = int(T[q['id']][3]) if q['sys'] == 'musculo' else 0
     for q in Q:                                                              # closed surfaces face outwards
+        if q.get('fijo'): continue
         c = q['v'].mean(0); a, b_, d_ = (q['v'][q['f'][:, k]] - c for k in range(3))
         if (np.cross(a, b_) * d_).sum() < 0: q['f'] = q['f'][:, ::-1]; q['n'] = -q['n']
     Q += HD.pieces()
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); tuck(Q, mm)
-    print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
+    print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
-    heart = [q for q in Q if q['sys'] == 'organo']; hide = ('vagina', 'uterus', 'ovarium', 'penis', 'testis', 'prostata', 'os_penis'); ctx['organo'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
+    heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
     for c in range(4): ctx[f'musculo{c}'] = np.concatenate([tb, tri([q for q in Q if q['sys'] == 'musculo' and q['capa'] >= c])])
-    SH['ctx'] = ctx; SH['dm'] = {'hueso': 26 * mm, 'encefalo': 9 * mm, 'piel': 60 * mm, 'organo': 16 * mm, 'musculo': 22 * mm}; SH['Q'] = Q; keys = sorted(ctx, key=lambda k: -len(ctx[k]))
+    SH['ctx'] = ctx; SH['dm'] = {'hueso': 26 * mm, 'encefalo': 9 * mm, 'piel': 60 * mm, 'organo': 16 * mm, 'tronco': 16 * mm, 'musculo': 22 * mm}; SH['Q'] = Q; keys = sorted(ctx, key=lambda k: -len(ctx[k]))
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(ao_group, keys):
             for i, x in r:
@@ -157,9 +163,20 @@ def build(sp):
                 Q[i]['ao'] = x
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
     from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm))
+    VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm); fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
+    from rest import flow; print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm), flow(VS, mm), 'and joined again', graft(Q, NV, VS, mm))
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
     return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus}, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])
+def fat(Q, CT, mm):
+    """the fat under the epicardium fills the coronary groove and follows the coronary vessels: 1 on them, 0 on the bare muscle"""
+    u = mm if mm < 1 else 1.8; H = {q['id']: q for q in Q if q['id'].startswith(('ventriculus_', 'atrium_', 'auricula_cordis'))}; ven = np.concatenate([q['v'] for n, q in H.items() if n[0] == 'v']); atr = np.concatenate([q['v'] for n, q in H.items() if n[0] == 'a'])
+    line = np.concatenate([a + (b - a) * t for n in ('a_coronaria_sinistra', 'a_coronaria_dextra', 'v_cordis_magna') for P, _ in CT[n] for a, b in zip(np.asarray(P)[:-1], np.asarray(P)[1:]) for t in (0, .5)]).reshape(-1, 3); d, i = cKDTree(atr).query(ven); ring_ = (ven[d < 1.2 * u] + atr[i[d < 1.2 * u]]) / 2; S_ = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(((x - a) / (b - a)).clip(0, 1))
+    for n, q in H.items(): q['flag'] = np.maximum(1 - S_(cKDTree(line).query(q['v'])[0], 1. * u, 6.5 * u), 1 - S_(cKDTree(ring_).query(q['v'])[0], .5 * u, (5. if n[0] == 'v' else 3.) * u))
+def companion(NV, VS, mm):
+    """the infraorbital artery goes with its nerve through the canal and out on the snout"""
+    u = mm if mm < 1 else 1.8; d = np.array([0, -.9, -.3]) * u; X = np.asarray(NV['n_maxillaris'][0][0]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; s /= s[-1]; q = X[s > .5]; a = np.asarray(VS['a_maxillaris'][0][0][-1]); w = np.clip(np.linspace(0, 3, len(q)), 0, 1)[:, None]; L = [np.r_[a[None], q + d * w]]
+    L[0][1:-1] = .25 * L[0][:-2] + .5 * L[0][1:-1] + .25 * L[0][2:]; L += [np.r_[L[0][-1:], np.asarray(P)[2:] + d] for P, *_ in (NV['n_infraorbitalis'][0], NV['n_infraorbitalis'][2])]; VS['a_infraorbitalis'] = [(P, np.linspace(r0, r1, len(P)) * u) for P, (r0, r1) in zip(L, ((.55, .45), (.4, .18), (.4, .18)))]
 def ao_group(k):
     s = k.rstrip('0123'); q = [(i, p) for i, p in enumerate(SH['Q']) if p['sys'] == s and (s != 'musculo' or p['capa'] == int(k[-1]))]
     if not q: return []

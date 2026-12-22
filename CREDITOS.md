@@ -14,8 +14,8 @@ El atlas parte de estos trece modelos, publicados en Sketchfab con licencias Cre
 | [Domestic Cat Jaw](https://sketchfab.com/3d-models/143a5bbce9f448e0bf6d77a0b2e3ae96) | DocCopemys | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Mandíbula y dientes inferiores del gato |
 | [Feline Skeleton Dec](https://sketchfab.com/3d-models/a5d0bb8f55dc4f49b103cd20d65e0b17) | westerly | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Esqueleto del gato desde el cuello, sus incisivos superiores y base de los huesos del perro que faltaban |
 | [Feline Ecorche Dec](https://sketchfab.com/3d-models/4c08824eb4914ff4b6e71b4dc2ba080e) | westerly | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Músculos superficiales de las dos especies |
-| [Normal Feline Anatomy - Digestive System](https://sketchfab.com/3d-models/ab92a2a9d9024447b0ed4c080ad17106) | Pixelbeaker (grizzleplitz) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Vísceras del abdomen de las dos especies |
-| [Normal Canine Heart](https://sketchfab.com/3d-models/acb173cf049448d4ae927ddea2a89753) | atugman | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Corazón de las dos especies |
+| [Normal Feline Anatomy - Digestive System](https://sketchfab.com/3d-models/ab92a2a9d9024447b0ed4c080ad17106) | Pixelbeaker (grizzleplitz) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Vísceras del abdomen y sus vasos en las dos especies |
+| [Normal Canine Heart](https://sketchfab.com/3d-models/acb173cf049448d4ae927ddea2a89753) | atugman | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Corazón, aorta, cavas y vasos del pulmón de las dos especies |
 | [Ensemble Larynx et appareil Hyoide de chien](https://sketchfab.com/3d-models/d897279031194df28f3baa1e1f5fbef8) | VASAnatomy (VetAgro Sup) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es) | Laringe e hioides de las dos especies |
 
 ## Licencia de los modelos resultantes

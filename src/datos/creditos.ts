@@ -12,7 +12,7 @@ export const CREDITOS: Credito[] = [
   { t: 'Domestic Cat Jaw', a: 'DocCopemys', l: 'CC BY', u: S + '143a5bbce9f448e0bf6d77a0b2e3ae96', q: 'Mandíbula y dientes inferiores del gato' },
   { t: 'Feline Skeleton Dec', a: 'westerly', l: 'CC BY', u: S + 'a5d0bb8f55dc4f49b103cd20d65e0b17', q: 'Esqueleto del gato desde el cuello, sus incisivos superiores y base de los huesos del perro que faltaban' },
   { t: 'Feline Ecorche Dec', a: 'westerly', l: 'CC BY', u: S + '4c08824eb4914ff4b6e71b4dc2ba080e', q: 'Músculos superficiales de las dos especies' },
-  { t: 'Normal Feline Anatomy - Digestive System', a: 'Pixelbeaker (grizzleplitz)', l: 'CC BY', u: S + 'ab92a2a9d9024447b0ed4c080ad17106', q: 'Vísceras del abdomen de las dos especies' },
-  { t: 'Normal Canine Heart', a: 'atugman', l: 'CC BY', u: S + 'acb173cf049448d4ae927ddea2a89753', q: 'Corazón de las dos especies' },
+  { t: 'Normal Feline Anatomy - Digestive System', a: 'Pixelbeaker (grizzleplitz)', l: 'CC BY', u: S + 'ab92a2a9d9024447b0ed4c080ad17106', q: 'Vísceras del abdomen y sus vasos en las dos especies' },
+  { t: 'Normal Canine Heart', a: 'atugman', l: 'CC BY', u: S + 'acb173cf049448d4ae927ddea2a89753', q: 'Corazón, aorta, cavas y vasos del pulmón de las dos especies' },
   { t: 'Ensemble Larynx et appareil Hyoide de chien', a: 'VASAnatomy (VetAgro Sup)', l: 'CC BY', u: S + 'd897279031194df28f3baa1e1f5fbef8', q: 'Laringe e hioides de las dos especies' },
 ];

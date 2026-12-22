@@ -30,6 +30,8 @@ jobs:
         with:
           path: dist
   publicar:
+    # sin Pages activado no hay dónde publicar: solo se comprueba y se construye
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
     needs: construir
     runs-on: ubuntu-latest
     environment:

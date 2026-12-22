@@ -23,6 +23,7 @@ export interface Paso {
 export interface Leccion { id: string; t: string; r: string; tema: string; especie?: Especie; pasos: Paso[] }
 
 const SUPERIORES = ['du_i1', 'du_i2', 'du_i3', 'du_c', 'du_p1', 'du_p2', 'du_p3', 'du_p4', 'du_m1', 'du_m2'], INFERIORES = ['dl_i1', 'dl_i2', 'dl_i3', 'dl_c', 'dl_p1', 'dl_p2', 'dl_p3', 'dl_p4', 'dl_m1', 'dl_m2', 'dl_m3'], CABEZA = ['cranium', 'mandibula', ...SUPERIORES, ...INFERIORES];
+const CORAZON = ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum', 'auricula_cordis_sinistra', 'auricula_cordis_dextra'], GRANDES = ['aorta', 'truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales', 'vena_cava_cranialis', 'vena_cava_caudalis'];
 
 export const LECCIONES: Leccion[] = [
   {
@@ -69,7 +70,7 @@ export const LECCIONES: Leccion[] = [
       { t: 'Triángulo femoral', x: 'Mete los dedos en la cara medial del muslo, lo más arriba que puedas. La arteria pasa entre el sartorio por delante y el pectíneo por detrás.', capas: { hueso: 1, musculo: 1, vaso: 1 }, prof: 1, sel: ['a_femoralis', 'pectineus', 'sartorius'], no: ['gracilis', 'rectus_abdominis', 'obliquus_externus', 'obliquus_internus', 'transversus_abdominis'], foco: ['a_femoralis'], margen: 1.15, lado: 'd', giro: [0.2, 0] },
       { t: 'Arteria, vena y nervio', x: 'De delante hacia atrás: nervio safeno, arteria femoral y vena femoral. La arteria late contra el fémur.', capas: { hueso: 1, vaso: 1, nervio: 1 }, sel: ['a_femoralis', 'v_femoralis', 'n_saphenus'], foco: ['femur'], margen: 1.4, lado: 'd', giro: [0.25, 0] },
       { t: 'Pulso pedio', x: 'Se busca en el dorso del pie, entre los metatarsianos II y III. Si se percibe, la presión sistólica suele estar por encima de unos 80 a 90 mmHg.', capas: { hueso: 1, vaso: 1, musculo: 0.25 }, prof: 1, sel: ['a_dorsalis_pedis', 'a_tibialis_cranialis'], foco: ['mt2', 'mt3', 'talus'], margen: 2, giro: [-0.6, 0] },
-      { t: 'En el gato', x: 'Miembros pelvianos fríos, dolor y falta de pulso femoral: piensa en tromboembolismo aórtico. El trombo se detiene donde la aorta se divide en las ilíacas.', capas: { hueso: 1, vaso: 1, organo: 1 }, sel: ['aorta_abdominalis', 'a_iliaca_externa', 'a_iliaca_interna'], solo: ['aorta_abdominalis'], foco: ['l6', 'l7', 'coxae'], margen: 1.6 },
+      { t: 'En el gato', x: 'Miembros pelvianos fríos, dolor y falta de pulso femoral: piensa en tromboembolismo aórtico. El trombo se detiene donde la aorta se divide en las ilíacas.', capas: { hueso: 1, vaso: 1 }, sel: ['aorta_abdominalis', 'a_iliaca_externa', 'a_iliaca_interna', 'a_sacralis_mediana'], foco: ['l6', 'l7', 'coxae'], margen: 1.6 },
     ],
   },
   {
@@ -77,7 +78,7 @@ export const LECCIONES: Leccion[] = [
     pasos: [
       { t: 'Contar los espacios', x: 'Se punciona entre el séptimo y el noveno espacio. Cuenta hacia delante desde la última costilla, que se palpa siempre.', capas: { hueso: 1 }, sel: ['rib7', 'rib8', 'rib9'], vista: 'izquierda', puntos: [] },
       { t: 'El borde seguro', x: 'La arteria, la vena y el nervio intercostales van por el borde caudal de cada costilla. Entra pegado al borde craneal de la costilla siguiente.', capas: { hueso: 1, vaso: 1, nervio: 1 }, sel: ['aa_intercostales_dorsales', 'nn_intercostales'], solo: ['aa_intercostales_dorsales', 'nn_intercostales'], foco: ['rib8'], margen: 1.2 },
-      { t: 'Aire arriba, líquido abajo', x: 'Con el animal de pie o en esternal, busca el aire en el tercio dorsal del espacio y el líquido cerca de la unión costocondral.', capas: { hueso: 1, organo: 1, musculo: 0.12 }, prof: 1, solo: ['pulmo_sinister_cranialis', 'pulmo_sinister_caudalis', 'ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum'], sel: ['pulmo_sinister_caudalis'], foco: ['rib8'], margen: 1.5 },
+      { t: 'Aire arriba, líquido abajo', x: 'Con el animal de pie o en esternal, busca el aire en el tercio dorsal del espacio y el líquido cerca de la unión costocondral.', capas: { hueso: 1, organo: 1, musculo: 0.12 }, prof: 1, solo: ['pulmo_sinister_cranialis', 'pulmo_sinister_caudalis', ...CORAZON], sel: ['pulmo_sinister_caudalis'], foco: ['rib8'], margen: 1.5 },
       { t: 'Lo que vas a atravesar', x: 'Piel, cutáneo del tronco, dorsal ancho o serrato, intercostales y pleura parietal. Deja de avanzar cuando salga aire o líquido y coloca la aguja paralela a la pared.', capas: { hueso: 1, musculo: 1 }, prof: 1, sel: ['latissimus_dorsi', 'serratus_thoracis', 'intercostales_externi'], foco: ['rib8'], margen: 1.7 },
     ],
   },
@@ -156,10 +157,10 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'corazon', t: 'Auscultar el corazón', r: 'Los cuatro focos valvulares.', tema: 'Exploración',
     pasos: [
-      { t: 'Dónde late', x: 'El corazón ocupa del tercer al sexto espacio intercostal. Con el codo pegado al tórax, la punta del codo cae cerca del foco mitral.', capas: { hueso: 1, organo: 1 }, solo: ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum', 'aorta', 'truncus_pulmonalis', 'vena_cava_cranialis', 'vena_cava_caudalis'], sel: ['ventriculus_sinister'], foco: ['rib4', 'rib5'], margen: 1.5 },
-      { t: 'Lado izquierdo: pulmonar, aórtico y mitral', x: 'Pulmonar en el tercer espacio, aórtico en el cuarto (más dorsal) y mitral en el quinto, junto a la unión costocondral. Regla para recordarlo: P-A-M, 3-4-5.', capas: { hueso: 1, organo: 1 }, solo: ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'aorta', 'truncus_pulmonalis'], sel: ['rib3', 'rib4', 'rib5'], foco: ['rib4', 'rib5'], margen: 1.4 },
-      { t: 'Lado derecho: tricúspide', x: 'Entre el tercer y el quinto espacio, junto a la unión costocondral. Aquí se oyen también los soplos de defectos del tabique.', capas: { hueso: 1, organo: 1 }, solo: ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_dextrum', 'vena_cava_cranialis', 'vena_cava_caudalis', 'v_azygos_dextra'], sel: ['ventriculus_dexter'], foco: ['rib4', 'rib5'], margen: 1.4, lado: 'd', giro: [Math.PI, 0] },
-      { t: 'En la radiografía', x: 'En proyección lateral, el corazón del perro ocupa unos 2.5 a 3.5 espacios intercostales. En el gato, 2 a 2.5, y su eje es más horizontal.', capas: { hueso: 1, organo: 1, piel: 1, musculo: 1 }, sel: ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum'], estilo: 'rayos', foco: ['rib5', 'rib6'], margen: 1.7 },
+      { t: 'Dónde late', x: 'El corazón ocupa del tercer al sexto espacio intercostal. Con el codo pegado al tórax, la punta del codo cae cerca del foco mitral.', capas: { hueso: 1, organo: 1, vaso: 1 }, solo: [...CORAZON, ...GRANDES], sel: ['ventriculus_sinister'], foco: ['rib4', 'rib5'], margen: 1.5 },
+      { t: 'Lado izquierdo: pulmonar, aórtico y mitral', x: 'Pulmonar en el tercer espacio, aórtico en el cuarto (más dorsal) y mitral en el quinto, junto a la unión costocondral. Regla para recordarlo: P-A-M, 3-4-5.', capas: { hueso: 1, organo: 1, vaso: 1 }, solo: [...CORAZON, ...GRANDES], sel: ['rib3', 'rib4', 'rib5'], foco: ['rib4', 'rib5'], margen: 1.4 },
+      { t: 'Lado derecho: tricúspide', x: 'Entre el tercer y el quinto espacio, junto a la unión costocondral. Aquí se oyen también los soplos de defectos del tabique.', capas: { hueso: 1, organo: 1, vaso: 1 }, solo: [...CORAZON, ...GRANDES, 'v_azygos_dextra'], sel: ['ventriculus_dexter'], foco: ['rib4', 'rib5'], margen: 1.4, lado: 'd', giro: [Math.PI, 0] },
+      { t: 'En la radiografía', x: 'En proyección lateral, el corazón del perro ocupa unos 2.5 a 3.5 espacios intercostales. En el gato, 2 a 2.5, y su eje es más horizontal.', capas: { hueso: 1, organo: 1, piel: 1, musculo: 1 }, sel: CORAZON, estilo: 'rayos', foco: ['rib5', 'rib6'], margen: 1.7 },
     ],
   },
   {
@@ -167,7 +168,7 @@ export const LECCIONES: Leccion[] = [
     pasos: [
       { t: 'Posición normal', x: 'El estómago está casi todo a la izquierda, detrás del hígado. El píloro queda a la derecha y continúa en el duodeno.', capas: { hueso: 0.3, organo: 1 }, solo: ['gaster', 'duodenum', 'lien', 'hepar', 'oesophagus'], sel: ['gaster'], foco: ['gaster'], margen: 2 },
       { t: 'Qué gira', x: 'Al dilatarse, el píloro pasa por debajo del cuerpo del estómago hasta quedar arriba y a la izquierda. El esófago se cierra y el bazo es arrastrado.', capas: { hueso: 0.3, organo: 1 }, solo: ['gaster', 'duodenum', 'lien', 'oesophagus'], sel: ['duodenum', 'oesophagus', 'lien'], foco: ['gaster'], margen: 2.2, giro: [-0.5, 0.5] },
-      { t: 'Por qué es una urgencia', x: 'El estómago lleno de gas comprime la vena cava y la porta: baja el retorno al corazón y aparece el choque. Primero fluidos por vía torácica (cefálica o yugular) y descompresión.', capas: { hueso: 0.3, organo: 1 }, solo: ['gaster', 'vena_cava_abdominalis', 'vena_portae', 'vena_cava_caudalis'], sel: ['vena_cava_abdominalis', 'vena_portae'], foco: ['gaster'], margen: 2.2, giro: [-0.5, 0.3] },
+      { t: 'Por qué es una urgencia', x: 'El estómago lleno de gas comprime la vena cava y la porta: baja el retorno al corazón y aparece el choque. Primero fluidos por vía torácica (cefálica o yugular) y descompresión.', capas: { hueso: 0.3, organo: 1, vaso: 1 }, solo: ['gaster', 'vena_cava_abdominalis', 'vena_portae', 'vena_cava_caudalis'], sel: ['vena_cava_abdominalis', 'vena_portae'], foco: ['gaster'], margen: 2.2, giro: [-0.5, 0.3] },
       { t: 'Gastropexia', x: 'Se fija el antro pilórico a la pared derecha del abdomen, detrás de la última costilla. Evita casi todas las recidivas.', capas: { hueso: 0.35, organo: 1 }, solo: ['gaster', 'duodenum', 'oesophagus'], sel: ['gaster', 'rib13'], foco: ['gaster'], margen: 2, lado: 'd', giro: [Math.PI + 0.35, 0.15] },
     ],
   },

@@ -1,5 +1,7 @@
 export type Especie = 'perro' | 'gato';
-export type Sistema = 'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel' | 'nervio' | 'vaso';
+/** systems that travel as surfaces; `tronco` holds the great vessels, which come whole from the scans. Nerves and the other vessels are drawn as tubes */
+export type Malla = 'hueso' | 'musculo' | 'organo' | 'tronco' | 'encefalo' | 'piel';
+export type Sistema = Malla | 'nervio' | 'vaso';
 export type Lado = 'i' | 'd'; // left / right
 export type V3 = [number, number, number];
 
@@ -7,7 +9,7 @@ export interface ParteMeta { id: string; s: Sistema; l: 'P' | 'M' | 'U'; c: V3; 
 export interface SistemaMeta { v: number; t: number; tp: number; o: V3; e: number; n: number; b: [number, number] }
 export interface Trazo { id: string; l: 'P' | 'M'; p: [number, number, number, number][][] }
 export interface Indice {
-  especie: Especie; sistemas: Record<'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel', SistemaMeta>; partes: ParteMeta[];
+  especie: Especie; sistemas: Record<Malla, SistemaMeta>; partes: ParteMeta[];
   nervios: Trazo[]; vasos: Trazo[]; ganglios: { id: string; c: V3; r: V3 }[]; ojo: { c: V3; r: number; a: [V3, V3, V3]; s: number };
   inserciones: Record<string, [[number, number, number, number][], [number, number, number, number][]]>; accidentes: Record<string, V3>; alto: number; caja: [V3, V3];
   /** from where each part is best seen (pipeline/views.py): share in %, 'b' when its own layer buries it, and a digit for each of 36 directions */

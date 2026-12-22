@@ -5,7 +5,7 @@ from scipy.ndimage import median_filter
 from scipy.interpolate import CubicSpline
 # name: {path index: (first, last)} share of the path that lies under the skin; None = every other path of that name
 SUB = {
-    'v_cephalica': {0: (0, 1), 1: (0, .8)}, 'v_mediana_cubiti': {0: (0, .3)}, 'v_saphena_lateralis': {0: (0, .6)}, 'v_saphena_medialis': {0: (0, .96)}, 'a_saphena': {0: (.3, .92)},
+    'v_cephalica': {0: (0, 1), 1: (0, .8)}, 'v_mediana_cubiti': {0: (0, .3)}, 'v_saphena_lateralis': {0: (0, .6)}, 'v_saphena_medialis': {0: (0, .96)}, 'v_cephalica_accessoria': {None: (0, 1)}, 'a_epigastrica_caudalis_superficialis': {0: (.08, 1)}, 'v_epigastrica_caudalis_superficialis': {0: (0, .62)}, 'a_saphena': {0: (.3, .92)},
     'n_radialis_superficialis': {0: (.2, 1), None: (0, 1)}, 'n_cutaneus_antebrachii_caudalis': {0: (.35, 1)}, 'n_axillaris': {1: (.35, 1)}, 'n_saphenus': {0: (.3, 1)}, 'n_fibularis_superficialis': {0: (.5, 1), None: (0, 1)}, 'n_suralis': {0: (.3, 1)},
     'n_cutaneus_femoris_lateralis': {0: (.72, 1)}, 'n_cutaneus_femoris_caudalis': {0: (.6, 1)},
 }
@@ -203,12 +203,14 @@ def chain(before, after, dirs, push, mm):
 TRUNK = {
     'n_radialis': '=', 'n_obturatorius': '=', 'n_pudendus': '=', 'n_suprascapularis': '=', 'nn_thoracici': '= medulla_spinalis', 'nn_cervicales': '= medulla_spinalis', 'nn_lumbales': '= medulla_spinalis', 'nn_sacrales': '= medulla_spinalis cauda_equina', 'nn_intercostales': '= nn_thoracici',
     'n_saphenus': 'n_femoralis', 'n_transversus_colli': 'nn_cervicales', 'n_auricularis_caudalis': 'n_facialis', 'n_trochlearis': 'mesencephalon', 'n_oculomotorius': 'mesencephalon', 'n_abducens': 'pons medulla_oblongata', 'n_glossopharyngeus': 'medulla_oblongata', 'n_hypoglossus': 'medulla_oblongata',
-    'a_carotis_externa': '= a_carotis_communis', 'a_facialis': 'a_carotis_externa', 'a_lingualis': 'a_carotis_externa', 'a_vertebralis': 'a_axillaris', 'a_thoracica_interna': 'a_axillaris', 'aa_intercostales_dorsales': 'aorta', 'a_epigastrica_caudalis': 'a_profunda_femoris a_iliaca_externa',
-    'a_glutea_caudalis': 'a_iliaca_interna', 'a_iliaca_interna': 'aorta_abdominalis', 'a_iliaca_externa': 'aorta_abdominalis', 'a_sacralis_mediana': 'aorta_abdominalis', 'v_saphena_lateralis': 'v_femoralis', 'v_azygos_dextra': 'vena_cava_cranialis', 'v_iliaca_externa': 'vena_cava_abdominalis'}
-FAR = ('a_epigastrica_caudalis', 'v_saphena_lateralis', 'aa_intercostales_dorsales')
+    'a_carotis_externa': '= a_carotis_communis', 'a_facialis': 'a_carotis_externa', 'a_lingualis': 'a_carotis_externa', 'a_maxillaris': 'a_carotis_externa', 'a_temporalis_superficialis': 'a_carotis_externa', 'a_auricularis_caudalis': 'a_carotis_externa', 'a_carotis_communis': 'truncus_brachiocephalicus', 'v_lingualis': 'v_linguofacialis',
+    'a_vertebralis': 'a_subclavia', 'a_thoracica_interna': 'a_subclavia', 'truncus_costocervicalis': '= a_subclavia', 'a_cervicalis_superficialis': 'a_subclavia', 'a_axillaris': 'a_subclavia', 'a_subscapularis': 'a_axillaris', 'a_radialis': 'a_mediana', 'a_ulnaris': 'a_mediana', 'v_cephalica_accessoria': '= v_cephalica', 'v_subclavia': 'v_brachiocephalica', 'v_jugularis_interna': 'v_brachiocephalica v_jugularis_externa',
+    'truncus_pudendoepigastricus': 'a_profunda_femoris a_iliaca_externa', 'a_epigastrica_caudalis': 'truncus_pudendoepigastricus', 'a_pudenda_externa': '= truncus_pudendoepigastricus', 'a_epigastrica_caudalis_superficialis': 'a_pudenda_externa', 'v_epigastrica_caudalis_superficialis': 'v_iliaca_externa v_femoralis',
+    'a_glutea_caudalis': 'a_iliaca_interna', 'a_glutea_cranialis': 'a_glutea_caudalis', 'a_pudenda_interna': 'a_iliaca_interna', 'a_uterina': 'a_pudenda_interna', 'v_saphena_lateralis': 'v_femoralis', 'v_poplitea': 'v_femoralis', 'v_ovarica': 'v_renalis vena_cava_abdominalis', 'v_testicularis': 'v_renalis vena_cava_abdominalis'}
+FAR = ('v_saphena_lateralis', 'truncus_pudendoepigastricus', 'a_uterina', 'v_epigastrica_caudalis_superficialis')
 def graft(Q, NV, VS, mm):
     """every branch reaches the middle of its trunk with a short curve; without it some would start in mid air"""
-    mm = mm if mm < 1 else 1.8; by = {q['id']: q['v'] for q in Q}; done = {}
+    mm = mm if mm < 1 else 1.8; by = {q['id']: q['v'] for q in Q}; done = {}; mir = np.array([-1., 1, 1])
     def dense(Y, r):
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Y, axis=0), axis=1))]; q = np.linspace(0, s[-1], max(2, int(s[-1] / (.3 * mm)))); return np.stack([np.interp(q, s, Y[:, k]) for k in range(3)], 1), np.interp(q, s, np.broadcast_to(r, len(Y)))
     for G in (NV, VS):
@@ -219,7 +221,7 @@ def graft(Q, NV, VS, mm):
                 for m in names.split():
                     if m in by: v = by[m]; P.append(v); R.append(np.zeros(len(v))); continue
                     for i, p in enumerate(G.get(n if m == '=' else m, ())):
-                        if not (m == '=' and i == j) and len(p[0]) > 1: x, y = dense(np.asarray(p[0], float), p[1]); P.append(x); R.append(y)
+                        if not (m == '=' and i == j) and len(p[0]) > 1: x, y = dense(np.asarray(p[0], float), p[1]); P.append(x * mir if n in MID and m not in MID and Y[e][0] < 0 else x); R.append(y)
                 if not P: continue
                 P, R = np.concatenate(P), np.concatenate(R); d = np.linalg.norm(P - Y[e], axis=1); i = d.argmin(); gap = d[i] - R[i]
                 if gap < .15 * mm or gap > (40 if n in FAR else 4.5) * mm: continue
@@ -229,6 +231,24 @@ def graft(Q, NV, VS, mm):
                 k = min(len(X) - 1, max(1, int(np.searchsorted(np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1)), 5 * mm)))); T = unit(X[k] - X[0]); L = d[i]; c = min(1., 5 * mm / L); m0 = unit(X[0] - P[i] + T * L * .2) * L; m1 = unit(T * (1 - .5 * c) + (X[0] - P[i]) / L * .5 * c) * L
                 t = np.linspace(0, 1, max(2, int(np.ceil(L / (1.3 * mm)))) + 1)[:-1, None]; B = (2 * t**3 - 3 * t**2 + 1) * P[i] + (t**3 - 2 * t**2 + t) * m0 + (3 * t**2 - 2 * t**3) * X[0] + (t**3 - t**2) * m1; X = np.r_[B, X]; a = np.r_[np.full(len(B), a[0]), a]; q = len(B) + min(5, len(X) - len(B) - 2); w = np.ones(len(X)); w[q:] = 0; w[0] = 0; X = soft(X, 14 if gap > 4.5 * mm else 3, w)
                 G[n][j] = (X[::-1], a[::-1]) if e else (X, a); done[f'{n}.{j}'] = round(float(gap / mm), 1)
+    return done
+def flow(G, mm):
+    """where a vessel or a nerve goes on under another name the two make one curve, without an elbow at the change"""
+    mm = mm if mm < 1 else 1.8; E = [(n, i, e) for n in G for i in range(len(G[n])) if len(G[n][i][0]) > 3 for e in (0, -1)]; at = lambda n, i, e: np.asarray(G[n][i][0], float)[::1 if e == 0 else -1]; rad = lambda n, i, e: float(np.broadcast_to(G[n][i][1], len(G[n][i][0]))[e]); t = cKDTree(np.array([at(*k)[0] for k in E])); seen, done = set(), {}
+    def way(k): Y = at(*k); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Y, axis=0), axis=1))]; return unit(Y[min(len(Y) - 1, max(1, int(np.searchsorted(s, 5 * mm))))] - Y[0])
+    for a, k in enumerate(E):
+        g = [b for b in t.query_ball_point(at(*k)[0], .25 * mm) if b not in seen]
+        if a in seen or len(g) < 2: continue
+        seen.update(g); D = {b: way(E[b]) for b in g}; bend_ = lambda b, c: float(np.degrees(np.arccos(np.clip(-D[b] @ D[c], -1, 1)))); like = lambda b, c: min(rad(*E[b]), rad(*E[c])) / max(rad(*E[b]), rad(*E[c])); pairs = [(bend_(b, c) + 90 * (1 - like(b, c)), b, c) for b in g for c in g if E[b][2] == -1 and E[c][2] == 0 and E[b][:2] != E[c][:2] and like(b, c) > .5]
+        if not pairs: continue
+        b, c = min(pairs)[1:]; bend = bend_(b, c)
+        if not 14 < bend < 125: continue
+        A, B = at(*E[b]), at(*E[c]); Z = np.r_[A[::-1], B[1:]]; m = len(A) - 1; q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Z, axis=0), axis=1))]; q -= q[m]; R = min(11 * mm, .45 * -q[0], .45 * q[-1]); w = np.clip(1 - np.abs(q) / R, 0, 1); w = w * w * (3 - 2 * w); old = Z[m].copy(); Z = soft(Z, 26, w)
+        for (n, i, e), Y in ((E[b], Z[:m + 1][::-1]), (E[c], Z[m:])): G[n][i] = (Y if e == 0 else Y[::-1], *G[n][i][1:])
+        for o in g:                                                          # the other branches of the fork follow it
+            if o in (b, c): continue
+            n, i, e = E[o]; Y = at(n, i, e).copy(); k_ = min(6, len(Y) - 1); f = np.linspace(1, 0, k_ + 1)[:-1, None]; Y[:k_] += (Z[m] - Y[0]) * f * f * (3 - 2 * f); G[n][i] = (Y if e == 0 else Y[::-1], *G[n][i][1:])
+        done[f'{E[b][0]}.{E[b][1]} {E[c][0]}.{E[c][1]}'] = (round(float(bend)), round(float(np.linalg.norm(Z[m] - old) / mm), 1))
     return done
 def dress(Q, NV, VS, mm, A):
     """the skin goes over everything: where a muscle, a vein or a nerve would come through, it gives way outwards"""

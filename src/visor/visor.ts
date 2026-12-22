@@ -163,7 +163,7 @@ export class Visor {
 
   // ---- picking ------------------------------------------------------------------------------------------------------------
   private enRect(x: number, y: number) { return this.modo === 'piramide' ? undefined : this.rects.find((v) => x >= v.x && y >= v.y && x < v.x + v.w && y < v.y + v.h); }
-  private leerId(v: Rect, k: number, x: number, y: number) { this.preparar(v, x - v.x, y - v.y, 1, 1); this.planoDe(v.p); this.uni.uModoId.value = 0; const r = this.r, rx = this.estilo === 'rayos'; if (rx) v.p.a.soloIds(k ? 'organo' : 'hueso'); r.setRenderTarget(this.uId); r.setViewport(0, 0, 1, 1); r.setScissorTest(false); r.setClearColor(0, 0); r.clear(); r.render(v.p.ids[rx ? 0 : k], v.cam); if (rx) v.p.a.sincronizar(); }
+  private leerId(v: Rect, k: number, x: number, y: number) { this.preparar(v, x - v.x, y - v.y, 1, 1); this.planoDe(v.p); this.uni.uModoId.value = 0; const r = this.r, rx = this.estilo === 'rayos'; if (rx) v.p.a.soloIds(...(k ? ['organo', 'tronco'] as const : ['hueso'] as const)); r.setRenderTarget(this.uId); r.setViewport(0, 0, 1, 1); r.setScissorTest(false); r.setClearColor(0, 0); r.clear(); r.render(v.p.ids[rx ? 0 : k], v.cam); if (rx) v.p.a.sincronizar(); }
   private deId(v: Rect): Toque | null { const n = this.px[0] + this.px[1] * 256 - 1; if (n < 0) return null; const p = v.p.a.partes[n % 1024]; return p ? { especie: v.p.a.especie, ref: { id: p.id, lado: n >= 1024 ? 'd' : 'i' } } : null; }
   /** part under a point (CSS pixels of the canvas) */
   tocar(x: number, y: number): Toque | null {

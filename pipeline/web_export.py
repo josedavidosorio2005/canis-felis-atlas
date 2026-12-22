@@ -2,7 +2,7 @@
 from export import *
 from views import gather, views
 from skull_fit import SKULL, tooth
-SYS = ('hueso', 'musculo', 'organo', 'encefalo', 'piel')
+SYS = ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')
 def octa(n, bits):
     n = n / (np.abs(n).sum(1, keepdims=True) + 1e-12); x, y = n[:, 0], n[:, 1]; neg = n[:, 2] < 0; sx, sy = np.where(x >= 0, 1, -1), np.where(y >= 0, 1, -1); x, y = np.where(neg, (1 - np.abs(y)) * sx, x), np.where(neg, (1 - np.abs(x)) * sy, y); m = 2**(bits - 1) - 1; return np.round(np.clip(np.stack([x, y], 1), -1, 1) * m)
 def run(sp):
@@ -34,8 +34,7 @@ def run(sp):
             p['e'] = np.round(e, 3).tolist(); meta['partes'].append(p); o += len(x); k += len(q['f'])
         F = np.concatenate(F).astype('<u4'); open(f'{OUT}/{sp}_{s}.idx', 'wb').write(F.tobytes()); np_ = sum(len(q['f']) for q in q_ if q['side'] == 'P'); meta['sistemas'][s] = dict(v=len(P), t=len(F), tp=np_, o=np.round(lo, 5).tolist(), e=round(float(ext), 6), n=len(q_))
     rd = lambda P_, r: [[*np.round(p, 3).tolist(), round(float(x), 4)] for p, x in zip(X(P_), np.asarray(r) * sc)]
-    MID = ('medulla_spinalis', 'cauda_equina', 'v_azygos_dextra', 'a_sacralis_mediana')
-    for kind, src in (('nervio', R['nerves']), ('vaso', R['vessels'])): meta[kind + 's'] = [dict(id=n, l='M' if n in MID else 'P', p=[rd(*q) for q in L]) for n, L in src.items()]
+    for kind, src in (('nervio', R['nerves']), ('vaso', R['vessels'])): meta[kind + 's'] = [dict(id=n, l='M' if n in MID or n in ('medulla_spinalis', 'cauda_equina') else 'P', p=[rd(*q) for q in L]) for n, L in src.items()]
     meta['ganglios'] = [dict(id=n, c=np.round(X(c), 3).tolist(), r=np.round(np.asarray(r) * sc, 4).tolist()) for n, (c, r) in R['ganglia'].items()]
     e = R['eye']; meta['ojo'] = dict(c=np.round(X(e['c']), 4).tolist(), r=round(float(e['r'] * sc), 4), a=np.round(Rn(e['A']), 4).tolist()); sk = [q for q in Q if q['id'] == 'cutis'][0]; d_ = Rn(e["A"])[2]; L_ = trimesh.Trimesh(sk['x'], sk['f'], process=False).ray.intersects_location([X(e['c'])], [d_])[0]; meta['ojo']['s'] = round(float(np.linalg.norm(L_ - X(e['c']), axis=1).max() - meta['ojo']['r'] * .84), 4); at = lambda L: [[*np.round(X(q[:3]), 3).tolist(), round(q[3] * sc, 3)] for q in L]; meta['inserciones'] = {n: [at(a), at(b)] for n, (a, b) in R['att'].items()}
     lm = load('landmarks.pkl')[sp]; nz = allv['planum_nasale']; c_ = (nz.min(0) + nz.max(0)) / 2; A_ = .5 * (allv['incisivum'][allv['incisivum'][:, 2].argmax()] + X(lm['m_sinf'])) * [0, 1, 1]; C_ = X(lm['m_cond'] * [0, 1, 1]); meta['cara'] = dict(nariz=np.round(c_, 4).tolist(), rn=round(float((nz.max(0) - nz.min(0))[0] / 2), 4), boca=np.round([A_[1], A_[2], A_[1] + (C_[1] - A_[1]) * (.42 if sp == 'gato' else .50), A_[2] + (C_[2] - A_[2]) * (.42 if sp == 'gato' else .50)], 4).tolist())

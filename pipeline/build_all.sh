@@ -17,7 +17,9 @@ paso transfer.py
 paso endocast.py
 paso brain.py
 paso nervous_build.py deep_build.py
-paso "organs.py prep"
+paso "organs.py prep only"
+paso ct_vessels.py heart.py                                # vessels of the belly, heart and great vessels, measured on the scans
+paso organs.py
 paso "lungs.py save"
 paso vessels.py skin.py
 paso "skull_scan.py perro" "skull_scan.py gato" "skull_scan.py jaw_perro jaw_gato" "skull_scan.py model"    # the head: real skulls bone by bone

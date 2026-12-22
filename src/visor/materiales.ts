@@ -20,8 +20,8 @@ export function crearUniformes(): Uniformes {
     uCielo: { value: new Vector3(0.50, 0.56, 0.56) }, uSuelo: { value: new Vector3(0.155, 0.145, 0.13) }, uAcento: { value: new Vector3(0.10, 0.95, 0.72) }, uTinte: { value: new Vector3(0.16, 0.86, 0.80) }, uBarrido: { value: 1 }, uInfla: { value: 0 }, uModoId: { value: 0 },
   };
 }
-const DEF: Record<Sistema, Record<string, string>> = { hueso: { HUESO: '' }, musculo: { MUSCULO: '' }, organo: { ORGANO: '' }, encefalo: { ENCEFALO: '' }, piel: { PIEL: '' }, nervio: { TUBO: '', NERVIO: '' }, vaso: { TUBO: '', VASO: '' } };
-const ORDEN: Record<Sistema, number> = { hueso: 10, encefalo: 14, nervio: 18, vaso: 22, organo: 26, musculo: 30, piel: 40 };
+const DEF: Record<Sistema, Record<string, string>> = { hueso: { HUESO: '' }, musculo: { MUSCULO: '' }, organo: { ORGANO: '' }, tronco: { ORGANO: '' }, encefalo: { ENCEFALO: '' }, piel: { PIEL: '' }, nervio: { TUBO: '', NERVIO: '' }, vaso: { TUBO: '', VASO: '' } };
+const ORDEN: Record<Sistema, number> = { hueso: 10, encefalo: 14, nervio: 18, vaso: 22, tronco: 24, organo: 26, musculo: 30, piel: 40 };
 
 export function crearMateriales(s: Sistema, a: Animal, base: number, o: V3, e: number, uni: Uniformes): Juego {
   const j = a.indice.ojo, A = j.a;

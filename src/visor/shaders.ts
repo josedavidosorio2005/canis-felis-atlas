@@ -203,7 +203,7 @@ void main(){
   { vec4 o1 = ruidoG(p * 1.6), o2 = ruidoG(p * 6.1 + .7); float n1 = o1.x, n2 = o2.x, tipo = vTipo; 
     alb *= .86 + .28 * n1; 
     if (tipo > .5 && tipo < 1.5) { vec3 g = p * 7.; float m = 1.; vec3 ig = floor(g); vec2 d = vec2(9.); for (int i = 0; i < 8; i++) { vec3 o = ig + vec3(i & 1, (i >> 1) & 1, i >> 2) + (vec3(hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(1., 57., 113.))), hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(31., 7., 19.))), hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(3., 91., 41.)))) - .5) * .8; float q = distance(g, o + .5 - .5); if (q < d.x) d = vec2(q, d.x); else if (q < d.y) d.y = q; } alb = mix(alb * vec3(.80, .60, .62), alb, smoothstep(.02, .16, d.y - d.x)); alb = mix(alb, alb * .8, smoothstep(.5, .8, n2) * .4); }
-    else if (tipo > 1.5 && tipo < 2.5) { alb = mix(alb, vec3(.86, .66, .36), smoothstep(.62, .30, vA.y + (ruido(p * 2.6) - .5) * .42) * .8); alb = mix(alb, vec3(.45, .07, .06), smoothstep(.60, .70, ruido(p * vec3(3., 2.2, 3.) + .2)) * .35); }
+    else if (tipo > 1.5 && tipo < 2.5) { alb = mix(alb, vec3(.86, .66, .36), smoothstep(.36, .60, vA.x + (ruido(p * 2.6) - .5) * .62 + (n2 - .5) * .18) * .88); alb = mix(alb, vec3(.45, .07, .06), smoothstep(.60, .70, ruido(p * vec3(3., 2.2, 3.) + .2)) * .35); }
     else if (tipo > 2.5 && tipo < 3.5) { float r = abs(ruido(p * 2.7 + 5.) - .5); alb = mix(vec3(.62, .13, .12), alb, smoothstep(.0, .035, r) * .5 + .5); }
     if (tipo > 3.5) { alb = iris(normalize((vP - uOjoC.xyz) * uOjoA), 0.); rug = .06; f0 = .045; moj = 1.6; ao = 1.; }
     else { N = bulto(N, o2.yzw * (4.3 * clamp(pix / .006, .3, 1.)) + o1.yzw * .48, .008 * smoothstep(.010, .0025, pix)); sss = vec3(.4); rug = vCol.a + .05 * n2; moj = 1.15; f0 = .05; } }

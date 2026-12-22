@@ -12,8 +12,8 @@ Final de la médula|Vértebra L6 o L7|Sacro (S1 o más)|medulla_spinalis sacrum
 Vena para extraer sangre|Cefálica, safena lateral y yugular|Cefálica, safena medial, femoral y yugular|v_cephalica v_saphena_lateralis v_saphena_medialis v_jugularis_externa
 Riñones|Poco móviles; el derecho casi no se palpa|Muy móviles, con venas en la superficie; se palpan los dos|ren_sinister ren_dexter
 Estómago y píloro|En «C», píloro a la derecha|En «J», píloro cerca de la línea media|gaster duodenum
-Ciego|En espiral|Corto, en forma de coma|colon
-Próstata|Grande, única glándula accesoria|Pequeña, más un par de glándulas bulbouretrales|prostata
+Ciego|En espiral|Corto, en forma de coma|caecum
+Próstata|Grande, única glándula accesoria|Pequeña, más un par de glándulas bulbouretrales|prostata gl_bulbourethralis
 Pene|Bajo el abdomen, con hueso peneano y bulbo del glande|En el periné, dirigido hacia atrás y con espículas|penis os_penis
 Ovulación|Espontánea|Inducida por la cópula|ovarium uterus
 Pupila|Redonda|Hendidura vertical|bulbus_oculi
