@@ -119,6 +119,7 @@ function pintar() {
   const sexo = E.sexo.value, lados = g ? (g.lado ?? 'ambos') : E.lados.value, sep = E.sep.value > 0.01, lamina = g || rx ? null : E.lamina.value;
   const marcados = new Set(abrir([...(g?.sel ?? []), ...(elegida ? [elegida.id] : [])]));
   const velo = (elegida && E.atraves.value) || !!g?.velo;
+  const deHueso = [...marcados].some((id) => E.capaPorId.value.get(id) === 'hueso'); // for the rest, the bones inside the skull are bones like any other
   const cordon = [...marcados].some((id) => esCordon(E.capaPorId.value.get(id))); // a nerve among nerves of the same yellow: the others step back
   const restringidas = g?.solo ? new Set(g.solo.map((id) => E.capaPorId.value.get(id))) : null, permitidas = new Set(abrir(g?.solo ?? [])), quitadas = new Set(abrir(g?.no ?? []));
   const cerrada = c.piel === 1 && !velo && !lamina && !E.corte.value && !sep && !region && !solo && estilo === 'real' && !g;
@@ -126,7 +127,7 @@ function pintar() {
 
   for (const a of visor.animales) {
     let hondo = -1;
-    if (velo) for (const id of marcados) { const p = a.porId.get(id); if (p) hondo = Math.max(hondo, hondura(p, capaDe(p.id, p.s)) + (a.indice.vistas[id]?.[2] === 'b' ? 0.5 : 0)); } // buried by its own layer: that one gives way too
+    if (velo) for (const id of marcados) { const p = a.porId.get(id); if (p) { const h = hondura(p, capaDe(p.id, p.s)), k = a.indice.vistas[id]?.[2]; hondo = Math.max(hondo, k === 'b' ? h + 0.5 : k === '8' ? 8 : k === 'x' ? 10 : h); } } // buried by its own layer, by the bones or by the organs: they give way too
     for (const p of a.partes) {
       const capa = capaDe(p.id, p.s);
       let base = c[capa] ?? 0;
@@ -149,7 +150,7 @@ function pintar() {
           op = clavos ? 0.6 : 1;
           s = 1;
         } else {
-          if (velo && hondo >= 0) { const h = hondura(p, capa); if (h < hondo) op = Math.min(op, VELO[h]); }
+          if (velo && hondo >= 0) { const h = capa === 'hueso' && !deHueso ? 7 : hondura(p, capa); if (h < hondo) op = Math.min(op, VELO[h]); }
           if (marcados.size && !velo && !tenue) ten = g ? (g.ten ?? 0.22) : elegida ? (estilo === 'holo' ? 0.5 : 0.2) : 0;
           if (cordon && esCordon(capa)) ten = 0.8;
         }

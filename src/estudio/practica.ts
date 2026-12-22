@@ -48,7 +48,7 @@ const RONDA = 10;
 
 export function guionPara(id: string, resaltada: boolean): E.Guion {
   const c = E.capaPorId.value.get(id) ?? 'hueso', p = visor.animales[0]?.porId.get(id), sel = resaltada ? [id] : undefined;
-  if (c === 'hueso' || c === 'ligamento') return { capas: { hueso: resaltada && c === 'ligamento' ? 0.5 : 1, ligamento: c === 'ligamento' ? 1 : 0 }, sel, velo: resaltada && DENTRO.has(id), ten: 0.3 };
+  if (c === 'hueso' || c === 'ligamento') return { capas: { hueso: resaltada && c === 'ligamento' ? 0.5 : 1, ligamento: c === 'ligamento' ? 1 : 0 }, sel, velo: resaltada && (c === 'ligamento' || DENTRO.has(id)), ten: 0.3 };
   if (c === 'musculo') return { capas: { hueso: 1, musculo: 1 }, prof: p?.capa ?? 1, sel, velo: resaltada, ten: 0.3 };
   if (c === 'encefalo') return { capas: { encefalo: 1, hueso: 0.12 }, solo: ['cranium'], sel, velo: resaltada, ten: 0.3 };
   if (c === 'nervio' || c === 'vaso') return { capas: { hueso: 0.28, [c]: 1 }, sel, velo: resaltada, ten: 0.35 };

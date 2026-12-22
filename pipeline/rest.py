@@ -148,6 +148,14 @@ def rest(Q, NV, VS, mm):
     Z = soft(Z, 260, np.exp(-((q - f) / .27)**2)); Z = soft(push(Z, unit(oo), h, w), 12); Z = soft(Z, 130, np.clip(1.6 * (1 - q / .45), 0, 1)); Z = soft(push(Z, unit(oo), h, w * np.clip((q - .10) / .12, 0, 1)), 10)
     cov = Surface([x for x in Q if x['id'] in ('brachiocephalicus', 'cleidobrachialis', 'cleidomastoideus', 'cleidocervicalis', 'omotransversarius')], mm); dn = np.clip((q - f + .06) / .10, 0, 1) * np.clip((.93 - q) / .08, 0, 1)
     for _ in range(8): d_, i_ = cov.t.query(Z, k=5); sd = ((Z[:, None] - cov.P[i_]) * cov.N[i_]).sum(2).mean(1); top = (cov.N[i_] * unit(oo)[:, None]).sum(2).mean(1) > .2; Z = Z - unit(oo) * (soft(np.where(top & (d_[:, 0] < 7 * mm), np.clip(sd + 1.9 * h, 0, 1.2 * mm), 0), 6) * dn)[:, None]; Z = soft(Z, 6, dn)       # nothing of it shows through the muscle
+    from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
+    tr = np.concatenate([x['v'][x['f']] for x in Q if x['id'] in ('brachiocephalicus', 'cleidobrachialis', 'cleidomastoideus', 'cleidocervicalis', 'omotransversarius')]); sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32)); u_ = mm if mm < 1 else 1.8 * mm; rq = np.interp(q, np.linspace(0, 1, len(r)), r); dn = np.clip((q - f + .08) / .07, 0, 1) * np.clip((.93 - q) / .08, 0, 1)
+    for _ in range(5):                                                       # measured from outside: the whole wall of the vein stays under the outer face
+        lack = np.zeros(len(Z))
+        for a in (60, 75, 90, 105):
+            e_ = np.array([np.sin(np.radians(a)), np.cos(np.radians(a)), 0]); x = sc.run((Z + e_ * 60 * u_).astype(np.float32), np.tile(-e_, (len(Z), 1)).astype(np.float32), output=1); up = 60 * u_ - x['tfar']; lack = np.maximum(lack, np.where((x['primID'] >= 0) & (up > -4 * u_), np.clip(rq + .7 * u_ - up, 0, 2.5 * u_), 0))
+        if lack[dn > .5].max() < .05 * u_: break
+        w_ = lack * dn; w_ = np.maximum(soft(w_, 5), w_); Z[:, 0] -= soft(w_, 2); Z = soft(Z, 5, dn)
     VS['v_jugularis_externa'][0] = (Z, np.interp(q, np.linspace(0, 1, len(r)), r)); print('  jugular from', round(a0), 'along', an.round(0), 'tail', len(tail))
     # the cephalic vein ends on it
     A = VS['v_cephalica'][1][0]; e = Z[np.argmin(np.linalg.norm(Z - A[-1], axis=1))]; m = min(9, len(A) - 1); g = np.linspace(0, 1, m + 1)[1:, None]; g = g * g * (3 - 2 * g); A[-m:] += (e - A[-1]) * g

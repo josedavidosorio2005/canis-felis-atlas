@@ -1,6 +1,6 @@
 """From where is each part best seen? Rays go from points of its surface to a camera placed in 36 directions around it; what stays solid when the
-part is lit up in the app blocks them. In a low window the camera stands further away, so the rays go 1.45 times as far as a square one needs. The result travels in the index: share seen from the best side, whether its own layer buries it, and one
-digit (0 to 9) per direction. src/visor/visor.ts turns the camera with it. The rules of depth follow `hondura` in src/estudio/escena.ts."""
+part is lit up in the app blocks them. In a low window the camera stands further away, so the rays go 1.45 times as far as a square one needs. The result travels in the index: share seen from the best side, a letter, and one digit (0 to 9) per
+direction. The letter says what has to turn translucent: '-' what lies over it, 'b' its own layer too, '8' the bones, 'x' the organs as well (a nerve inside the jaw, an artery inside the chest: measured, not listed). src/visor/visor.ts turns the camera with it. The rules of depth follow `hondura` in src/estudio/escena.ts."""
 import re
 from export import *
 from nervous_build import tube
@@ -25,29 +25,42 @@ def depth(n, c, capa):
     if re.match('ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
     return 6
+# thin parts among bones and organs: share of them that must be free before something deeper is asked to give way
+THIN = dict(ligamento=.4, nervio=.64, vaso=.64, linfa=.55)
 SOLID = dict(hueso=('hueso',), ligamento=('ligamento',), musculo=('musculo', 'hueso'), encefalo=('encefalo',), nervio=('nervio',), vaso=('vaso',), organo=('organo', 'linfa'), linfa=('organo', 'linfa'))
 def views(parts, size):
     """parts: id -> (system, vertices, faces, paired, muscle layer), in the coordinates of the app"""
     mir = np.array([-1., 1, 1]); P = {}
     for n, (s, v, f, paired, capa, *outer) in parts.items(): c = layer(n, s); P[n] = dict(c=c, h=depth(n, c, capa), v=v, f=f, g=outer[0] if outer else f, t=np.concatenate([v[f]] + ([(v[f] * mir)[:, ::-1]] if paired else [])))
-    scenes = {}
+    scenes = {}; over = lambda q: 7 if q['c'] == 'hueso' else q['h']             # for what is not a bone, the bones inside the skull are bones like any other
     def scene(c, h):
-        """what stays solid around a part of layer c and depth h"""
+        """what stays solid around a part of layer c and depth h; without a layer, everything from that depth on"""
         k = (c, h)
-        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n != 'cranium' and q['c'] in SOLID[c] and q['h'] >= h]).astype(np.float32))
+        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n != 'cranium' and (over(q) >= h if c is None else q['c'] in SOLID[c] and q['h'] >= h)]).astype(np.float32))
         return scenes[k]
     D = np.array([[np.sin(p) * np.sin(a), np.cos(p), np.sin(p) * np.cos(a)] for p in POL for a in AZ]); out = {}
     def seen(q, sc, own=None):
-        v = q['v']; lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; r = np.linalg.norm(v - c, axis=1).max(); lim = min(max(r, .02 * size) * MARGIN[q['c']], max(r * 1.12, .5 * size)); x, n, _, _ = sample(v, q['g'], 420); cam = c + D * 1.45 * lim / np.tan(np.radians(FOV / 2)) * 1.15; a = np.zeros(len(D)); free = np.zeros(len(D))
+        v = q['v']; lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; r = np.linalg.norm(v - c, axis=1).max(); lim = min(max(r, .02 * size) * MARGIN[q['c']], max(r * 1.12, .5 * size)); x, n, _, _ = sample(v, q['g'], 420); cam = c + D * 1.45 * lim / np.tan(np.radians(FOV / 2)) * 1.15; a = np.zeros(len(D)); free = np.zeros(len(D)); bare = 0
         for i, k in enumerate(cam):
-            d = k - x; L = np.linalg.norm(d, axis=1, keepdims=True); d /= L; w = np.abs((n * d).sum(1)); o = (x + d * .0012 * size).astype(np.float32); hit = sc.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0] - .0024 * size; a[i] = w[~hit].sum()
+            d = k - x; L = np.linalg.norm(d, axis=1, keepdims=True); d /= L; w = np.abs((n * d).sum(1)); o = (x + d * .0012 * size).astype(np.float32); hit = sc.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0] - .0024 * size; a[i] = w[~hit].sum(); bare = max(bare, w.sum())
             if own is not None: hit = own.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0]; free[i] = w[~hit].sum()
-        return a, free
+        return a, free if own is not None else bare
     for n, q in P.items():
-        own = rtcs.EmbreeScene(); TriangleMesh(own, q['v'][q['f']].astype(np.float32)); a, free = seen(q, scene(q['c'], q['h']), own); full = max(free.max(), 1e-9); share = a.max() / full; bury = q['c'] in ('musculo', 'organo', 'linfa', 'encefalo') and share < .38
+        own = rtcs.EmbreeScene(); TriangleMesh(own, q['v'][q['f']].astype(np.float32))
+        if q['c'] in THIN:
+            best = None
+            for h in sorted({q['h'], 8, 10} - set(range(q['h']))):
+                a, full = seen(q, scene(None, h), own if h == q['h'] else None); k = a.max() / max(np.max(full), 1e-9)              # among its equals it also hides its own back
+                if best is None or k > best[0] + .05: best = (k, h, a)
+                if k >= (THIN[q['c']] if h == q['h'] else .75): break
+            k, h, a = best; out[n] = f"{int(round(min(k, .99) * 100)):02d}{'-' if h == q['h'] else '8' if h == 8 else 'x'}" + ''.join(str(int(round(9 * x / max(a.max(), 1e-9)))) for x in a); continue
+        a, free = seen(q, scene(q['c'], q['h']), own); full = max(free.max(), 1e-9); share = a.max() / full; bury = q['c'] in ('musculo', 'organo', 'linfa', 'encefalo') and share < .38
         if bury:
-            top = [z['t'] for m, z in P.items() if z['c'] in SOLID[q['c']] and z['h'] > q['h']] + [q['t']]; sc = rtcs.EmbreeScene(); TriangleMesh(sc, np.concatenate(top).astype(np.float32)); a, _ = seen(q, sc)
-        out[n] = f"{int(round(min(share, .99) * 100)):02d}{'b' if bury else '-'}" + ''.join(str(int(round(9 * x / max(a.max(), 1e-9)))) for x in a)
+            top = [z['t'] for m, z in P.items() if (over(z) > q['h'] if q['c'] == 'musculo' else z['c'] in SOLID[q['c']] and z['h'] > q['h'])] + [q['t']]; sc = rtcs.EmbreeScene(); TriangleMesh(sc, np.concatenate(top).astype(np.float32)); a, _ = seen(q, sc)
+            if q['c'] == 'musculo':                                          # inside the pelvis, the chest or the orbit the bones hide it too
+                sc = rtcs.EmbreeScene(); TriangleMesh(sc, np.concatenate([z['t'] for z in P.values() if over(z) >= 8] + [q['t']]).astype(np.float32)); b, _ = seen(q, sc)
+                if max(b.max() / max(a.max(), 1e-9), b.mean() / max(a.mean(), 1e-9)) > 1.35: a, bury = b, '8'
+        out[n] = f"{int(round(min(share, .99) * 100)):02d}{bury if isinstance(bury, str) else 'b' if bury else '-'}" + ''.join(str(int(round(9 * x / max(a.max(), 1e-9)))) for x in a)
     return out
 def gather(sp):
     R = load(f'final_{sp}.pkl'); R_, g, mid, sc = R['X']; X = lambda v: (np.asarray(v, float) @ R_.T - [0, g, mid]) * sc; parts = {}

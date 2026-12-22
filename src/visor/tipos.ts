@@ -12,7 +12,7 @@ export interface Indice {
   especie: Especie; sistemas: Record<Malla, SistemaMeta>; partes: ParteMeta[];
   nervios: Trazo[]; vasos: Trazo[]; ganglios: { id: string; c: V3; r: V3 }[]; ojo: { c: V3; r: number; a: [V3, V3, V3]; s: number };
   inserciones: Record<string, [[number, number, number, number][], [number, number, number, number][]]>; accidentes: Record<string, V3>; alto: number; caja: [V3, V3];
-  /** from where each part is best seen (pipeline/views.py): share in %, 'b' when its own layer buries it, and a digit for each of 36 directions */
+  /** from where each part is best seen (pipeline/views.py): share in %, what has to turn translucent ('-' what lies over it, 'b' its own layer too, '8' the bones, 'x' the organs), and a digit for each of 36 directions */
   vistas: Record<string, string>;
   /** parts that can also be chosen as one: the skull */
   grupos: { id: string; s: Sistema; c: V3; r: number; e: V3; de: string[] }[];
