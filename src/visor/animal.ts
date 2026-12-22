@@ -1,14 +1,16 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, InstancedBufferGeometry, Mesh, NearestFilter, RGBAFormat, type Object3D, type RawShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, InstancedBufferGeometry, Mesh, NearestFilter, RGBAFormat, type Object3D, type RawShaderMaterial, type Vector2 } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import type { Especie, Indice, Lado, Parte, Ref, Sistema, V3 } from './tipos';
 import { colorDe } from './colores';
 import { bigotes } from './bigotes';
+import { asomar, cortarEnFranjas, type Franjas } from './franjas';
 import { tubos } from './tubos';
 import { crearMateriales, type Juego, type Uniformes } from './materiales';
 import { FILAS } from './shaders';
 
 export const ANCHO = 1024;
-const CAPAS_PELO = matchMedia('(pointer: coarse)').matches ? 10 : 18;
+/** layers of hair */
+let capasPelo = matchMedia('(pointer: coarse)').matches ? 10 : 18;
 type Malla = 'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel';
 const BASE = import.meta.env.BASE_URL;
 
@@ -28,7 +30,7 @@ function deTexto(b: Uint8Array): Uint8Array {
 /** thin scrolls of the nose and the densest bone of the body */
 const DENSIDAD: Record<string, number> = { ethmoidale: 0.12, concha_nasalis_ventralis: 0.12, vomer: 0.25, pars_petrosa: 0.62 };
 /** One draw group: a whole system, or the paired / midline half of it */
-export interface Grupo { sistema: Sistema; geo: BufferGeometry; base: number; mallas: Mesh[]; ids: Mesh[]; rx: Mesh[]; juego: Juego; tri: number }
+export interface Grupo { sistema: Sistema; geo: BufferGeometry; base: number; mallas: Mesh[]; ids: Mesh[]; rx: Mesh[]; juego: Juego; franjas: Franjas[] }
 
 /** The 3D model of one species: geometry, parts and the animated state of each part. */
 export class Animal {
@@ -49,11 +51,12 @@ export class Animal {
   private vibrisas: Object3D | null = null;
   /** whiskers that remain after a section: left, right */
   vibrisa: [boolean, boolean] = [true, true];
+  private static vivos = new Set<Animal>();
   readonly tam: number;
   readonly centro: V3;
 
   private constructor(readonly especie: Especie, readonly indice: Indice, private uni: Uniformes) {
-    const [a, b] = indice.caja; this.tam = b[2] - a[2]; this.centro = [0, (b[1] - 0) * 0.52, (a[2] + b[2]) / 2 + this.tam * 0.03];
+    Animal.vivos.add(this); const [a, b] = indice.caja; this.tam = b[2] - a[2]; this.centro = [0, (b[1] - 0) * 0.52, (a[2] + b[2]) / 2 + this.tam * 0.03];
     this.textura = new DataTexture(this.est, ANCHO, FILAS, RGBAFormat, FloatType); this.textura.minFilter = this.textura.magFilter = NearestFilter; this.textura.needsUpdate = true;
     for (const p of indice.partes) this.alta({ i: this.partes.length, id: p.id, s: p.s, par: p.l === 'P', c: p.c, r: p.r, capa: p.k ?? 0 }, p.e);
     for (const [s, l] of [['nervio', indice.nervios], ['vaso', indice.vasos]] as const) {
@@ -102,20 +105,20 @@ export class Animal {
     const ps = this.partes.filter((p) => p.s === s); centros.forEach((q, i) => { ps[i].c = q.c; ps[i].r = q.r; this.radio(ps[i], 0); }); this.montar(s, geo, pares, [0, 0, 0], 1);
   }
   private montar(s: Sistema, geo: BufferGeometry, pares: number, o: V3, e: number) {
-    const base = this.partes.findIndex((p) => p.s === s), total = geo.index!.count, juego = crearMateriales(s, this, base, o, e, this.uni), mallas: Mesh[] = [], ids: Mesh[] = [], rx: Mesh[] = [];
+    const base = this.partes.findIndex((p) => p.s === s), total = geo.index!.count, juego = crearMateriales(s, this, base, o, e, this.uni), mallas: Mesh[] = [], ids: Mesh[] = [], rx: Mesh[] = [], franjas: Franjas[] = [];
     const tramo = (ini: number, n: number, esp: boolean) => {
-      if (!n) return; const g = new BufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setDrawRange(ini, n);
+      if (!n) return; const fr = cortarEnFranjas(geo, ini, n, o[2], e); franjas.push(fr); const g = new BufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setDrawRange(ini, n); fr.geos.push(g);
       for (const lado of esp ? [0, 1] : [0]) {
         const alta = (mat: RawShaderMaterial, l: Mesh[], raiz: Group, orden: number, datos: object) => { const m = new Mesh(g, mat); m.frustumCulled = false; if (lado) m.scale.x = -1; m.renderOrder = orden; m.userData = datos; m.matrixAutoUpdate = false; m.updateMatrix(); l.push(m); raiz.add(m); };
         for (const pase of [0, 1, 2]) alta(juego.pase[pase][lado], mallas, this.raiz, juego.orden + pase, { pase, lado });
-        if (juego.pelo.length) { const f = new InstancedBufferGeometry(); f.index = g.index; for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setDrawRange(ini, n); f.instanceCount = CAPAS_PELO; juego.propios.uCapas.value = CAPAS_PELO; const m = new Mesh(f, juego.pelo[lado]); m.frustumCulled = false; if (lado) m.scale.x = -1; m.renderOrder = juego.orden + 1; m.userData = { pase: 5, lado }; m.matrixAutoUpdate = false; m.updateMatrix(); mallas.push(m); this.raiz.add(m); }
+        if (juego.pelo.length) { const f = new InstancedBufferGeometry(); f.index = g.index; for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setDrawRange(ini, n); fr.geos.push(f); f.instanceCount = capasPelo; juego.propios.uCapas.value = capasPelo; const m = new Mesh(f, juego.pelo[lado]); m.frustumCulled = false; if (lado) m.scale.x = -1; m.renderOrder = juego.orden + 1; m.userData = { pase: 5, lado }; m.matrixAutoUpdate = false; m.updateMatrix(); mallas.push(m); this.raiz.add(m); }
         for (const k of [0, 1]) alta(juego.ids[k][lado], ids, this.raizIds[k], juego.orden, { pase: k, lado });
         if (s !== 'nervio' && s !== 'vaso' && s !== 'encefalo') alta(juego.rx[lado], rx, this.raizRx, juego.orden, { pase: 4, lado });
       }
     };
     tramo(0, pares, true); tramo(pares, total - pares, false);
     if (s === 'piel') { this.vibrisas = bigotes(this.indice); this.raiz.add(this.vibrisas); }
-    this.grupos.set(s, { sistema: s, geo, base, mallas, ids, rx, juego, tri: total / 3 }); this.sincronizar();
+    this.grupos.set(s, { sistema: s, geo, base, mallas, ids, rx, juego, franjas }); this.sincronizar();
   }
 
   // ---- state ----------------------------------------------------------------------------------------------------------
@@ -144,11 +147,18 @@ export class Animal {
       for (const m of [...g.mallas, ...g.ids, ...g.rx]) { const { pase, lado } = m.userData as { pase: number; lado: number }; m.visible = pase === 5 ? hay[lado][0] && this.peludo : pase === 4 ? hay[lado][0] || hay[lado][1] : pase === 0 ? hay[lado][0] : hay[lado][1]; }
     }
   }
+  /** window along the body for a whole system: what lies outside is not even sent to be drawn */
+  ventana(g: Grupo, a: number, b: number) { (g.juego.propios.uZona.value as Vector2).set(a, b); for (const f of g.franjas) asomar(f, a, b); }
+  /** thinner hair, for a device that cannot keep the pace */
+  static ralear() {
+    capasPelo = Math.round(capasPelo * 0.65);
+    for (const a of Animal.vivos) { const g = a.grupos.get('piel'); if (!g) continue; g.juego.propios.uCapas.value = capasPelo; for (const f of g.franjas) for (const x of f.geos) if (x instanceof InstancedBufferGeometry) x.instanceCount = capasPelo; }
+  }
   /** leaves a single system in the picking scene */
   soloIds(s: Sistema) { for (const g of this.grupos.values()) if (g.sistema !== s) for (const m of g.ids) m.visible = false; }
   /** centre of a part on one side, in the coordinates of the model */
   puntoDe(r: Ref, sep = 0): V3 | null {
     const p = this.porId.get(r.id); if (!p) return null; const o = (3 * ANCHO + p.i) * 4, x = p.c[0] + this.est[o] * sep; return [r.lado === 'd' && p.par ? -x : x, p.c[1] + this.est[o + 1] * sep, p.c[2] + this.est[o + 2] * sep];
   }
-  soltar() { for (const g of this.grupos.values()) { g.geo.dispose(); for (const m of [...g.juego.todos, ...g.juego.rx]) m.dispose(); } this.textura.dispose(); }
+  soltar() { Animal.vivos.delete(this); for (const g of this.grupos.values()) { g.geo.dispose(); for (const m of [...g.juego.todos, ...g.juego.rx]) m.dispose(); } this.textura.dispose(); }
 }

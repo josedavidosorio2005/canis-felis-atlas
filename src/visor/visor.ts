@@ -90,7 +90,7 @@ export class Visor {
     const w = Math.max(1, this.lienzo.clientWidth), h = Math.max(1, this.lienzo.clientHeight); this.ancho = w; this.alto = h; if (!this.dprMax) this.dprMax = Math.min(window.devicePixelRatio || 1, 2); this.dpr = Math.min(this.dprMax, 2400 / Math.max(w, h));
     this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.rt?.dispose(); this.rt = null; for (const t of [...this.b1, ...this.b2]) t.dispose(); this.b1 = []; this.b2 = []; this.colocar(); this.pedir();
   }
-  private dprMax = 0;
+  private dprMax = 0; private ralo = false;
   private colocar() {
     this.repartir(); this.alRepartir?.(this.rects.map((v) => ({ x: v.x, y: v.y }))); const u = this.ultima; if (!u || !this.rects.length) return; const d = this.distancia(u.hw, u.hh); if (Math.abs(d / u.d - 1) < 0.004) return; const k = d / u.d; u.d = d;
     if (this.viaje) this.viaje.eb.radius *= k; else this.cam.position.sub(this.ctl.target).multiplyScalar(k).add(this.ctl.target); this.mover(); this.pedir();
@@ -153,7 +153,7 @@ export class Visor {
 
   // ---- section plane, window and half of the skin -----------------------------------------------------------------------------
   ponerCorte(c: Corte | null, zonas: Partial<Record<Sistema, [number, number]>> | null = null, mitad: Partial<Record<Sistema, number>> | null = null) {
-    this.corte = c; const activo = !!c || !!zonas || !!mitad; for (const p of this.puestos) for (const g of p.a.grupos.values()) { const z = zonas?.[g.sistema], [lo, hi] = [p.a.indice.caja[0][2], p.a.indice.caja[1][2]]; (g.juego.propios.uZona.value as Vector2).set(z ? lo + (hi - lo) * z[0] - 0.02 : -99, z ? lo + (hi - lo) * z[1] + 0.02 : 99); g.juego.propios.uMitad.value = mitad?.[g.sistema] ?? 0; }
+    this.corte = c; const activo = !!c || !!zonas || !!mitad; for (const p of this.puestos) for (const g of p.a.grupos.values()) { const z = zonas?.[g.sistema], [lo, hi] = [p.a.indice.caja[0][2], p.a.indice.caja[1][2]]; p.a.ventana(g, z ? lo + (hi - lo) * z[0] - 0.02 : -99, z ? lo + (hi - lo) * z[1] + 0.02 : 99); g.juego.propios.uMitad.value = mitad?.[g.sistema] ?? 0; }
     if (activo !== this.cortando) { this.cortando = activo; for (const g of this.gu()) modoCorte(g.juego, activo); }
     for (const p of this.puestos) { const n = p.a.indice.cara.nariz, z = zonas?.piel, [lo, hi] = [p.a.indice.caja[0][2], p.a.indice.caja[1][2]]; this.planoDe(p); const u = this.uni.uCorte.value as Vector4, fuera = n[0] * u.x + n[1] * u.y + n[2] * u.z > u.w || (!!z && (n[2] < lo + (hi - lo) * z[0] || n[2] > lo + (hi - lo) * z[1])); p.a.vibrisa = [!fuera && !((mitad?.piel ?? 0) > 0) && !(c?.eje === 'sagital' && !c.inv), !fuera && !((mitad?.piel ?? 0) < 0) && !(c?.eje === 'sagital' && c.inv)]; p.a.sincronizar(); p.sombraMal = true; } this.mover(); this.pedir();
   }
@@ -249,8 +249,10 @@ export class Visor {
     if (this.barrido >= 0) { this.barrido += dt / 0.95; u.uBarrido.value = Math.min(1, this.barrido); if (this.barrido >= 1) this.barrido = -1; this.sucio = true; }
     const vive = !this.reducido && (this.estilo === 'holo' || this.pulso); if (vive) { u.uTiempo.value += dt; this.sucio = true; }
     if (!this.sucio) { this.lento = 0; return; } this.sucio = false; this.dibujar();
-    // slower devices get fewer pixels instead of fewer frames
-    if (real < 0.4) this.lento = this.lento * 0.94 + (real > 0.036 ? 1 : 0); if (this.lento > 9 && this.dprMax > 0.8) { this.dprMax = Math.max(0.75, this.dprMax * 0.8); this.lento = 0; this.medir(); }
+    // slower devices get thinner hair first and then fewer pixels, instead of fewer frames
+    if (real < 0.4) this.lento = this.lento * 0.94 + (real > 0.036 ? 1 : 0);
+    if (this.lento > 9 && !this.ralo) { this.ralo = true; this.lento = 0; Animal.ralear(); this.pedir(); }
+    else if (this.lento > 9 && this.dprMax > 0.8) { this.dprMax = Math.max(0.75, this.dprMax * 0.8); this.lento = 0; this.medir(); }
   };
   /** forces the whole state at once (tests, captures) */
   ya() { this.viaje && (this.viaje.t = 1); for (const p of this.puestos) { p.a.avanzar(1, true); p.sombraMal = true; } this.barrido = -1; this.uni.uBarrido.value = 1; this.sucio = true; }
