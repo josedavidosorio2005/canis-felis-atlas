@@ -39,6 +39,7 @@ def fine_normals(v, f, V, F):
     N = vnormals(V, F); n0 = vnormals(v, f); d, i = cKDTree(V).query(v, k=5); w = 1 / (d + 1e-9 + d[:, -1:] * .2); m = N[i]; w = w * ((m * n0[:, None]).sum(2) > .25); n = (m * w[..., None]).sum(1); l = np.linalg.norm(n, axis=1, keepdims=True); return np.where(l > 1e-9, n / (l + 1e-12), n0)
 def seam(v, f, n, u):
     """a part cut along the middle of the body: its edge goes back to the plane, so that it closes with its mirror image"""
+    if v[:, 0].min() > .3 * u: return v, n                                                                  # not cut: it never reached the plane
     e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); k, c = np.unique(e, axis=0, return_counts=True); i = np.unique(k[c == 1]); i = i[np.abs(v[i, 0]) < 1.6 * u] if len(i) else i
     if len(i): v, n = v.copy(), np.array(n, float); v[i, 0] = 0; n[i, 0] = 0; n[i] /= np.linalg.norm(n[i], axis=1, keepdims=True) + 1e-12
     return v, n
@@ -120,12 +121,12 @@ def tuck(Q, mm):
     """what a covering muscle still lets through between its vertices goes back under it: vertices of the deeper muscles just above the outer face of a sheet move below it"""
     from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
     mir = np.array([-1., 1, 1]); tot = {}; far = 3.2 * (mm if mm < 1 else 1.8)
-    for lid, low, k_ in ((('brachiocephalicus',), ('pectoralis_descendens', 'pectoralis_transversus', 'pectoralis_profundus', 'pectoantebrachialis', 'deltoideus', 'triceps_laterale'), 2.2), (('latissimus_dorsi',), ('obliquus_externus', 'serratus_thoracis', 'iliocostalis', 'longissimus', 'serratus_dorsalis_caudalis', 'obliquus_internus'), 1.6), (('trapezius',), ('latissimus_dorsi',), 1), (None, None, 1)):
-        top = [q for q in Q if q['sys'] == 'musculo' and (q['id'] in lid if lid else q['capa'] == 1) and not q['id'].startswith(LIGA)]
+    for lid, low, k_ in ((('brachiocephalicus',), ('pectoralis_descendens', 'pectoralis_transversus', 'pectoralis_profundus', 'pectoantebrachialis', 'deltoideus', 'triceps_laterale'), 2.2), (('latissimus_dorsi',), ('obliquus_externus', 'serratus_thoracis', 'iliocostalis', 'longissimus', 'serratus_dorsalis_caudalis', 'obliquus_internus'), 1.6), (('trapezius',), ('latissimus_dorsi',), 1), (None, 1, 1), (None, 2, .8)):
+        top = [q for q in Q if q['sys'] == 'musculo' and (q['id'] in lid if lid else q['capa'] == low) and not q['id'].startswith(LIGA)]
         if not top: continue
         tr = np.concatenate([q['v'][q['f']] for q in top] + [(q['v'][q['f']] * mir)[:, ::-1] for q in top if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
         for q in Q:
-            if q['sys'] != 'musculo' or (q['id'] not in low if low else q['capa'] != 2) or q['id'].startswith((*LIGA, 'intercostales')): continue
+            if q['sys'] != 'musculo' or (q['id'] not in low if lid else q['capa'] <= low) or q['id'].startswith((*LIGA, 'intercostales')): continue
             v, f = q['v'], q['f']; A = ring(len(v), f); u, w = outwards(q, A); r = sc.run((v + u * .02 * mm).astype(np.float32), (-u).astype(np.float32), output=1); k = np.where(r['primID'] >= 0, r['primID'], 0); hit = (w > .2) & (r['primID'] >= 0) & (r['tfar'] < far * k_) & ((tn[k] * u).sum(1) > .35)
             if hit.sum() < 1: continue
             d = np.where(hit, r['tfar'] + .30 * mm * (1 if mm < 1 else 1.8), 0); d0 = d.copy()
@@ -176,7 +177,7 @@ def build(sp):
     Q += HD.pieces()
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
-    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); tuck(Q, mm)
+    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm)
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}

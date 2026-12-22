@@ -144,7 +144,10 @@ def rest(Q, NV, VS, mm):
     P, o, an = groove(S, C, mm, a0); h = r.mean() * .8; ax = unit(C[6] - C[4]); k = min(int(np.argmax((P - Y[0]) @ unit(C[4] - C[1]) > 24 * mm)), len(P) - 4); P, o = P[k:], o[k:]; tail = Y[(Y @ ax > P[-1] @ ax + 15 * mm) & (np.arange(len(Y)) > len(Y) // 3)]; X = np.r_[Y[:1], P + o * h, tail]; X[1:-1] = soft(X, 2)[1:-1]
     d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1)**.7)]; n = len(Y) + 14; q = np.linspace(0, 1, n); Z = CubicSpline(d, X)(q * d[-1]); f = d[len(P)] / d[-1]; w = np.clip((f - q) / .06 + .5, 0, 1); w[0] = 0; oo = np.stack([np.interp(q * d[-1], d, np.r_[o[:1], o, np.repeat(o[-1:], len(tail), 0)][:, j]) for j in range(3)], 1)
     for _ in range(6): Z = soft(push(Z, unit(oo), h, w), 1)
-    Z = soft(Z, 90, np.exp(-((q - f) / .17)**2)); Z = soft(push(Z, unit(oo), h, w), 3); Z = soft(Z, 30, np.clip(1 - q / .30, 0, 1)); Z = soft(push(Z, unit(oo), h, w * np.clip(q / .1, 0, 1)), 2)
+    w = w * np.clip((f - .10 - q) / .16 + .5, 0, 1)                                                      # from here on it goes under the brachiocephalicus
+    Z = soft(Z, 260, np.exp(-((q - f) / .27)**2)); Z = soft(push(Z, unit(oo), h, w), 12); Z = soft(Z, 130, np.clip(1.6 * (1 - q / .45), 0, 1)); Z = soft(push(Z, unit(oo), h, w * np.clip((q - .10) / .12, 0, 1)), 10)
+    cov = Surface([x for x in Q if x['id'] in ('brachiocephalicus', 'cleidobrachialis', 'cleidomastoideus', 'cleidocervicalis', 'omotransversarius')], mm); dn = np.clip((q - f + .06) / .10, 0, 1) * np.clip((.93 - q) / .08, 0, 1)
+    for _ in range(8): d_, i_ = cov.t.query(Z, k=5); sd = ((Z[:, None] - cov.P[i_]) * cov.N[i_]).sum(2).mean(1); top = (cov.N[i_] * unit(oo)[:, None]).sum(2).mean(1) > .2; Z = Z - unit(oo) * (soft(np.where(top & (d_[:, 0] < 7 * mm), np.clip(sd + 1.9 * h, 0, 1.2 * mm), 0), 6) * dn)[:, None]; Z = soft(Z, 6, dn)       # nothing of it shows through the muscle
     VS['v_jugularis_externa'][0] = (Z, np.interp(q, np.linspace(0, 1, len(r)), r)); print('  jugular from', round(a0), 'along', an.round(0), 'tail', len(tail))
     # the cephalic vein ends on it
     A = VS['v_cephalica'][1][0]; e = Z[np.argmin(np.linalg.norm(Z - A[-1], axis=1))]; m = min(9, len(A) - 1); g = np.linspace(0, 1, m + 1)[1:, None]; g = g * g * (3 - 2 * g); A[-m:] += (e - A[-1]) * g

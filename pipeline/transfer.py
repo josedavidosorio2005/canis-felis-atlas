@@ -43,16 +43,24 @@ class Cage:
         from scipy import ndimage as ndi
         P = np.concatenate([sample(*B[f'rib{i}'], 9000, i)[0] for i in range(1, 14)] + [sample(*B[f'cc{i}'], 3000, i)[0] for i in range(1, 14)]); s.z0, s.z1 = P[:, 2].min(), P[:, 2].max(); s.nz = int((s.z1 - s.z0) / dz) + 1; s.na = int(180 / da) + 1; s.dz, s.da = dz, da
         zz = s.z0 + np.arange(s.nz) * dz; s.yc = np.array([(lambda q: (q.max() + q.min()) / 2)(P[np.abs(P[:, 2] - z) < 14][:, 1]) for z in zz]); s.yc = ndi.gaussian_filter1d(s.yc, 3, mode='nearest'); r, a, i = s.polar(P); j = np.round(a / da).astype(int).clip(0, s.na - 1); E = np.zeros((s.nz, s.na)); np.maximum.at(E, (np.round(i).astype(int).clip(0, s.nz - 1), j), r)
-        E = ndi.maximum_filter(E, (5, 1)); m = E > 0; s.E = np.where(m, ndi.gaussian_filter(E, (.8, .8)) / np.maximum(ndi.gaussian_filter(m.astype(float), (.8, .8)), 1e-3), 0)
+        E = ndi.maximum_filter(E, (5, 1)); m = E > 0; s.E = np.where(m, ndi.gaussian_filter(E, (.8, .8)) / np.maximum(ndi.gaussian_filter(m.astype(float), (.8, .8)), 1e-3), 0); s.on = ndi.gaussian_filter(m.astype(float), (2.2, 1.4), mode='nearest')      # where there are ribs, with a soft border
+        for k in (1.5, 3, 6, 12):
+            g = s.E > 0; h = ndi.gaussian_filter(g.astype(float), k); s.E = np.where(g, s.E, np.where(h > .02, ndi.gaussian_filter(s.E, k) / np.maximum(h, .02), 0))
     def polar(s, P): i = (P[:, 2] - s.z0) / s.dz; yc = np.interp(i, np.arange(s.nz), s.yc); return np.hypot(P[:, 0], P[:, 1] - yc), np.degrees(np.arctan2(np.abs(P[:, 0]), P[:, 1] - yc)), i
     def __call__(s, v, f, g_in, g_out):
         from scipy import ndimage as ndi
         r, a, i = s.polar(v); e = ndi.map_coordinates(s.E, [i, a / s.da], order=1, mode='nearest'); yc = np.interp(i, np.arange(s.nz), s.yc); d = np.stack([v[:, 0], v[:, 1] - yc, 0 * r], 1) / (r[:, None] + 1e-9); out = (vnormals(v, f) * d).sum(1); want = e + g_in + (g_out - g_in) * np.clip(out / .7 + .5, 0, 1)
-        w = np.clip((i + 2) / 3, 0, 1) * np.clip((s.nz + 1 - i) / 3, 0, 1) * np.clip((a - 22) / 14, 0, 1) * np.clip((172 - a) / 8, 0, 1) * (r > .72 * e) * (e > 0); q = v.copy(); q += d * (np.maximum(want - r, 0) * w)[:, None]; return q
+        fade = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1)); w = fade((ndi.map_coordinates(s.on, [i, a / s.da], order=1, mode='constant') - .3) / .6) * np.clip((a - 22) / 14, 0, 1) * np.clip((172 - a) / 8, 0, 1) * fade((r / np.maximum(e, 1e-6) - .66) / .12) * (e > 0); m0 = np.maximum(want - r, 0) * w; m = m0.copy(); g = np.r_[f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]; g = np.r_[g, g[:, ::-1]]
+        from scipy import sparse
+        A = sparse.coo_matrix((np.ones(len(g)), (g[:, 0], g[:, 1])), shape=(len(v),) * 2).tocsr(); A = sparse.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+        for _ in range(10): m = np.maximum(m0, .97 * (A @ m))                # it fades along the sheet: a sudden end would fold it
+        return v + d * m[:, None]
 GAP = dict(obliquus_externus=(.5, 1.9), serratus_thoracis=(.5, 1.9), rectus_abdominis=(.6, 2.6), latissimus_dorsi=(2.0, 3.6), trapezius=(2.1, 3.5), pectoralis_profundus=(1.8, 3.6), rhomboideus=(.6, 2.0), cutaneus_trunci=(4.0, 5.2))
 G = {}
 def one(a):
-    n, (v, f) = a; x = G['w'](v); x[:, 0] = np.where(v[:, 0] <= .0009, v[:, 0] * 100, x[:, 0]); x = push_out(x, f, G['sh'], .25, 9)
+    n, (v, f) = a; x = G['w'](v); x[:, 0] = np.where(v[:, 0] <= .0009, v[:, 0] * 100, x[:, 0]); y = push_out(x, f, G['sh'], .25, 9)
+    if n == 'latissimus_dorsi': y = x + (y - x) * np.clip(G['cage'].polar(x)[2] / 7, 0, 1)[:, None]     # behind the ribs its aponeurosis stays whole: each face would leave the vertebrae by its own side
+    x = y
     if n in GAP: x = G['cage'](x, f, *GAP[n])
     return n, (x, f)
 if __name__ == '__main__':

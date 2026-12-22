@@ -1,5 +1,6 @@
 import time
 from deep import *
+from scipy import ndimage as ndi
 from nervous_build import species
 from concurrent.futures import ProcessPoolExecutor
 NOPUSH = ('cutaneus', 'platysma', 'intercostales', 'diaphragma', 'meniscus', 'lig_', 'transversus_thoracis', 'sphincter'); G = {}
@@ -11,15 +12,21 @@ def warped(a):
     n, d = a; w = G['w']; v = w(d['v']); e = .004; q = w(d['v'] + d['fib'] * e) - v; q /= np.linalg.norm(q, axis=1, keepdims=True) + 1e-12
     if not n.startswith(NOPUSH): v = push_out(v, d['f'], G['shd'], .3, 9, 4)
     return n, dict(v=v, f=d['f'], fib=q, ten=d['ten'], o=w(d['o']), i=w(d['i']))
+def field(q, f, h, lo, n, reach):
+    """signed distance to a closed surface on a grid (negative inside), exact enough near it"""
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+    ax = [lo[k] + h * np.arange(n[k]) for k in range(3)]; Y, Z = np.meshgrid(ax[1], ax[2], indexing='ij'); rng = np.random.default_rng(1); O = np.stack([np.full(Y.size, lo[0] - 5 * h), Y.ravel(), Z.ravel()], 1); O[:, 1:] += (rng.random((len(O), 2)) - .5) * .02 * h
+    m = trimesh.Trimesh(q, f, process=False); P, i, _ = RayMeshIntersector(m, scale_to_box=False).intersects_location(O, np.tile([1., 0, 0], (len(O), 1)), multiple_hits=True); C = np.zeros((n[0] + 1, n[1] * n[2]), int); np.add.at(C, (np.ceil((P[:, 0] - lo[0]) / h).astype(int).clip(0, n[0]), i), 1); In = (np.cumsum(C, 0)[:-1] % 2 == 1).reshape(n)
+    In = ndi.median_filter(In, 3); near = ndi.binary_dilation(In, iterations=int(reach / h) + 1) & ~ndi.binary_erosion(In, iterations=int(reach / h) + 1); D = np.where(In, -reach, reach).astype(float); g = np.argwhere(near); X = lo + h * g; S_, N_, _, _ = sample(q, f, 400000, 3); d, k = cKDTree(S_).query(X, workers=4); t = np.abs(((X - S_[k]) * N_[k]).sum(1)); d = np.where((d < 1.5 * h) & (t > .6 * d), t, d); D[near] = np.where(In[near], -1, 1) * np.minimum(d, reach); return ndi.gaussian_filter(D, .8)
+
 def split_erector(v, f, b):
-    """spinalis (medial) / longissimus / iliocostalis (lateral): two slanted planes that follow the spine, watertight pieces"""
-    import manifold3d as m3
-    k = np.arange(0, 28.); C_ = np.array([b.cord(q) for q in k])[::-1]; yc = lambda z: np.interp(z, C_[:, 2], C_[:, 1]); q = v.copy(); q[:, 1] = v[:, 1] - yc(v[:, 2])          # straighten the spine so that planes are planes
-    M = m3.Manifold(m3.Mesh64(q, f.astype(np.uint64))) if hasattr(m3, 'Mesh64') else m3.Manifold(m3.Mesh(q.astype(np.float32), f.astype(np.uint32)))
-    if M.status() != m3.Error.NoError: print('erector not manifold', M.status()); return None
-    u = b.u; n1 = np.array([1., -.35, 0]); n1 /= np.linalg.norm(n1); n2 = np.array([1., -.55, 0]); n2 /= np.linalg.norm(n2); lat, med = M.split_by_plane(n1.tolist(), float(n1 @ [4.6 * u, 9 * u, 0])); ili, lon = lat.split_by_plane(n2.tolist(), float(n2 @ [15.5 * u, 4 * u, 0])); out = {}
-    for n, m in (('spinalis', med), ('longissimus', lon), ('iliocostalis', ili)):
-        g = m.to_mesh64() if hasattr(m, 'to_mesh64') else m.to_mesh(); w = np.array(g.vert_properties)[:, :3].astype(float); w[:, 1] += yc(w[:, 2]); out[n] = (w, np.array(g.tri_verts).astype(int)); print(n, len(g.tri_verts))
+    """spinalis (medial) / longissimus / iliocostalis (lateral): two slanted planes that follow the spine. Each belly is the muscle and its side of the cut with a rounded corner between them, so a furrow is left and not a wall against another"""
+    from skimage.measure import marching_cubes; import fast_simplification as fs
+    u = b.u; k = np.arange(0, 28.); C_ = np.array([b.cord(q) for q in k])[::-1]; yc = lambda z: np.interp(z, C_[:, 2], C_[:, 1]); q = v.copy(); q[:, 1] = v[:, 1] - yc(v[:, 2])          # straighten the spine so that planes are planes
+    h = .6 * u; lo = q.min(0) - 4 * h; n = tuple(np.ceil((q.max(0) + 4 * h - lo) / h).astype(int) + 1); rho = 2.1 * u; D = field(q, f, h, lo, n, 4 * u); X, Y = lo[0] + h * np.arange(n[0])[:, None, None], lo[1] + h * np.arange(n[1])[None, :, None]; n1 = np.array([1., -.35]) / np.hypot(1, .35); n2 = np.array([1., -.55]) / np.hypot(1, .55); p1 = n1[0] * (X - 4.6 * u) + n1[1] * (Y - 9 * u); p2 = n2[0] * (X - 15.5 * u) + n2[1] * (Y - 4 * u); out = {}
+    both = lambda a, c: np.minimum(np.maximum(a, c), -rho) + np.hypot(np.maximum(a + rho, 0), np.maximum(c + rho, 0)); gap = .1 * u
+    for name, F, size in (('spinalis', both(D, p1 + gap), 7000), ('longissimus', both(both(D, gap - p1), p2 + gap), 10000), ('iliocostalis', both(D, gap - p2), 8000)):
+        w, t, _, _ = marching_cubes(F, 0., spacing=(h, h, h)); w, t = largest(*weld(w + lo, t)); m = trimesh.Trimesh(w, t, process=False); t = t if m.volume > 0 else t[:, ::-1]; s = np.abs(w).max(); w, t = fs.simplify((w / s).astype(np.float32), t.astype(np.int32), target_count=size, agg=3); w = w.astype(float) * s; k_ = np.unique(t); r = np.full(len(w), -1); r[k_] = np.arange(len(k_)); w, t = w[k_], r[t].astype(int); w[:, 1] += yc(w[:, 2]); out[name] = (w, t); print(name, len(t))
     return out
 
 def trunk_only(b, M, V):
@@ -50,5 +57,5 @@ if __name__ == '__main__':
     for o in (D, DD):
         for n, d in o.items():
             if not np.isfinite(d['v']).all(): print('NaN', n)
-    w = G['w']; ERD = {n: (push_out(w(v) * [1, 1, 1], f, G['shd'], .3, 9, 3), f) for n, (v, f) in er.items()}; save((D, DD, er, ERD), 'deep.pkl'); print(sum(len(d['f']) for d in D.values()), 'faces', round(time.time() - t, 1), 's')
+    w = G['w']; ERD = {n: (w(v), f) for n, (v, f) in er.items()}; save((D, DD, er, ERD), 'deep.pkl'); print(sum(len(d['f']) for d in D.values()), 'faces', round(time.time() - t, 1), 's')
     for nm, BB, O, ee in (('catd', B, D, eye), ('dogd', BD, DD, ed)): lab_dump([('b_' + k, v, f) for k, (v, f) in BB.items()] + [('n_orbita', trimesh.creation.icosphere(subdivisions=3, radius=ee['r'] * .98).vertices + ee['c'], trimesh.creation.icosphere(subdivisions=3).faces)] + [('m_' + k, d['v'], d['f']) for k, d in O.items()] + [('m_' + k, v, f) for k, (v, f) in (er if nm == 'catd' else ERD).items()], nm)
