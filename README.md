@@ -1,5 +1,9 @@
 # Canis & Felis
 
+[![Un perro y un gato en 3D que pasan de la piel a los músculos, los nervios, los vasos y el hueso](public/portada.jpg)](https://josedavidosorio2005.github.io/canis-felis-atlas/)
+
+**[Abrir el atlas](https://josedavidosorio2005.github.io/canis-felis-atlas/)**
+
 Atlas 3D interactivo de anatomía veterinaria: el perro y el gato, de la piel al hueso, con fichas de estudio en español y nombres en latín.
 
 Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta ni servidor: el progreso se guarda en tu dispositivo.
@@ -75,3 +79,4 @@ Para reconstruir los modelos desde cero, ejecuta `pipeline/build_all.sh`. Descar
 
 - **Código:** MIT, en [LICENSE](LICENSE).
 - **Modelos del perro:** CC BY-SA 4.0. **Modelos del gato:** CC BY 4.0. Autores y enlaces en [CREDITOS.md](CREDITOS.md).
+- **Portada:** muestra los dos modelos y se comparte con la licencia CC BY-SA 4.0.
