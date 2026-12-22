@@ -102,6 +102,7 @@ function hondura(p: Parte, c: Capa): number {
   if (c === 'ligamento') return 5;
   if (c === 'hueso') return DENTRO.has(p.id) ? 8 : 7;
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
+  if (p.id === 'ductus_thoracicus') return 10;
   if (c === 'vaso') return HONDOS.test(p.id) ? 10 : 6;
   if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis)/.test(p.id)) return 10;
   if (/^(ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;

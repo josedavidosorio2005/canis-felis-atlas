@@ -6,7 +6,7 @@ export type Capa = 'piel' | 'musculo' | 'ligamento' | 'hueso' | 'nervio' | 'vaso
 export const CAPAS: { id: Capa; n: string; color: string }[] = [
   { id: 'piel', n: 'Piel y pelaje', color: '#c08a55' },
   { id: 'musculo', n: 'Músculos', color: '#c9503f' },
-  { id: 'ligamento', n: 'Ligamentos y meniscos', color: '#d8d2bd' },
+  { id: 'ligamento', n: 'Ligamentos, meniscos y discos', color: '#d8d2bd' },
   { id: 'hueso', n: 'Huesos', color: '#f0e6cc' },
   { id: 'nervio', n: 'Nervios', color: '#f2c84b' },
   { id: 'vaso', n: 'Arterias y venas', color: '#5b8dd9' },
@@ -16,13 +16,14 @@ export const CAPAS: { id: Capa; n: string; color: string }[] = [
 ];
 
 export function capaDe(id: string, s: Sistema): Capa {
-  if (s === 'musculo') return id.startsWith('lig_') || id.startsWith('meniscus') ? 'ligamento' : 'musculo';
+  if (s === 'musculo') return /^(lig_|meniscus|disci|nuclei)/.test(id) ? 'ligamento' : 'musculo';
   if (s === 'organo') return /^(ln_|tonsilla|gl_(?!adrenalis|bulbourethralis|mammaria))/.test(id) ? 'linfa' : 'organo';
   if (s === 'tronco') return 'vaso';
+  if (id === 'ductus_thoracicus') return 'linfa';
   return s;
 }
 /** systems of the model that hold each layer */
-export const SISTEMAS: Record<Capa, Sistema[]> = { piel: ['piel'], musculo: ['musculo'], ligamento: ['musculo'], hueso: ['hueso'], nervio: ['nervio'], vaso: ['vaso', 'tronco'], organo: ['organo'], linfa: ['organo'], encefalo: ['encefalo'] };
+export const SISTEMAS: Record<Capa, Sistema[]> = { piel: ['piel'], musculo: ['musculo'], ligamento: ['musculo'], hueso: ['hueso'], nervio: ['nervio'], vaso: ['vaso', 'tronco'], organo: ['organo'], linfa: ['organo', 'vaso'], encefalo: ['encefalo'] };
 
 /** bones that lie inside others */
 export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer']);

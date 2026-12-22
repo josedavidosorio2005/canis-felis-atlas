@@ -76,7 +76,7 @@ def fibres(n, V, F, bo, bi, BO):
     if base in SHEET or base in RING or base in DIR: t = np.clip(1 - e / .05, 0, 1) * .8 if base in SHEET else np.zeros(len(V))
     else:
         near = np.clip((.36 - np.minimum(s / 1.35, 1 - s)) / .16, 0, 1); t = np.clip((.50 - q) / .20, 0, 1) * near; t = np.maximum(t, np.clip(1 - e / .035, 0, 1) * .7)
-    if base.startswith('lig_') or base.startswith('meniscus'): t = np.ones(len(V))
+    if base.startswith(LIGA): t = np.ones(len(V))
     return G, neigh_smooth(t, F, 2), s
 
 def patch(n, V, s, names, BO, side, sph=6):

@@ -37,6 +37,21 @@ def coat(L, h):
     """skin around an organ that hangs outside the trunk: smooth surface at the distance r of its parts [(vertices, faces, r)]"""
     P = [(sample(v, f, 24000)[0], r) for v, f, r in L]; m = max(r for _, r in P); A = np.concatenate([p for p, _ in P]); lo, hi = A.min(0) - m - 4 * h, A.max(0) + m + 4 * h; g = [np.arange(a, b_, h) for a, b_ in zip(lo, hi)]; X = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3); f = np.min([cKDTree(p).query(X)[0] - r for p, r in P], axis=0).reshape([len(q) for q in g])
     v, t, _, _ = marching_cubes(ndi.gaussian_filter(f, 1.6), 0.); v = v * h + lo; t = t[:, ::-1]; v, t = largest(*weld(v, t)); q = trimesh.Trimesh(v, t, process=False); trimesh.smoothing.filter_taubin(q, iterations=14); return simp(np.array(q.vertices), t, 3000)
+WALL = ('pectoralis_profundus', 'pectoralis_descendens', 'pectoralis_transversus', 'latissimus_dorsi', 'obliquus_externus', 'obliquus_internus', 'rectus_abdominis', 'serratus_thoracis')
+def mammae(b, B, M, deep, sp):
+    """mammary glands on the wall of the chest and of the belly, under the skin: five on each side in the dog, four in the cat (left side); also the place of each teat"""
+    from knee import _scene, _hit
+    cat = sp == 'gato'; u = b.u; wall = _scene(*[M[n] for n in WALL if n in M], *[(deep[n]['v'], deep[n]['f']) for n in ('cutaneus_trunci', 'transversus_abdominis')], *[B[n] for n in B if n[:2] in ('st', 'ri', 'cc')]); cz = np.array([b.cord(k) for k in range(7, 27)])[::-1]; far = 200 * u; V, F, C, D, o = [], [], [], [], 0
+    zs = np.linspace(cz[0, 2], cz[-1, 2], 60); h = _hit(wall, np.c_[0 * zs + 2.5 * u, 0 * zs - 9e3 * u, zs], [0, 1., 0]) - 9e3 * u; ok = np.isfinite(h); ys = ndi.gaussian_filter1d(np.interp(zs, zs[ok], h[ok]), 3); axis = lambda z: np.stack([0 * z, .5 * (np.interp(z, cz[:, 2], cz[:, 1]) + np.interp(z, zs, ys)), z], -1)
+    sets = [(96, 157, 19, 11), (50, 159, 21, 12), (-3, 163, 23, 13), (-55, 166, 20, 12)] if cat else [(62, 156, 15, 11), (28, 158, 16, 12), (-10, 162, 18, 13.5), (-46, 164, 18, 13.5), (-81, 168, 15, 10.5)]; nr, na = 11, 44; T0 = (2.7 if cat else 3.1) * u
+    for g, (z0, an, L, W_) in enumerate(sets):
+        r, ph = np.meshgrid(np.linspace(0, 1, nr)[1:], np.linspace(0, 2 * np.pi, na, endpoint=False), indexing='ij'); r, ph = np.r_[0, r.ravel()], np.r_[0, ph.ravel()]; edge = 1 + .05 * np.sin(5 * ph + 1.7 * g) + .04 * np.sin(8 * ph + 2.3 * g + 1) + .025 * np.sin(13 * ph + g); z = (z0 + L * r * edge * np.sin(ph) * (1 - .12 * np.abs(np.cos(ph)))) * u; a0 = np.radians(an); d0 = np.array([np.sin(a0), np.cos(a0), 0]); R0 = far - _hit(wall, axis(np.array([z0 * u])) + far * d0, -d0)[0]; a = a0 + W_ * u * r * edge * np.cos(ph) / R0; d = np.stack([np.sin(a), np.cos(a), 0 * a], -1); O_ = axis(z)
+        m = far - _hit(wall, O_ + d * far, -d); m = np.where(np.isfinite(m), m, np.nanmedian(np.where(np.isfinite(m), m, np.nan))); q = np.vstack([np.full(na, m[0]), m[1:].reshape(nr - 1, na)]); q = ndi.gaussian_filter(np.pad(q, ((0, 0), (na, na)), mode='wrap'), (1.6, 2.2), mode='nearest')[:, na:-na]; q[0] = q[1].mean(); lo = np.maximum(np.r_[q[0, 0], q[1:].ravel()], m) + .10 * u
+        lob = np.cos(z / (1.55 * u) + 1.1 * np.sin(a * R0 / (2.3 * u))) * np.cos(a * R0 / (1.45 * u) + .9 * np.sin(z / (2.6 * u))); T = T0 * np.clip(1 - r**2.3, 0, 1)**.72 * (1 + .10 * lob * np.clip(r * 3, 0, 1) * (1 - r**6)) + .07 * u; hi = lo + T; n = len(r); f = [[0, 1 + j, 1 + (j + 1) % na] for j in range(na)]
+        for i in range(nr - 2):
+            for j in range(na): x, y, z_, w = 1 + i * na + j, 1 + i * na + (j + 1) % na, 1 + (i + 1) * na + (j + 1) % na, 1 + (i + 1) * na + j; f += [[x, w, z_], [x, z_, y]]
+        f = np.array(f); e = 1 + (nr - 2) * na; back = [[e + j, n, e + (j + 1) % na] for j in range(na)]; v = np.r_[O_ + d * hi[:, None], [O_[0] + d[0] * lo[0]]]; v[e:n] = (O_ + d * (lo - .12 * u)[:, None])[e:]; t = trimesh.Trimesh(v, np.r_[f, back], process=False); trimesh.repair.fix_normals(t); V.append(np.array(t.vertices)); F.append(np.array(t.faces) + o); o += 2 * n; C.append(O_[0] + d[0] * hi[0]); D.append(d[0]); o += 1 - n
+    return (np.concatenate(V), np.concatenate(F)), (np.array(C), np.array(D), .8 if cat else 1.)
 J_ = lambda L_: (np.concatenate([v for v, _ in L_]), np.concatenate([f + o for (_, f), o in zip(L_, np.r_[0, np.cumsum([len(v) for v, _ in L_])[:-1]])]))
 def run_skin(sp):
     t0 = time.time(); b, B, M, eye = species(sp); u = b.u; D, DD, er, erd = load('deep.pkl'); deep = D if sp == 'gato' else DD; O = load('organs.pkl')[sp]; ex = {}; mm = b.mm
@@ -57,11 +72,11 @@ def run_skin(sp):
     v, t, _, _ = marching_cubes(f, 0.); v = v * h + lo; t = t[:, ::-1]; v, t = largest(*weld(v, t)); E = ex['auricula']; m = trimesh.Trimesh(v, t, process=False); trimesh.smoothing.filter_taubin(m, iterations=12); v, t = simp(np.array(m.vertices), t, 30000); tail = 0
     # the nose sits on the surface, facing along the muzzle
     ax = b.H(0, .5, 2) - b.H(0, .5, 1); ax = vec(ax * [0, 1, 1]); sk = trimesh.Trimesh(v, t, process=False); c0 = nz + ax * 40 * u; hit = sk.ray.intersects_location([c0], [-ax], multiple_hits=False)[0][0]; pitch = np.degrees(np.arctan2(-ax[1], ax[2])) * .72; nv, nf = nose(b, sp); ex['planum_nasale'] = (nv @ rot([1, 0, 0], pitch).T + hit - ax * (.8 if sp == 'gato' else 1.6) * u, nf)
-    ex['cutis'] = (v, t); print(sp, 'skin', len(t), 'grid', n_.tolist(), round(time.time() - t0, 1), 's'); return sp, ex
+    ex['cutis'] = (v, t); ex['gl_mammaria'], ex['_papilla'] = mammae(b, B, M, deep, sp); print(sp, 'skin', len(t), 'grid', n_.tolist(), round(time.time() - t0, 1), 's'); return sp, ex
 if __name__ == '__main__':
     with ProcessPoolExecutor(2) as px: R = dict(px.map(run_skin, ('gato', 'perro')))
     save(R, 'skin.pkl')
     for sp, nm in (('gato', 'cats'), ('perro', 'dogk')):
         B = load('cat_base.pkl')[0] if sp == 'gato' else load('dog_skel.pkl')[0]; E = {}
-        for k, (v, f) in R[sp].items(): E[k] = (v, f) if k in ('cutis', 'planum_nasale') else J_([(v, f), (v * [-1, 1, 1], f[:, ::-1])])
+        for k, (v, f) in ((k, q) for k, q in R[sp].items() if k[0] != '_'): E[k] = (v, f) if k in ('cutis', 'planum_nasale') else J_([(v, f), (v * [-1, 1, 1], f[:, ::-1])])
         lab_dump([('b_' + k, v, f) for k, (v, f) in B.items()] + [('m_' + k, v, f) for k, (v, f) in E.items()], nm)

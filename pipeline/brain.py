@@ -51,7 +51,7 @@ class Brain:
         for a, b, amp in (((.05, .84, .52), (.44, .70, .50), 1.25), ((.40, .42, .78), (.62, -.22, .74), 1.0), ((.30, .62, .70), (.46, .40, .78), .7), ((.62, .30, .70), (.74, .02, .66), .6), ((.55, .52, -.66), (.70, .05, -.72), .7)): G = np.maximum(G, g(seg(nz(a), nz(b))[0], amp))
         rh = n[:, 1] + .47 + .10 * n[:, 2]; G = np.maximum(G, g(rh * .95 + .02 * np.sin(7 * n[:, 2]), .9) * (n[:, 0] > .25)); return G, th, ph, rh
     def build(s):
-        t0 = time.time(); W, H, L = s.S; h = s.k['step']; xs = np.arange(-3 * h, W * 1.12, h); ys = np.arange(-H * 1.35, H * 1.12, h); zs = np.arange(-L * 1.12, L * 1.18, h); X = np.stack(np.meshgrid(xs, ys, zs, indexing='ij'), -1); sh = X.shape[:3]; X = X.reshape(-1, 3); out = {}
+        t0 = time.time(); W, H, L = s.S; h = s.k['step']; xs = np.arange(-3 * h, W * 1.12, h); ys = np.arange(-H * 1.35, H * 1.12, h); zs = np.arange(min(-L * 1.12, s.fm[2] - 3 * h - .5), L * 1.18, h); X = np.stack(np.meshgrid(xs, ys, zs, indexing='ij'), -1); sh = X.shape[:3]; X = X.reshape(-1, 3); out = {}
         AX = X.copy(); AX[:, 0] = np.abs(X[:, 0]); r = np.linalg.norm(AX, axis=1) + 1e-6; R = s.Rad(AX / r[:, None]); outer = r - R; q = AX / s.S; x, d, z = q.T; smax = lambda a, b, k: .5 * (a + b + np.sqrt((a - b)**2 + k * k)); smin = lambda a, b, k: -smax(-a, -b, k)
         def mesh(f, name, both=False):
             F = f.reshape(sh)
@@ -65,7 +65,7 @@ class Brain:
         flo = (-.60 - d - .16 * np.exp(-((x - .55) / .22)**2) * np.exp(-((z + .10) / .38)**2) + .22 * np.clip(z - .45, 0, 1)) * H; hem = smax(hem, flo, 2.4)          # ventral face
         core = np.sqrt((x / .36)**2 + ((d + .46) / .32)**2 + ((z + .02) / .66)**2) - 1; hem = smax(hem, -core * .30 * W, 1.8)        # room for thalamus and stem
         rostr = (z - .92 + .16 * d) * L; hem = smax(hem, rostr, 3.0); mesh(hem, 'hemi')
-        ob = (np.sqrt(((x - .135) / .118)**2 + ((d + .20) / .215)**2 + ((z - .90) / .175)**2) - 1) * .15 * W; ped = np.maximum(np.sqrt(((x - .17) / .10)**2 + ((d + .33) / .10)**2) - 1, np.abs(z - .62) / .22 - 1) * .10 * W; mesh(smin(ob, ped, 1.0), 'bulbus_olfactorius')
+        ob = (np.sqrt(((x - .135) / .118)**2 + ((d + .20) / .215)**2 + ((z - .90) / .175)**2) - 1) * .15 * W; pa, pb = np.array([.16, -.31, .84]), np.array([.40, -.50, .20]); pt = np.clip(((q - pa) @ (pb - pa)) / ((pb - pa) @ (pb - pa)), 0, 1); pc = q - pa - pt[:, None] * (pb - pa); ped = (np.sqrt((pc * [1, H / W, 1])[:, :2].__pow__(2).sum(1) + (pc[:, 2] * .8)**2) - (.105 - .060 * pt**1.4)) * W; mesh(smin(ob, ped, 1.0), 'bulbus_olfactorius')
         psi = np.arctan2((d + .16) * H, (z + .60) * L); cbR = np.sqrt((x / .64)**2 + ((d + .02) / .62)**2 + ((z + .74) / .31)**2)
         par = np.exp(-((x - .20) / .035)**2) + .8 * np.exp(-((x - .43) / .03)**2); n1 = 30 if s.sp == 'perro' else 24; fo = np.where(x < .20, np.cos(n1 * psi), np.where(x < .43, np.cos(n1 * psi * .9 + 2.2 * x * 6), np.cos(n1 * psi * .8 + 9 * x))); lob = np.exp(-((np.mod(psi * 1.55 + .3, 1.) - .5) / .06)**2)
         cb = (cbR - 1) * .285 * L; cb = smax(cb, outer - .0, 1.5); cb = cb + (.10 * fo + .16) * (1.3 if s.sp == 'perro' else .9) * 1.3 + par * dep * .42 + lob * dep * .28; cb = smax(cb, -(tent) + .025 * L, 1.0); cut = np.full(len(X), 9e9)

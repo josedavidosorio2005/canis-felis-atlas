@@ -36,7 +36,7 @@ for (const [g, id, n, la, r, , o, i, v, a, cl, df, ho, hi, ne] of leer('musculos
   alta(id, { n, la, g, r, c: [['Origen', o], ['Inserción', i], ['Inervación', v], ['Acción', a]], cl, df, o: l(ho), i: l(hi), v: l(ne) });
 }
 for (const [g, id, n, la, r, o, t, m, s, cl, df] of leer('nervios')) alta(id, { n, la, g, r, c: [['Origen', o], ['Recorrido', t], ['Motor', m], ['Sensitivo', s]], cl, df });
-for (const [g, id, n, la, r, tipo, o, t, te, cl, df] of leer('vasos')) alta(id, { n, la, g, r, c: [[tipo === 'vena' ? 'Desemboca en' : 'Nace de', o], ['Recorrido', t], [tipo === 'vena' ? 'Recoge la sangre de' : 'Irriga', te]], cl, df });
+for (const [g, id, n, la, r, tipo, o, t, te, cl, df] of leer('vasos')) alta(id, { n, la, g, r, c: [[tipo === 'vena' ? 'Desemboca en' : 'Nace de', o], ['Recorrido', t], [tipo === 'vena' ? 'Recoge la sangre de' : tipo === 'linfático' ? 'Recoge la linfa de' : 'Irriga', te]], cl, df });
 for (const [g, id, n, la, r, sis, u, d, fu, cl, df] of leer('organos')) alta(id, { n, la, g, r, c: [['Ubicación', u], ['Descripción', d], ['Función', fu]], cl, df, sis });
 
 const accidentes = Object.fromEntries(leer('accidentes').map(([, id, h, n, la, t]) => [id, { h, n, la, t }]));

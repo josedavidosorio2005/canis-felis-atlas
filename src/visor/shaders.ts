@@ -46,7 +46,7 @@ void main(){
   vP = p; vec4 des = texelFetch(uPar, ivec2(ip, 3), 0); p += des.xyz * uSep; vTipo = des.w;
   #ifdef PELAJE
   if (vTipo < .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float h = (float(gl_InstanceID) + 1.) / uCapas, corto = mix(1., .30, smoothstep(uOjoC.z - uAlto * .12, uOjoC.z + uAlto * .05, vP.z)) * mix(1., .50, smoothstep(uAlto * .46, uAlto * .22, vP.y) * step(-uAlto * .9, vP.z)); if (ip == int(uBase + .5)) corto = .13;
+  float h = (float(gl_InstanceID) + 1.) / uCapas, corto = mix(1., .30, smoothstep(uOjoC.z - uAlto * .12, uOjoC.z + uAlto * .05, vP.z)) * mix(1., .50, smoothstep(uAlto * .46, uAlto * .22, vP.y) * step(-uAlto * .9, vP.z)); if (ip == int(uBase + .5)) corto = .13; corto *= 1. - .84 * vA.x;
   corto *= smoothstep(1.0, 2.1, length(vP - uNariz.xyz) / uNariz.w); { vec2 a = vP.yz - uBoca.xy, b = uBoca.zw - uBoca.xy; float t = clamp(dot(a, b) / dot(b, b), 0., 1.); corto *= mix(.25, 1., smoothstep(.0, uNariz.w * .8, length(a - b * t))); }
   vec3 dp = peine(vP, n, uAlto, uOjoC.xyz); vH = h; vPelo = mat3(modelMatrix) * normalize(n * (1. - h * .45) + dp * (.45 + h)); p += (n * (.62 - .18 * h) + dp * (.30 + .75 * h)) * h * uLargo * corto;
   #endif
@@ -205,7 +205,11 @@ void main(){
     if (tipo > .5 && tipo < 1.5) { vec3 g = p * 7.; float m = 1.; vec3 ig = floor(g); vec2 d = vec2(9.); for (int i = 0; i < 8; i++) { vec3 o = ig + vec3(i & 1, (i >> 1) & 1, i >> 2) + (vec3(hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(1., 57., 113.))), hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(31., 7., 19.))), hash(dot(ig + vec3(i & 1, (i >> 1) & 1, i >> 2), vec3(3., 91., 41.)))) - .5) * .8; float q = distance(g, o + .5 - .5); if (q < d.x) d = vec2(q, d.x); else if (q < d.y) d.y = q; } alb = mix(alb * vec3(.80, .60, .62), alb, smoothstep(.02, .16, d.y - d.x)); alb = mix(alb, alb * .8, smoothstep(.5, .8, n2) * .4); }
     else if (tipo > 1.5 && tipo < 2.5) { alb = mix(alb, vec3(.86, .66, .36), smoothstep(.36, .60, vA.x + (ruido(p * 2.6) - .5) * .62 + (n2 - .5) * .18) * .88); alb = mix(alb, vec3(.45, .07, .06), smoothstep(.60, .70, ruido(p * vec3(3., 2.2, 3.) + .2)) * .35); }
     else if (tipo > 2.5 && tipo < 3.5) { float r = abs(ruido(p * 2.7 + 5.) - .5); alb = mix(vec3(.62, .13, .12), alb, smoothstep(.0, .035, r) * .5 + .5); }
-    if (tipo > 3.5) { alb = iris(normalize((vP - uOjoC.xyz) * uOjoA), 0.); rug = .06; f0 = .045; moj = 1.6; ao = 1.; }
+    else if (tipo > 4.5) { // glands: small rounded lobules with thin seams between them
+      vec3 g = p * 34. + o1.yzw * .02, ig = floor(g), c = g; vec2 d = vec2(9.); for (int i = 0; i < 27; i++) { vec3 k = ig + vec3(i % 3, (i / 3) % 3, i / 9) - 1.; float h = dot(k, vec3(1., 57., 113.)); vec3 q = k + .5 + (vec3(hash(h), hash(h + 17.3), hash(h + 41.7)) - .5) * .85; float l = distance(g, q); if (l < d.x) { d = vec2(l, d.x); c = q; } else if (l < d.y) d.y = l; }
+      float ver = smoothstep(.016, .005, pix), s = smoothstep(.0, .24, d.y - d.x); alb = mix(alb * vec3(.80, .66, .60), alb * (1. + .12 * (hash(dot(floor(c), vec3(3., 17., 91.))) - .5)), mix(.72, s, ver)); vec3 q = c - g; N = bulto(N, q * 1.5 * ver, .42);
+    }
+    if (tipo > 3.5 && tipo < 4.5) { alb = iris(normalize((vP - uOjoC.xyz) * uOjoA), 0.); rug = .06; f0 = .045; moj = 1.6; ao = 1.; }
     else { N = bulto(N, o2.yzw * (4.3 * clamp(pix / .006, .3, 1.)) + o1.yzw * .48, .008 * smoothstep(.010, .0025, pix)); sss = vec3(.4); rug = vCol.a + .05 * n2; moj = 1.15; f0 = .05; } }
   #endif
   #ifdef ENCEFALO
@@ -221,7 +225,7 @@ void main(){
       #endif
       if (ojo && uEstilo == 1) discard;
       float parpado = smoothstep(1.55, 1.05, length(vec2(al, ar))) * step(0., e.z); vec3 nm = normalize(uLado > .5 ? vN * vec3(-1., 1., 1.) : vN); vec3 dir = peine(vP, nm, uAlto, uOjoC.xyz);
-      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10); vec3 b = manto(vP, mech); b = mix(b, vec3(.018, .014, .012), parpado * .9);
+      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10); vec3 b = manto(vP, mech); b = mix(b, uEspecie == 1 ? vec3(.47, .33, .27) : vec3(.42, .27, .20), smoothstep(.25, 1., vA.x) * .8); b = mix(b, vec3(.018, .014, .012), parpado * .9);
       bool oreja = vId - (uLado > .5 ? 1024. : 0.) < uBase + .5; if (oreja) { b = uEspecie == 1 ? mix(vec3(.23, .165, .115), vec3(.50, .30, .24), smoothstep(.15, .6, nm.z)) : mix(vec3(.075, .048, .033), vec3(.30, .19, .13), smoothstep(.15, .6, nm.z)); ao *= mix(1., .62, smoothstep(.0, .6, nm.z)); }
       { vec2 a = vP.yz - uBoca.xy, c = uBoca.zw - uBoca.xy; float t = dot(a, c) / dot(c, c), d = abs(a.x * c.y - a.y * c.x) / length(c); float u = uNariz.w, w = u * mix(.17, .07, clamp(t, 0., 1.)); float lab = smoothstep(w * 1.7, w * .5, d) * smoothstep(1.04, .97, t) * step(-.6, t); float fil_ = smoothstep(u * .13, u * .05, abs(vP.x)) * step(0., dot(a, vec2(-c.y, c.x)) * sign(c.x + 1e-5) * 0. + 1.) * smoothstep(u * 2.0, u * 1.5, length(vP - uNariz.xyz)) * step(vP.y, uNariz.y); b = mix(b, vec3(.030, .018, .016), max(lab, fil_) * .93); ao *= 1. - .5 * lab; }
       if (ojo) {                                                                   // the eyeball behind the lids, found along the line of sight

@@ -19,7 +19,7 @@ class Surface:
     def __init__(s, Q, mm, extra=()):
         P = []; N = []; I = []; s.names = []; s.mm = mm
         for q in Q:
-            if q['sys'] == 'hueso' or q['id'][:3] in extra or (q['sys'] == 'musculo' and q['capa'] >= 1 and not q['id'].startswith(('lig_', 'meniscus'))):
+            if q['sys'] == 'hueso' or q['id'][:3] in extra or (q['sys'] == 'musculo' and q['capa'] >= 1 and not q['id'].startswith(LIGA)):
                 a = trimesh.Trimesh(q['v'], q['f'], process=False).area; p, n, _, _ = sample(q['v'], q['f'], int(max(60, a / (1.1 * mm)**2)), len(P)); P.append(p); N.append(n); I.append(np.full(len(p), len(s.names))); s.names.append(q['id'])
         s.P, s.N, s.I = map(np.concatenate, (P, N, I)); s.t = cKDTree(s.P)
     def drop(s, X, o, reach):
@@ -141,10 +141,10 @@ def rest(Q, NV, VS, mm):
         if n in G: G[n] = [(soft(p[0], 34) if len(p[0]) > 24 else p[0], *p[1:]) for p in G[n]]
     # external jugular: cranial end as it was, groove, then into the chest
     Y, r = VS['v_jugularis_externa'][0]; r = np.broadcast_to(r, len(Y)); C = np.array([bone[f'c{i}'].mean(0) * [0, 1, 1] for i in range(1, 8)]); t = unit(C[1] - C[0]); d = np.array([0, t[2], -t[1]]); d *= np.sign(d[1]); a0 = np.degrees(np.arctan2(Y[0][0], (Y[0] - C[0]) @ d))
-    P, o, an = groove(S, C, mm, a0); h = r.mean() * .8; ax = unit(C[6] - C[4]); tail = Y[(Y @ ax > P[-1] @ ax + 15 * mm) & (np.arange(len(Y)) > len(Y) // 3)]; X = np.r_[Y[:1], P + o * h, tail]; X[1:-1] = soft(X, 2)[1:-1]
+    P, o, an = groove(S, C, mm, a0); h = r.mean() * .8; ax = unit(C[6] - C[4]); k = min(int(np.argmax((P - Y[0]) @ unit(C[4] - C[1]) > 24 * mm)), len(P) - 4); P, o = P[k:], o[k:]; tail = Y[(Y @ ax > P[-1] @ ax + 15 * mm) & (np.arange(len(Y)) > len(Y) // 3)]; X = np.r_[Y[:1], P + o * h, tail]; X[1:-1] = soft(X, 2)[1:-1]
     d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1)**.7)]; n = len(Y) + 14; q = np.linspace(0, 1, n); Z = CubicSpline(d, X)(q * d[-1]); f = d[len(P)] / d[-1]; w = np.clip((f - q) / .06 + .5, 0, 1); w[0] = 0; oo = np.stack([np.interp(q * d[-1], d, np.r_[o[:1], o, np.repeat(o[-1:], len(tail), 0)][:, j]) for j in range(3)], 1)
     for _ in range(6): Z = soft(push(Z, unit(oo), h, w), 1)
-    Z = soft(Z, 40, np.exp(-((q - f) / .13)**2)); Z = soft(push(Z, unit(oo), h, w), 2)
+    Z = soft(Z, 90, np.exp(-((q - f) / .17)**2)); Z = soft(push(Z, unit(oo), h, w), 3); Z = soft(Z, 30, np.clip(1 - q / .30, 0, 1)); Z = soft(push(Z, unit(oo), h, w * np.clip(q / .1, 0, 1)), 2)
     VS['v_jugularis_externa'][0] = (Z, np.interp(q, np.linspace(0, 1, len(r)), r)); print('  jugular from', round(a0), 'along', an.round(0), 'tail', len(tail))
     # the cephalic vein ends on it
     A = VS['v_cephalica'][1][0]; e = Z[np.argmin(np.linalg.norm(Z - A[-1], axis=1))]; m = min(9, len(A) - 1); g = np.linspace(0, 1, m + 1)[1:, None]; g = g * g * (3 - 2 * g); A[-m:] += (e - A[-1]) * g
@@ -206,18 +206,19 @@ TRUNK = {
     'a_carotis_externa': '= a_carotis_communis', 'a_facialis': 'a_carotis_externa', 'a_lingualis': 'a_carotis_externa', 'a_maxillaris': 'a_carotis_externa', 'a_temporalis_superficialis': 'a_carotis_externa', 'a_auricularis_caudalis': 'a_carotis_externa', 'a_carotis_communis': 'truncus_brachiocephalicus', 'v_lingualis': 'v_linguofacialis',
     'a_vertebralis': 'a_subclavia', 'a_thoracica_interna': 'a_subclavia', 'truncus_costocervicalis': '= a_subclavia', 'a_cervicalis_superficialis': 'a_subclavia', 'a_axillaris': 'a_subclavia', 'a_subscapularis': 'a_axillaris', 'a_radialis': 'a_mediana', 'a_ulnaris': 'a_mediana', 'v_cephalica_accessoria': '= v_cephalica', 'v_subclavia': 'v_brachiocephalica', 'v_jugularis_interna': 'v_brachiocephalica v_jugularis_externa',
     'truncus_pudendoepigastricus': 'a_profunda_femoris a_iliaca_externa', 'a_epigastrica_caudalis': 'truncus_pudendoepigastricus', 'a_pudenda_externa': '= truncus_pudendoepigastricus', 'a_epigastrica_caudalis_superficialis': 'a_pudenda_externa', 'v_epigastrica_caudalis_superficialis': 'v_iliaca_externa v_femoralis',
-    'a_glutea_caudalis': 'a_iliaca_interna', 'a_glutea_cranialis': 'a_glutea_caudalis', 'a_pudenda_interna': 'a_iliaca_interna', 'a_uterina': 'a_pudenda_interna', 'v_saphena_lateralis': 'v_femoralis', 'v_poplitea': 'v_femoralis', 'v_ovarica': 'v_renalis vena_cava_abdominalis', 'v_testicularis': 'v_renalis vena_cava_abdominalis'}
-FAR = ('v_saphena_lateralis', 'truncus_pudendoepigastricus', 'a_uterina', 'v_epigastrica_caudalis_superficialis')
+    'a_glutea_caudalis': 'a_iliaca_interna', 'a_glutea_cranialis': 'a_glutea_caudalis', 'a_pudenda_interna': 'a_iliaca_interna', 'a_uterina': 'a_pudenda_interna', 'v_saphena_lateralis': 'v_femoralis', 'v_poplitea': 'v_femoralis', 'v_tibialis_cranialis': 'v_poplitea', 'v_mediana': 'v_brachialis', 'v_thoracica_interna': 'vena_cava_cranialis v_brachiocephalica', 'v_vertebralis': 'v_brachiocephalica', 'vv_intercostales_dorsales': 'v_azygos_dextra', 'v_pudenda_interna': 'v_iliaca_interna', 'v_glutea_caudalis': 'v_iliaca_interna', 'v_profunda_femoris': 'v_iliaca_externa v_femoralis', 'v_mediana_cubiti': 'v_brachialis', 'v_ovarica': 'v_renalis vena_cava_abdominalis', 'v_testicularis': 'v_renalis vena_cava_abdominalis'}
+BOTH = [('v_mediana_cubiti', 'v_cephalica', 0)]                                # bridges between two trunks: their other end
+FAR = ('v_saphena_lateralis', 'v_profunda_femoris', 'v_mediana_cubiti', 'truncus_pudendoepigastricus', 'a_uterina', 'v_epigastrica_caudalis_superficialis')
 def graft(Q, NV, VS, mm):
     """every branch reaches the middle of its trunk with a short curve; without it some would start in mid air"""
     mm = mm if mm < 1 else 1.8; by = {q['id']: q['v'] for q in Q}; done = {}; mir = np.array([-1., 1, 1])
     def dense(Y, r):
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Y, axis=0), axis=1))]; q = np.linspace(0, s[-1], max(2, int(s[-1] / (.3 * mm)))); return np.stack([np.interp(q, s, Y[:, k]) for k in range(3)], 1), np.interp(q, s, np.broadcast_to(r, len(Y)))
     for G in (NV, VS):
-        for n, names in TRUNK.items():
+        for n, names, e in [(n, t, -1 if n[:2] in ('v_', 'vv') else 0) for n, t in TRUNK.items()] + BOTH:
             if n not in G: continue
             for j in range(len(G[n])):
-                Y, r = np.asarray(G[n][j][0], float), np.broadcast_to(G[n][j][1], len(G[n][j][0])).astype(float); e = -1 if n[:2] == 'v_' else 0; P, R = [], []
+                Y, r = np.asarray(G[n][j][0], float), np.broadcast_to(G[n][j][1], len(G[n][j][0])).astype(float); P, R = [], []
                 for m in names.split():
                     if m in by: v = by[m]; P.append(v); R.append(np.zeros(len(v))); continue
                     for i, p in enumerate(G.get(n if m == '=' else m, ())):

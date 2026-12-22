@@ -74,7 +74,7 @@ class Inside:
         q = np.c_[np.abs(L[:, :1]), L[:, 1:]] / s.b.S * s.S; i = cKDTree(s.st0).query(L * [0, 1, 1])[1]; q = q + s.corr[i]; q[:, :1] *= side; Y = s.c + q[:, :1] * [0, 0, 1.] + q[:, 1:2] * s.d + q[:, 2:3] * s.r
         k, i = s.ct.query(Z); past = (Z - s.c0[0]) @ s.out; n = smoothstep(past / (5 * s.e)); w = w * (1 - n); X = X + (Y - X) * w[:, None] + s.cd[i] * (n * (1 - smoothstep((k - 4 * s.e) / (14 * s.e))))[:, None]; return to_world(s.sp, X, s.h.R)
 def make(sp):
-    h = Head(sp); h.bones['pars_petrosa'] = pe = petrous(sp, h); B = Fitted(sp, h); M = B.build(); M = {k: (to_world(sp, v, h.R), f[:, ::-1]) for k, (v, f) in M.items()}; b0 = load('brain.pkl')[sp][0]; return pe, M, dict(c=B.c, d=B.d, r=B.r, S=B.S, stem0=b0.stem, stem1=B.stem, wall=np.concatenate(braincase(sp, h)).astype(np.float32), mouth=to_world(sp, np.array([[*MOUTH[sp], 0.]]), h.R)[0])
+    h = Head(sp); h.bones['pars_petrosa'] = pe = petrous(sp, h); B = Fitted(sp, h); M = B.build(); M = {k: (to_world(sp, v, h.R), f) for k, (v, f) in M.items()}; b0 = load('brain.pkl')[sp][0]; return pe, M, dict(c=B.c, d=B.d, r=B.r, S=B.S, stem0=b0.stem, stem1=B.stem, wall=np.concatenate(braincase(sp, h)).astype(np.float32), mouth=to_world(sp, np.array([[*MOUTH[sp], 0.]]), h.R)[0])
 if __name__ == '__main__':
     import skull_inside
     H_, M = load('head_bones.pkl'), load('head_map.pkl')

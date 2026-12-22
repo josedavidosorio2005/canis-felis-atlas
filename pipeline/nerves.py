@@ -107,8 +107,8 @@ def spec(b, eye):
     add('nn_pectorales', .65, .3, pl, R(1, .8, 9, -5), BX('st1', .5, .6, .9) + mm(10, 1, 1), BX('st2', .5, .5, .9) + mm(6, -3, 2)); add('nn_pectorales', .65, .3, plc, R(2, .9, 9, 0), R(4, .97, 6, 0), R(5, 1, 3, 0) + mm(-4, -5, 0), BX('st5', .5, .5, .5) + mm(5, -5, 0))
     # ---- thoracic wall ---------------------------------------------------------------------------------------------------
     for i in range(1, 13):
-        ts = (.1, .3, .5, .7, .88, 1.0); add('nn_intercostales', .6, .25, root[f'T{i}o'], *[R(i, t, -1.2, 2.6) for t in ts], *( [R(i, 1, -.6, 2.6) + (b.C(f'cc{i}') - R(i, 1)) * .7 * [.8, 1, 1]] if i < 11 else []))
-        add('nn_intercostales', .32, .15, R(i, .48, -1.2, 2.6), R(i, .52, 3.4, 3), R(i, .66, 5, 3.4))                     # lateral cutaneous branch
+        ts = (.1, .3, .5, .7, .88, 1.0); add('nn_intercostales', .6, .25, root[f'T{i}o'], *[R(i, t, -1.2, 3.4) for t in ts], *( [R(i, 1, -.6, 3.4) + (b.C(f'cc{i}') - R(i, 1)) * .7 * [.8, 1, 1]] if i < 11 else []))
+        add('nn_intercostales', .32, .15, R(i, .48, -1.2, 3.4), R(i, .52, 3.4, 3.6), R(i, .66, 5, 3.8))                     # lateral cutaneous branch
     add('n_costoabdominalis', .6, .22, root['T13o'], *[R(13, t, -1, 3) for t in (.12, .4, .7, .98)], AB(21.4, 112), AB(22, 138), AB(22.4, 160))
     # ---- lumbar plexus ---------------------------------------------------------------------------------------------------
     add('n_iliohypogastricus_cranialis', .65, .22, root['L1o'], NK(20.8, 13, -5), AB(21.6, 58, 4), AB(22.0, 85), AB(22.6, 115), AB(23.2, 145), AB(23.7, 166))

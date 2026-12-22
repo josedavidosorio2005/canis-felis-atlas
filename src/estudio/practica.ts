@@ -25,7 +25,7 @@ const REPETIDAS = /^(cc\d|cd\d|st[2-7]$|t([2-9]|1[0-2])$|l[2-6]$|c[3-6]$|rib([2-
 export function mazo(t: Tema, z: Region | null, e: Especie): string[] {
   const i = E.indices.value[e];
   if (!i) return [];
-  const todas = [...i.partes.map((p) => [p.id, capaDe(p.id, p.s)] as const), ...[...i.nervios, ...i.ganglios].map((p) => [p.id, 'nervio'] as const), ...i.vasos.map((p) => [p.id, 'vaso'] as const)];
+  const todas = [...i.partes.map((p) => [p.id, capaDe(p.id, p.s)] as const), ...[...i.nervios, ...i.ganglios].map((p) => [p.id, 'nervio'] as const), ...i.vasos.map((p) => [p.id, capaDe(p.id, 'vaso')] as const)];
   return todas.filter(([id, c]) => t.capas.includes(c) && FICHAS[id] && !REPETIDAS.test(id) && delSexo(id, E.sexo.value) && enRegion(id, z)).map(([id]) => id);
 }
 const especie = () => E.especies.value[0];

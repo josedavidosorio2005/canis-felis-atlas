@@ -10,14 +10,16 @@ MARGIN = dict(musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, org
 # vessels inside the chest and the belly: organs cover them
 DEEP = 'aorta|truncus_|vena_|venae_|aa_pulm|aa_lumb|vv_hep|v_azygos|v_brachioceph|v_cordis|a_subclavia|a_coron|a_coel|a_hep|a_gastr|a_uter|a_phren|[av]_(lienalis|mesent|renalis|ovar|testic)'
 def layer(n, s):
-    if s == 'musculo': return 'ligamento' if n.startswith(('lig_', 'meniscus')) else 'musculo'
+    if s == 'musculo': return 'ligamento' if n.startswith(LIGA) else 'musculo'
     if s == 'organo': return 'linfa' if re.match('ln_|tonsilla|gl_(?!adrenalis|bulbourethralis|mammaria)', n) else 'organo'
     if s == 'tronco': return 'vaso'
+    if n == 'ductus_thoracicus': return 'linfa'
     return s
 def depth(n, c, capa):
     if c == 'musculo': return 1 + capa
     if c == 'ligamento': return 5
     if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer') else 7
+    if n == 'ductus_thoracicus': return 10
     if c == 'vaso': return 10 if re.match(DEEP, n) else 6
     if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis', n): return 10
     if re.match('ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9

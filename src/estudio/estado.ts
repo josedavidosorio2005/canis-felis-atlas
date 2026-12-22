@@ -79,7 +79,7 @@ export const capaPorId = computed(() => {
   for (const i of Object.values(indices.value)) {
     for (const p of [...i.grupos, ...i.partes]) m.set(p.id, capaDe(p.id, p.s));
     for (const p of [...i.nervios, ...i.ganglios]) m.set(p.id, 'nervio');
-    for (const p of i.vasos) m.set(p.id, 'vaso');
+    for (const p of i.vasos) m.set(p.id, capaDe(p.id, 'vaso'));
   }
   return m;
 });

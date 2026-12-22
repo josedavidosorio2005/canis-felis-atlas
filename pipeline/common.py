@@ -12,10 +12,15 @@ def save(obj, name): pickle.dump(obj, open(W(name), 'wb'), protocol=4)
 def load(name): return pickle.load(open(W(name), 'rb'))
 
 # vessels of the middle or different on each side: every one of their paths is drawn as it is, nothing is mirrored
-MID = ('v_azygos_dextra', 'a_sacralis_mediana', 'truncus_brachiocephalicus', 'a_subclavia', 'aa_intercostales_dorsales', 'aa_lumbales', 'a_phrenicoabdominalis', 'a_mesenterica_caudalis', 'a_ovarica', 'a_testicularis', 'a_uterina', 'v_ovarica', 'v_testicularis', 'v_brachiocephalica', 'v_iliaca_communis', 'a_basilaris', 'circulus_arteriosus',
+MID = ('v_azygos_dextra', 'a_sacralis_mediana', 'truncus_brachiocephalicus', 'a_subclavia', 'aa_intercostales_dorsales', 'aa_lumbales', 'a_phrenicoabdominalis', 'a_mesenterica_caudalis', 'a_ovarica', 'a_testicularis', 'a_uterina', 'v_ovarica', 'v_testicularis', 'v_brachiocephalica', 'v_iliaca_communis', 'a_basilaris', 'circulus_arteriosus', 'sinus_durae_matris', 'plexus_vertebralis_internus', 'ductus_thoracicus', 'vv_intercostales_dorsales',
        'a_coeliaca', 'a_hepatica', 'a_gastrica_sinistra', 'a_lienalis', 'a_mesenterica_cranialis', 'a_renalis', 'v_renalis', 'vv_hepaticae', 'vena_portae', 'v_lienalis', 'v_mesenterica_cranialis', 'v_mesenterica_caudalis', 'a_coronaria_sinistra', 'a_coronaria_dextra', 'v_cordis_magna')
 # the great vessels come whole from the scans, as surfaces; all other vessels are drawn as tubes. Both belong to the layer of arteries and veins
 TRONCO = ('aorta', 'aorta_abdominalis', 'truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales', 'vena_cava_cranialis', 'vena_cava_caudalis', 'vena_cava_abdominalis')
+
+# passive parts of the joints: they belong to the system of the muscles, with a layer of their own
+LIGA = ('lig_', 'meniscus', 'disci', 'nuclei')
+# lymph nodes beside the great vessels: each side has its own place, so both are modelled
+CENTRAL = ('ln_sternalis', 'ln_tracheobronchialis', 'ln_jejunalis', 'ln_iliacus_medialis')
 
 def weld(V, F, digits=21):
     q = np.round((V - V.min(0)) / np.ptp(V, axis=0).max() * 2**digits).astype(np.int64)
