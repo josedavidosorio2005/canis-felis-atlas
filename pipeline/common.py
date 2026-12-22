@@ -1,0 +1,65 @@
+"""Shared helpers of the model pipeline (geometry utilities, IO, registration)."""
+import os, pickle, json, numpy as np, trimesh
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+WORK = os.path.abspath(os.environ.get('ATLAS_WORK', os.path.join(os.path.dirname(__file__), 'trabajo')))                  # sources and intermediate results
+os.makedirs(os.path.join(WORK, 'lab'), exist_ok=True)
+GLB = os.path.join(WORK, 'glb')
+def W(p): return os.path.join(WORK, p)
+def save(obj, name): pickle.dump(obj, open(W(name), 'wb'), protocol=4)
+def load(name): return pickle.load(open(W(name), 'rb'))
+
+def weld(V, F, digits=21):
+    q = np.round((V - V.min(0)) / np.ptp(V, axis=0).max() * 2**digits).astype(np.int64)
+    k = q[:, 0] * (1 << 44) + q[:, 1] * (1 << 22) + q[:, 2]
+    _, idx, inv = np.unique(k, return_index=True, return_inverse=True)
+    V = V[idx]; F = inv.reshape(-1)[F]
+    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    return V, F
+
+def components(V, F):
+    n = len(V)
+    g = coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(n, n))
+    _, l = connected_components(g, directed=False)
+    return l[F[:, 0]]
+
+def submesh(V, F, mask):
+    f = F[mask]; vi, inv = np.unique(f, return_inverse=True)
+    return V[vi], inv.reshape(-1, 3)
+
+def largest(V, F):
+    l = components(V, F); u, c = np.unique(l, return_counts=True)
+    return submesh(V, F, l == u[np.argmax(c)])
+
+def vnormals(V, F):
+    n = np.zeros_like(V); t = V[F]; fn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    for k in range(3): np.add.at(n, F[:, k], fn)
+    return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-20)
+
+def sample(V, F, n, seed=0):
+    rng = np.random.default_rng(seed); t = V[F]; c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    a = np.linalg.norm(c, axis=1); i = np.searchsorted(np.cumsum(a), rng.random(n) * a.sum()).clip(0, len(F) - 1)
+    r1 = np.sqrt(rng.random(n)); r2 = rng.random(n); w = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], 1)
+    return (t[i] * w[:, :, None]).sum(1), c[i] / (a[i][:, None] + 1e-20), i, w
+
+def fps(P, k, seed=0):
+    """farthest point sampling -> indices"""
+    k = min(k, len(P)); idx = np.empty(k, int); idx[0] = np.random.default_rng(seed).integers(len(P))
+    d = np.linalg.norm(P - P[idx[0]], axis=1)
+    for i in range(1, k):
+        idx[i] = np.argmax(d); d = np.minimum(d, np.linalg.norm(P - P[idx[i]], axis=1))
+    return idx
+
+def rot(axis, deg):
+    from scipy.spatial.transform import Rotation as R
+    return R.from_rotvec(np.asarray(axis, float) * np.radians(deg)).as_matrix()
+
+def lab_dump(parts, name):
+    """write a set for the local preview page (lab/)"""
+    blob = []; idx = []; o = 0
+    for n, v, f in parts:
+        v = np.asarray(v).astype('<f4'); f = np.asarray(f).astype('<u4'); a = v.tobytes(); b = f.tobytes()
+        idx.append(dict(name=n, vo=o, vn=len(v), fo=o + len(a), fn=len(f))); o += len(a) + len(b); blob += [a, b]
+    open(W(f'lab/{name}.bin'), 'wb').write(b''.join(blob)); json.dump(idx, open(W(f'lab/{name}.json'), 'w'))

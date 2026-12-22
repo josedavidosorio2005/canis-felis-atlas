@@ -1,0 +1,18 @@
+export type Especie = 'perro' | 'gato';
+export type Sistema = 'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel' | 'nervio' | 'vaso';
+export type Lado = 'i' | 'd'; // left / right
+export type V3 = [number, number, number];
+
+export interface ParteMeta { id: string; s: Sistema; l: 'P' | 'M' | 'U'; c: V3; r: number; f: [number, number]; e: V3; k?: number }
+export interface SistemaMeta { v: number; t: number; tp: number; o: V3; e: number; n: number; b: [number, number] }
+export interface Trazo { id: string; l: 'P' | 'M'; p: [number, number, number, number][][] }
+export interface Indice {
+  especie: Especie; sistemas: Record<'hueso' | 'musculo' | 'organo' | 'encefalo' | 'piel', SistemaMeta>; partes: ParteMeta[];
+  nervios: Trazo[]; vasos: Trazo[]; ganglios: { id: string; c: V3; r: V3 }[]; ojo: { c: V3; r: number; a: [V3, V3, V3]; s: number };
+  inserciones: Record<string, [[number, number, number, number][], [number, number, number, number][]]>; accidentes: Record<string, V3>; alto: number; caja: [V3, V3];
+  /** from where each part is best seen (pipeline/views.py): share in %, 'b' when its own layer buries it, and a digit for each of 36 directions */
+  vistas: Record<string, string>; cara: { nariz: V3; rn: number; boca: [number, number, number, number] };
+}
+/** A selectable part of one animal */
+export interface Parte { i: number; id: string; s: Sistema; par: boolean; c: V3; r: number; capa: number }
+export interface Ref { id: string; lado: Lado }

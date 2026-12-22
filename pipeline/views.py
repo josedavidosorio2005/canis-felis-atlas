@@ -1,0 +1,61 @@
+"""From where is each part best seen? Rays go from points of its surface to a camera placed in 36 directions around it; what stays solid when the
+part is lit up in the app blocks them. In a low window the camera stands further away, so the rays go 1.45 times as far as a square one needs. The result travels in the index: share seen from the best side, whether its own layer buries it, and one
+digit (0 to 9) per direction. src/visor/visor.ts turns the camera with it. The rules of depth follow `hondura` in src/estudio/escena.ts."""
+import re
+from export import *
+from nervous_build import tube
+AZ, POL, FOV = np.radians(np.arange(0, 360, 30)), (.6, 1.4, 2.3), 26
+MARGIN = dict(musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, organo=1.9, linfa=5, encefalo=1.8)
+def layer(n, s):
+    if s == 'musculo': return 'ligamento' if n.startswith(('lig_', 'meniscus')) else 'musculo'
+    if s == 'organo': return 'linfa' if n.startswith('ln_') or (n.startswith('gl_') and n != 'gl_adrenalis') else 'organo'
+    return s
+def depth(n, c, capa):
+    if c == 'musculo': return 1 + capa
+    if c == 'ligamento': return 5
+    if c == 'hueso': return 7
+    if re.match('vesica_fellea|aorta|truncus_pulmonalis|vena_|venae_|ureter|os_penis|gl_adrenalis', n): return 10
+    if re.match('ventriculus_|atrium_|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
+    if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
+    return 6
+SOLID = dict(hueso=('hueso',), ligamento=('ligamento',), musculo=('musculo', 'hueso'), encefalo=('encefalo',), nervio=('nervio',), vaso=('vaso',), organo=('organo', 'linfa'), linfa=('organo', 'linfa'))
+def views(parts, size):
+    """parts: id -> (system, vertices, faces, paired, muscle layer), in the coordinates of the app"""
+    mir = np.array([-1., 1, 1]); P = {}
+    for n, (s, v, f, paired, capa) in parts.items(): c = layer(n, s); P[n] = dict(c=c, h=depth(n, c, capa), v=v, f=f, t=np.concatenate([v[f]] + ([(v[f] * mir)[:, ::-1]] if paired else [])))
+    scenes = {}
+    def scene(c, h):
+        """what stays solid around a part of layer c and depth h"""
+        k = (c, h)
+        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for q in P.values() if q['c'] in SOLID[c] and q['h'] >= h]).astype(np.float32))
+        return scenes[k]
+    D = np.array([[np.sin(p) * np.sin(a), np.cos(p), np.sin(p) * np.cos(a)] for p in POL for a in AZ]); out = {}
+    def seen(q, sc, own=None):
+        v = q['v']; lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; r = np.linalg.norm(v - c, axis=1).max(); lim = min(max(r, .02 * size) * MARGIN[q['c']], max(r * 1.12, .5 * size)); x, n, _, _ = sample(v, q['f'], 420); cam = c + D * 1.45 * lim / np.tan(np.radians(FOV / 2)) * 1.15; a = np.zeros(len(D)); free = np.zeros(len(D))
+        for i, k in enumerate(cam):
+            d = k - x; L = np.linalg.norm(d, axis=1, keepdims=True); d /= L; w = np.abs((n * d).sum(1)); o = (x + d * .0012 * size).astype(np.float32); hit = sc.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0] - .0024 * size; a[i] = w[~hit].sum()
+            if own is not None: hit = own.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0]; free[i] = w[~hit].sum()
+        return a, free
+    for n, q in P.items():
+        own = rtcs.EmbreeScene(); TriangleMesh(own, q['v'][q['f']].astype(np.float32)); a, free = seen(q, scene(q['c'], q['h']), own); full = max(free.max(), 1e-9); share = a.max() / full; bury = q['c'] in ('musculo', 'organo', 'linfa', 'encefalo') and share < .38
+        if bury:
+            top = [z['t'] for m, z in P.items() if z['c'] in SOLID[q['c']] and z['h'] > q['h']] + [q['t']]; sc = rtcs.EmbreeScene(); TriangleMesh(sc, np.concatenate(top).astype(np.float32)); a, _ = seen(q, sc)
+        out[n] = f"{int(round(min(share, .99) * 100)):02d}{'b' if bury else '-'}" + ''.join(str(int(round(9 * x / max(a.max(), 1e-9)))) for x in a)
+    return out
+def gather(sp):
+    R = load(f'final_{sp}.pkl'); R_, g, mid, sc = R['X']; X = lambda v: (np.asarray(v, float) @ R_.T - [0, g, mid]) * sc; parts = {}
+    for q in R['Q']:
+        if q['sys'] != 'piel': parts[q['id']] = (q['sys'], X(q['v']), q['f'], q['side'] == 'P', q.get('capa', 0))
+    for s, src in (('nervio', R['nerves']), ('vaso', R['vessels'])):
+        for n, L in src.items():
+            V, F, o = [], [], 0
+            for p in L:
+                if len(p[0]) < 2: continue
+                v, f = tube(p[0], p[1], 6); V.append(v); F.append(f + o); o += len(v)
+            parts[n] = (s, X(np.concatenate(V)), np.concatenate(F), n not in ('medulla_spinalis', 'cauda_equina', 'v_azygos_dextra', 'a_sacralis_mediana'), 0)
+    ball = trimesh.creation.icosphere(2)
+    for n, (c, r) in R['ganglia'].items(): parts[n] = ('nervio', X(np.asarray(c) + ball.vertices * np.asarray(r)), np.asarray(ball.faces), True, 0)
+    k = [q for q in R['Q'] if q['id'] == 'cutis'][0]; z = X(k['v'])[:, 2]; return parts, float(z.max() - z.min())
+if __name__ == '__main__':
+    for sp in ('perro', 'gato'):
+        t = time.time(); V = views(*gather(sp)); print(sp, len(V), round(time.time() - t, 1), 's'); low = sorted((int(v[:2]), n) for n, v in V.items() if v[2] == 'b' or int(v[:2]) < 38); print(' '.join(f'{n}:{s}' for s, n in low)); print({n: V[n] for n in ('femur', 'pectineus', 'atrium_dextrum')})

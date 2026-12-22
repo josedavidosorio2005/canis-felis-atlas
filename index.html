@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canis &amp; Felis</title>
+    <meta name="claude:search" content="Atlas 3D interactivo para estudiar la anatomía del perro y del gato. Muestra huesos, músculos, nervios, vasos, órganos y encéfalo con fichas en español y nombres en latín. Permite disecar capa por capa, verlo como holograma o radiografía simulada, seguir lecciones clínicas y practicar con preguntas y tarjetas." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Atlas 3D interactivo de anatomía veterinaria: perro y gato, capa por capa, con fichas en español, holograma, lecciones clínicas y práctica." />
+    <meta name="theme-color" content="#0b2526" />
+    <meta property="og:title" content="Canis &amp; Felis, atlas 3D de anatomía veterinaria" />
+    <meta property="og:description" content="Huesos, músculos, nervios, vasos y órganos del perro y del gato en 3D, con fichas de estudio en español." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./icono.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var t = JSON.parse(localStorage.getItem('canis-felis-atlas:1') || '{}').tema;
+        if (t === 'claro' || (!t && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
+    <style>
+      html { background: #0d2b2c; }
+      html[data-theme='light'] { background: #eef4f1; }
+      body { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript><p style="padding: 24px; font: 18px sans-serif; color: #f2ead9">Este atlas necesita JavaScript para mostrar el modelo 3D.</p></noscript>
+    <script type="module" src="/src/principal.tsx"></script>
+  </body>
+</html>

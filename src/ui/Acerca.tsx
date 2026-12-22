@@ -1,0 +1,44 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { acerca } from './estado';
+import { CREDITOS } from '../datos/creditos';
+import * as I from './iconos';
+
+const TECLAS: [string, string][] = [['/', 'Buscar'], ['1 a 6', 'Profundidad, de la piel al esqueleto'], ['Flechas', 'Girar el modelo'], ['+ y −', 'Acercar y alejar'], ['F', 'Acercar la parte elegida'], ['T', 'Ver a través de lo que la cubre'], ['A', 'Aislarla'], ['H', 'Ocultarla'], ['Z', 'Deshacer'], ['L', 'Rótulos'], ['Esc', 'Quitar la selección']];
+
+export function Acerca() {
+  const ref = useRef<HTMLDialogElement>(null), ver = acerca.value;
+  useEffect(() => { const d = ref.current!; if (ver && !d.open) d.showModal(); else if (!ver && d.open) d.close(); }, [ver]);
+  return (
+    <dialog ref={ref} class="acerca" aria-labelledby="t-acerca" onClose={() => { acerca.value = false; }} onClick={(e) => { if (e.target === ref.current) acerca.value = false; }}>
+      <div>
+        <button class="cerrar" onClick={() => { acerca.value = false; }} aria-label="Cerrar"><I.Cerrar /></button>
+        <h2 id="t-acerca">Canis &amp; Felis</h2>
+        <p>Atlas interactivo para estudiar la anatomía del perro y del gato: huesos, músculos, nervios, vasos, órganos y encéfalo, con fichas en español y nombres en latín según la Nomina Anatomica Veterinaria.</p>
+
+        <h3>Cómo se usa</h3>
+        <ul>
+          <li>Arrastra para girar. Acerca con la rueda o con dos dedos. Con dos dedos o con el botón derecho desplazas el modelo.</li>
+          <li>Toca una parte para abrir su ficha. Desde ahí puedes aislarla, ocultarla o ver a través de lo que la cubre.</li>
+          <li>El control vertical quita la piel y los músculos capa por capa.</li>
+          <li>El holograma tiene un modo pirámide: pon el teléfono plano con una pirámide de acetato encima y el animal flota en el centro.</li>
+        </ul>
+        <dl class="teclas">{TECLAS.map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}</dl>
+
+        <h3>Qué es real y qué es un modelo didáctico</h3>
+        <ul>
+          <li><strong>Huesos del perro.</strong> Cráneo, mandíbula, escápula, pelvis, huesos largos, atlas, C7, L1 y cuatro costillas son escaneos de huesos reales. El sacro y las vértebras T2 a T9 y L2 a L7 se ajustaron desde escaneos de coyote, y las demás costillas desde las reales. Manos, pies, esternón, cola y el resto de vértebras se adaptaron del esqueleto del gato.</li>
+          <li><strong>Huesos y músculos superficiales del gato.</strong> Son un modelo esculpido a mano con referencias anatómicas, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto.</li>
+          <li><strong>Músculos profundos y ligamentos.</strong> Se modelaron entre los puntos de origen e inserción que describe la literatura.</li>
+          <li><strong>Órganos.</strong> Las vísceras del abdomen proceden de la tomografía de un gato y se adaptaron al perro. El corazón, la laringe y el hioides proceden de perros y se adaptaron al gato. Pulmones, páncreas, vesícula biliar, glándulas, nódulos y aparato reproductor son modelos didácticos.</li>
+          <li><strong>Nervios, vasos y encéfalo.</strong> Su recorrido se trazó sobre referencias óseas y descripciones publicadas; no son un escaneo. El encéfalo se formó a partir de la cavidad del cráneo y sus surcos son aproximados.</li>
+          <li><strong>Piel y pelaje.</strong> Son una recreación. La radiografía es una simulación del modelo, no una imagen diagnóstica.</li>
+        </ul>
+        <p>Es material de apoyo. Contrasta los datos con tu libro de texto y con tu docente; la anatomía varía entre razas e individuos.</p>
+
+        <h3>Modelos de origen</h3>
+        <ul class="creditos">{CREDITOS.map((c) => <li key={c.u}><a href={c.u} target="_blank" rel="noreferrer">{c.t}</a>, de {c.a}. {c.l}. {c.q}</li>)}</ul>
+        <p>Los modelos del perro se comparten con licencia CC BY-SA 4.0 y los del gato con CC BY 4.0. El código es libre, con licencia MIT.</p>
+      </div>
+    </dialog>
+  );
+}

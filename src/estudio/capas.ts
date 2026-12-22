@@ -1,0 +1,45 @@
+import type { Sistema } from '../visor/tipos';
+
+/** Layers as the student sees them. They are close to the systems of the model, but ligaments and lymph nodes have their own switch. */
+export type Capa = 'piel' | 'musculo' | 'ligamento' | 'hueso' | 'nervio' | 'vaso' | 'organo' | 'linfa' | 'encefalo';
+
+export const CAPAS: { id: Capa; n: string; color: string }[] = [
+  { id: 'piel', n: 'Piel y pelaje', color: '#c08a55' },
+  { id: 'musculo', n: 'Músculos', color: '#c9503f' },
+  { id: 'ligamento', n: 'Ligamentos y meniscos', color: '#d8d2bd' },
+  { id: 'hueso', n: 'Huesos', color: '#f0e6cc' },
+  { id: 'nervio', n: 'Nervios', color: '#f2c84b' },
+  { id: 'vaso', n: 'Arterias y venas', color: '#5b8dd9' },
+  { id: 'organo', n: 'Órganos', color: '#d98a7c' },
+  { id: 'linfa', n: 'Nódulos linfáticos y glándulas', color: '#c9b06a' },
+  { id: 'encefalo', n: 'Encéfalo', color: '#e0a99a' },
+];
+
+export function capaDe(id: string, s: Sistema): Capa {
+  if (s === 'musculo') return id.startsWith('lig_') || id.startsWith('meniscus') ? 'ligamento' : 'musculo';
+  if (s === 'organo') return id.startsWith('ln_') || (id.startsWith('gl_') && id !== 'gl_adrenalis') ? 'linfa' : 'organo';
+  return s;
+}
+/** system of the model that holds each layer */
+export const SISTEMA: Record<Capa, Sistema> = { piel: 'piel', musculo: 'musculo', ligamento: 'musculo', hueso: 'hueso', nervio: 'nervio', vaso: 'vaso', organo: 'organo', linfa: 'organo', encefalo: 'encefalo' };
+
+/** steps of the dissection slider */
+export const PLANOS = ['Piel', 'Cutáneos', 'Superficiales', 'Medios', 'Profundos', 'Esqueleto'] as const;
+
+const SOLO_HEMBRA = new Set(['uterus', 'ovarium', 'vagina']);
+const SOLO_MACHO = new Set(['prostata', 'penis', 'os_penis', 'testis', 'praeputium', 'scrotum']);
+export const delSexo = (id: string, sexo: 'm' | 'h') => !(sexo === 'm' ? SOLO_HEMBRA : SOLO_MACHO).has(id);
+
+export const REGIONES = ['Cabeza', 'Cuello', 'Tronco', 'Miembro torácico', 'Miembro pelviano', 'Cola'] as const;
+export type Region = (typeof REGIONES)[number];
+const DE: Record<string, Region[]> = {
+  cabeza: ['Cabeza'], dientes: ['Cabeza'], ojo: ['Cabeza'],
+  cuello: ['Cuello'],
+  tórax: ['Tronco'], dorso: ['Tronco'], lomo: ['Tronco'], abdomen: ['Tronco'], tronco: ['Tronco'], columna: ['Cuello', 'Tronco'], cuerpo: [...REGIONES],
+  hombro: ['Miembro torácico'], brazo: ['Miembro torácico'], codo: ['Miembro torácico'], antebrazo: ['Miembro torácico'], carpo: ['Miembro torácico'], mano: ['Miembro torácico'],
+  pelvis: ['Miembro pelviano', 'Tronco'], grupa: ['Miembro pelviano'], muslo: ['Miembro pelviano'], rodilla: ['Miembro pelviano'], pierna: ['Miembro pelviano'], tarso: ['Miembro pelviano'], pie: ['Miembro pelviano'], periné: ['Miembro pelviano', 'Tronco'], perineo: ['Miembro pelviano', 'Tronco'],
+  cola: ['Cola'],
+};
+export function regionesDe(texto: string): Region[] {
+  return [...new Set(texto.split(' y ').flatMap((t) => DE[t.trim()] ?? []))];
+}

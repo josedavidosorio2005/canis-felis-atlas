@@ -1,0 +1,9 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+lab.html
+src/lab.ts
+pipeline/trabajo/

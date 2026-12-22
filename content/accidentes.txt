@@ -1,0 +1,93 @@
+# id|hueso|nombre|latín|texto
+occ_prot|cranium|Protuberancia occipital externa|Protuberantia occipitalis externa|Punto palpable en la nuca: marca la línea media para la punción de la cisterna magna.
+occ_cond|cranium|Cóndilo occipital|Condylus occipitalis|Se articula con el atlas; permite asentir con la cabeza.
+for_magnum|cranium|Agujero magno|Foramen magnum|Paso de la médula oblongada, que continúa como médula espinal.
+cr_sagital|cranium|Cresta sagital externa|Crista sagittalis externa|Aumenta el origen del músculo temporal; muy alta en perros de cabeza potente.
+o_parietal|cranium|Hueso parietal|Os parietale|Techo caudal de la bóveda craneal, bajo el músculo temporal.
+o_frontal|cranium|Hueso frontal|Os frontale|Contiene el seno frontal; se trepana por encima de la línea entre las órbitas.
+pr_zigfront|cranium|Apófisis cigomática del frontal|Processus zygomaticus|Límite dorsocaudal de la órbita. En carnívoros la completa el ligamento orbitario.
+o_nasal|cranium|Hueso nasal|Os nasale|Techo de la cavidad nasal.
+o_maxila|cranium|Maxilar|Maxilla|Aloja los dientes superiores; el PM4 superior tiene tres raíces y su absceso drena bajo el ojo.
+o_incisivo|cranium|Hueso incisivo|Os incisivum|Lleva los incisivos superiores.
+arco_zig|cranium|Arco cigomático|Arcus zygomaticus|Origen del masetero; protege la órbita y se palpa con facilidad.
+for_infraorb|cranium|Agujero infraorbitario|Foramen infraorbitale|Salida del nervio infraorbitario: lugar del bloqueo dental del maxilar.
+bulla|cranium|Bulla timpánica|Bulla tympanica|Pared del oído medio. Grande y tabicada en el gato; se abre en la osteotomía de bulla.
+meato|cranium|Meato acústico externo|Porus acusticus externus|Donde el conducto auditivo entra en el hueso temporal.
+orbita|cranium|Órbita|Orbita|Cavidad del ojo; su pared ventral es solo tejido blando.
+paladar|cranium|Hueso palatino|Os palatinum|Parte caudal del paladar duro.
+m_sinf|mandibula|Sínfisis mandibular|Symphysis mandibulae|Unión fibrosa de ambas mandíbulas; se separa con frecuencia en gatos caídos de altura.
+m_cuerpo|mandibula|Cuerpo de la mandíbula|Corpus mandibulae|Parte horizontal que lleva los dientes.
+m_ment|mandibula|Agujero mentoniano|Foramen mentale|Salida del nervio mentoniano: bloqueo de labio e incisivos inferiores.
+m_coron|mandibula|Apófisis coronoides|Processus coronoideus|Inserción del músculo temporal.
+m_cond|mandibula|Apófisis condilar|Processus condylaris|Forma la articulación temporomandibular con el hueso temporal.
+m_ang|mandibula|Apófisis angular|Processus angularis|Inserción del masetero y del pterigoideo medial.
+m_fosa|mandibula|Fosa masetérica|Fossa masseterica|Depresión lateral de la rama donde se inserta el masetero.
+at_ala|c1|Ala del atlas|Ala atlantis|Apófisis transversa ancha, palpable detrás de la mandíbula.
+ax_diente|c2|Diente del axis|Dens axis|Eje sobre el que gira el atlas; su falta o fractura causa inestabilidad atlantoaxial.
+ax_espina|c2|Apófisis espinosa del axis|Processus spinosus|Lámina alta que se proyecta sobre el atlas.
+c6_lam|c6|Lámina ventral de C6|Lamina ventralis|Permite reconocer C6 en la radiografía.
+t1_esp|t1|Apófisis espinosa torácica|Processus spinosus|Las primeras torácicas tienen las espinas más largas: forman la cruz.
+t11_anti|t11|Vértebra anticlinal|Vertebra anticlinalis|T11: su espina es casi vertical y cambia la dirección de las siguientes. Referencia radiográfica y quirúrgica.
+l4_trans|l4|Apófisis transversa lumbar|Processus transversus|Se dirige hacia craneal y ventral.
+l3_mam|l3|Apófisis mamilar|Processus mamillaris|Origen de los músculos multífidos.
+l7_ls|l7|Espacio lumbosacro (L7-S1)|Spatium lumbosacrale|Lugar de la inyección epidural: depresión palpable entre L7 y el sacro, entre las alas del ilion.
+sac_ala|sacrum|Ala del sacro|Ala ossis sacri|Se une al ilion en la articulación sacroilíaca.
+sac_prom|sacrum|Promontorio|Promontorium|Borde craneoventral del sacro; límite dorsal de la entrada de la pelvis.
+sac_cresta|sacrum|Cresta sacra media|Crista sacralis mediana|Fusión de las apófisis espinosas del sacro.
+r_cab|rib7|Cabeza de la costilla|Caput costae|Se articula con los cuerpos de dos vértebras vecinas.
+r_ang|rib7|Ángulo de la costilla|Angulus costae|Punto de curvatura máxima; se toma como referencia en los bloqueos intercostales.
+r_ccj|rib7|Unión costocondral|Articulatio costochondralis|Unión de la costilla ósea con su cartílago; se ensancha en el raquitismo.
+st_man|st1|Manubrio del esternón|Manubrium sterni|Primera esternebra; se palpa en la base del cuello.
+st_xif|st8|Apófisis xifoides|Processus xiphoideus|Última esternebra; límite craneal de la celiotomía media.
+sc_espina|scapula|Espina de la escápula|Spina scapulae|Cresta palpable que separa las fosas supra e infraespinosa.
+sc_acrom|scapula|Acromion|Acromion|Extremo distal de la espina. En el gato lleva además una apófisis suprahamata.
+sc_supra|scapula|Fosa supraespinosa|Fossa supraspinata|Origen del músculo supraespinoso.
+sc_infra|scapula|Fosa infraespinosa|Fossa infraspinata|Origen del músculo infraespinoso.
+sc_glen|scapula|Cavidad glenoidea|Cavitas glenoidalis|Recibe la cabeza del húmero; más plana que en la cadera, por eso la estabilidad depende de los músculos.
+sc_tub|scapula|Tubérculo supraglenoideo|Tuberculum supraglenoidale|Origen del bíceps braquial; puede avulsionarse en perros jóvenes.
+sc_ang|scapula|Ángulo caudal|Angulus caudalis|Origen del redondo mayor.
+sc_dor|scapula|Borde dorsal|Margo dorsalis|Lleva el cartílago de la escápula; inserción del romboides.
+hu_cab|humerus|Cabeza del húmero|Caput humeri|Lugar típico de la osteocondrosis (tercio caudal) en perros grandes jóvenes.
+hu_tma|humerus|Tubérculo mayor|Tuberculum majus|Punto palpable del hombro; inserción del supraespinoso. Acceso para el clavo intramedular y la vía intraósea.
+hu_tme|humerus|Tubérculo menor|Tuberculum minus|Inserción del subescapular.
+hu_surco|humerus|Surco intertubercular|Sulcus intertubercularis|Por él corre el tendón del bíceps, sujeto por el ligamento transverso.
+hu_delt|humerus|Tuberosidad deltoidea|Tuberositas deltoidea|Inserción del deltoides.
+hu_braq|humerus|Surco del músculo braquial|Sulcus m. brachialis|El nervio radial lo acompaña: cuidado en fracturas diafisarias.
+hu_epl|humerus|Epicóndilo lateral|Epicondylus lateralis|Origen de los extensores del carpo y de los dedos.
+hu_epm|humerus|Epicóndilo medial|Epicondylus medialis|Origen de los flexores; se palpa en la cara interna del codo.
+hu_con|humerus|Cóndilo del húmero|Condylus humeri|Capítulo (lateral, para el radio) y tróclea (medial, para la ulna). La fractura del cóndilo lateral es típica del cachorro.
+hu_fole|humerus|Fosa olecraneana|Fossa olecrani|Recibe la apófisis ancónea al extender el codo.
+hu_for|humerus|Agujero supratroclear / supracondíleo|Foramen supratrochleare / supracondylare|Perro: agujero supratroclear, sin vasos ni nervios. Gato: agujero supracondíleo medial, por el que pasan el nervio mediano y la arteria braquial.
+ra_cab|radius|Cabeza del radio|Caput radii|Se articula con el capítulo; soporta la mayor parte del peso en el codo.
+ra_tub|radius|Tuberosidad del radio|Tuberositas radii|Inserción de parte del bíceps.
+ra_est|radius|Apófisis estiloides medial|Processus styloideus|Origen del ligamento colateral medial del carpo.
+ul_ole|ulna|Olécranon|Olecranon|Punta del codo: palanca del tríceps.
+ul_anc|ulna|Apófisis ancónea|Processus anconeus|Si no se une al resto de la ulna antes de las 20 semanas hay displasia de codo.
+ul_cor|ulna|Apófisis coronoides medial|Processus coronoideus medialis|Su fragmentación es la forma más común de displasia de codo.
+ul_est|ulna|Apófisis estiloides lateral|Processus styloideus|Extremo distal de la ulna. El cierre precoz de su fisis curva el radio.
+cx_cresta|coxae|Cresta ilíaca|Crista iliaca|Borde craneal del ilion, palpable. Punto de biopsia de médula ósea.
+cx_tcox|coxae|Tuberosidad coxal|Tuber coxae|Origen del tensor de la fascia lata y del sartorio.
+cx_tsac|coxae|Tuberosidad sacra|Tuber sacrale|Parte dorsal del ala del ilion, junto a la columna.
+cx_acet|coxae|Acetábulo|Acetabulum|Cavidad que recibe la cabeza del fémur; su cobertura se mide en la displasia de cadera.
+cx_espi|coxae|Espina isquiática|Spina ischiadica|El nervio ciático pasa dorsal a ella.
+cx_tisq|coxae|Tuberosidad isquiática|Tuber ischiadicum|Punta de la nalga; origen de los músculos isquiotibiales.
+cx_obt|coxae|Agujero obturador|Foramen obturatum|Lo atraviesa el nervio obturador.
+cx_sinf|coxae|Sínfisis pélvica|Symphysis pelvina|Unión de ambos coxales; origen del grácil y del aductor.
+fe_cab|femur|Cabeza del fémur|Caput femoris|Su fóvea recibe el ligamento de la cabeza. Necrosis avascular en razas pequeñas (Legg-Calvé-Perthes).
+fe_cue|femur|Cuello del fémur|Collum femoris|Lugar de corte en la ostectomía de cabeza y cuello.
+fe_tma|femur|Trocánter mayor|Trochanter major|Inserción de los glúteos medio y profundo. Con la cresta ilíaca y la tuberosidad isquiática forma el triángulo que se altera en la luxación de cadera.
+fe_fos|femur|Fosa trocantérica|Fossa trochanterica|Entrada del clavo intramedular y de la vía intraósea.
+fe_tme|femur|Trocánter menor|Trochanter minor|Inserción del iliopsoas.
+fe_tro|femur|Tróclea femoral|Trochlea ossis femoris|Surco de la rótula: si es poco profundo la rótula se luxa.
+fe_cla|femur|Cóndilo lateral|Condylus lateralis|De su cara medial nace el ligamento cruzado craneal.
+fe_cme|femur|Cóndilo medial|Condylus medialis|De su cara lateral nace el ligamento cruzado caudal.
+fe_int|femur|Fosa intercondílea|Fossa intercondylaris|Aloja los ligamentos cruzados.
+ti_tub|tibia|Tuberosidad de la tibia|Tuberositas tibiae|Inserción del cuádriceps. Se transpone para corregir la luxación de rótula.
+ti_cre|tibia|Borde craneal (cresta)|Margo cranialis|Relieve palpable bajo la rodilla.
+ti_mes|tibia|Meseta tibial|Facies articularis proximalis|Su inclinación se reduce en la osteotomía niveladora (TPLO).
+ti_cla|tibia|Cóndilo lateral|Condylus lateralis|Origen del tibial craneal y del fibular largo.
+ti_mal|tibia|Maléolo medial|Malleolus medialis|Origen del ligamento colateral medial del tarso.
+fi_cab|fibula|Cabeza de la fíbula|Caput fibulae|El nervio fibular común la cruza: zona donde se lesiona con facilidad.
+fi_mal|fibula|Maléolo lateral|Malleolus lateralis|Origen del ligamento colateral lateral del tarso.
+ca_tub|calcaneus|Tuberosidad del calcáneo|Tuber calcanei|Punta del corvejón: inserción del tendón calcáneo común.
+ta_tro|talus|Tróclea del talo|Trochlea tali|Se desliza en la cóclea de la tibia; la osteocondrosis suele afectar su cresta medial.

@@ -1,0 +1,21 @@
+# tema|perro|gato|ids para mostrar
+Fórmula dentaria|42 dientes: I 3/3, C 1/1, P 4/4, M 2/3|30 dientes: I 3/3, C 1/1, P 3/2, M 1/1|cranium mandibula
+Fórmula vertebral|C7 T13 L7 S3 Cd 20 (varía según la raza)|C7 T13 L7 S3 Cd 21 a 23|c1 l7 sacrum
+Clavícula|No tiene; solo una intersección fibrosa en el braquiocefálico|Hueso pequeño dentro del músculo, visible en radiografía|brachiocephalicus scapula
+Acromion|Apófisis hamata|Apófisis hamata y suprahamata|scapula
+Húmero distal|Agujero supratroclear, sin vasos ni nervios|Agujero supracondilar con el nervio mediano y la arteria braquial|humerus n_medianus a_brachialis
+Músculos propios|No tiene sóleo ni gluteofemoral|Tiene sóleo, gluteofemoral y pectoantebraquial|soleus gluteofemoralis pectoantebrachialis
+Ligamento nucal|Presente, desde el axis hasta la primera torácica|Ausente|lig_nuchae
+Ligamento sacrotuberoso|Presente y palpable|Ausente|lig_sacrotuberale
+Uñas|Fijas, se gastan al andar|Retráctiles, sujetas por ligamentos elásticos dorsales|fm3 fd3
+Final de la médula|Vértebra L6 o L7|Sacro (S1 o más)|medulla_spinalis sacrum
+Vena para extraer sangre|Cefálica, safena lateral y yugular|Cefálica, safena medial, femoral y yugular|v_cephalica v_saphena_lateralis v_saphena_medialis v_jugularis_externa
+Riñones|Poco móviles; el derecho casi no se palpa|Muy móviles, con venas en la superficie; se palpan los dos|ren_sinister ren_dexter
+Estómago y píloro|En «C», píloro a la derecha|En «J», píloro cerca de la línea media|gaster duodenum
+Ciego|En espiral|Corto, en forma de coma|colon
+Próstata|Grande, única glándula accesoria|Pequeña, más un par de glándulas bulbouretrales|prostata
+Pene|Bajo el abdomen, con hueso peneano y bulbo del glande|En el periné, dirigido hacia atrás y con espículas|penis os_penis
+Ovulación|Espontánea|Inducida por la cópula|ovarium uterus
+Pupila|Redonda|Hendidura vertical|bulbus_oculi
+Esófago|Músculo estriado completo|Músculo liso en el tercio caudal|oesophagus
+Bulla timpánica|Una sola cámara|Dos cámaras separadas por un tabique|cranium
