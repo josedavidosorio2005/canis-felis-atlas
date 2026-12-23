@@ -1,7 +1,7 @@
 """Head, last step (used by export.py and landmarks.py): puts the bones of the real skull in the animal and takes everything soft with them."""
 from skull_inside import *
 MIDDLE = {'occipitale', 'interparietale', 'basisphenoidale', 'praesphenoidale', 'vomer', 'ethmoidale'}
-SKULL = MIDDLE | {'parietale', 'temporale', 'frontale', 'pterygoideum', 'palatinum', 'lacrimale', 'zygomaticum', 'maxilla', 'nasale', 'incisivum', 'pars_petrosa', 'concha_nasalis_ventralis'}
+SKULL = MIDDLE | {'parietale', 'temporale', 'frontale', 'pterygoideum', 'palatinum', 'lacrimale', 'zygomaticum', 'maxilla', 'nasale', 'incisivum', 'pars_petrosa', 'concha_nasalis_ventralis', 'malleus', 'incus', 'stapes'}
 tooth = lambda n: n[:3] in ('du_', 'dl_')
 replaced = lambda n: n in ('cranium', 'mandibula') or tooth(n)              # parts of the older model that go
 old_name = lambda n: 'cranium' if n in SKULL else n                         # the older model has the skull in one piece

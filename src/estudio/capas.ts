@@ -26,7 +26,7 @@ export function capaDe(id: string, s: Sistema): Capa {
 export const SISTEMAS: Record<Capa, Sistema[]> = { piel: ['piel'], musculo: ['musculo'], ligamento: ['musculo'], hueso: ['hueso'], nervio: ['nervio'], vaso: ['vaso', 'tronco'], organo: ['organo'], linfa: ['organo', 'vaso'], encefalo: ['encefalo'] };
 
 /** bones that lie inside others */
-export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer']);
+export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer', 'malleus', 'incus', 'stapes']);
 
 /** steps of the dissection slider */
 export const PLANOS = ['Piel', 'Cutáneos', 'Superficiales', 'Medios', 'Profundos', 'Esqueleto'] as const;

@@ -63,6 +63,8 @@ def paw_bones(B, mm, sp):
             places = [(0., (.34, .22, .19), 1)] if i == 1 else [(-.27, (.36, .19, .2), 1), (.27, (.36, .19, .2), 1)]
             for x, r, _ in places: r = np.array(r) * W_; g = cast(ctr + sole * (reach + (r[2] + .1) * u) + w * x * W_ * u, [t, w, sole], r, bo, u, .11, .22, 0., 220, .2); V.append(g[0]); F.append(g[1] + o); o += len(g[0])
         out[name] = (np.concatenate(V), np.concatenate(F))
+    # sesamoid of the long abductor of the first digit, on the inner side of the carpus
+    q = D.v('carp_ri'); d = unit([-1., -.35, -.55]); p = q[np.argsort(-(q @ d))[:12]].mean(0); no = unit([-1., -.1, -.35]); a = unit(D.ax('mc2')[1]); a = unit(a - (a @ no) * no); r = np.array([1.3, 1., .85]) * (.9 if sp == 'gato' else 1.); out['os_sesamoideum_carpi'] = cast(p + no * (r[2] + .1) * u, [a, np.cross(no, a), no], r, [(D.v(n), np.asarray(B[n][1])) for n in ('carp_ri', 'carp_1', 'mc1', 'radius')], u, .13, .22, 0., 320, .2)
     q, a = D.v('tars_12'), D.ax('mt2')[1]; s = (q - q.mean(0)) @ unit(a + [0, 0, 0]); low = q[s > np.quantile(s, .55)]; k = low @ np.array([-.75, 0, -.66]); p = low[k > np.quantile(k, .9)].mean(0); no = unit([-.75, 0, -.66]); no = unit(no - (no @ a) * a); r = np.array([2.1, .95, .8]) * (.85 if sp == 'gato' else 1.); out['mt1'] = cast(p + no * .35 * u + a * .9 * u, [a, np.cross(no, a), no], r, [(D.v(n), np.asarray(B[n][1])) for n in ('tars_12', 'mt2')], u, .14, .22, .35, 360, .2); return out
 def clavicle(muscle, B, mm):
     """the cat keeps a thin curved rod inside the brachiocephalicus, before the shoulder joint; it touches no other bone"""
@@ -72,6 +74,32 @@ def clavicle(muscle, B, mm):
     ok = np.isfinite(Z); k = np.polyfit(s[ok], Z[ok], 3); P = np.stack([X, Y, np.polyval(k, s)], 1); r = np.interp(s, [0, .12, .5, .85, 1], [.95, .85, .72, .85, 1.05]); lo = P.min(0) - 2 * u; g = .22 * u; n = tuple(np.ceil((P.max(0) + 2 * u - lo) / g).astype(int) + 1); G = (lo + g * np.stack(np.meshgrid(*[np.arange(q) for q in n], indexing='ij'), -1)).reshape(-1, 3); E = np.full(len(G), 9.)
     for i in range(len(P) - 1): d = P[i + 1] - P[i]; t = np.clip((G - P[i]) @ d / (d @ d), 0, 1); E = np.minimum(E, np.linalg.norm(G - P[i] - t[:, None] * d, axis=1) / u - (r[i] + (r[i + 1] - r[i]) * t))
     return surface(smooth(E.reshape(n), .6), lo, g, 900)
+# places in units u from the outer opening of the ear, measured in the free room between the drum and the petrous bone of each skull
+EAR = dict(gato=dict(head=(-1.8, 6.2, 1.9, .85), neck=(-2.45, 4.1, 2.), grip=[(-3.55, 2.95, 2.1), (-4.2, 2., 2.2), (-4.55, 1., 2.3)], body=(-1.35, 6.35, .28, .74), short=(-1.0, 6.9, -1.8), long=(.7, .3, -.1), foot=(-4.05, 4.3, .3), high=1.5),
+           perro=dict(head=(-.6, 4., 1.35, .72), neck=(-1., 2.45, 1.45), grip=[(-1.75, 1.35, 1.55), (-2.15, .3, 1.7), (-2.3, -.65, 1.85)], body=(-.45, 4.15, 0., .62), short=(.2, 4.8, -1.75), long=(.6, .25, -.05), foot=(-3.4, 2.75, 0.), high=1.12))
+def rods(G, L):
+    """union of tapered rods and balls: every item is a list of (x, y, z, radius)"""
+    E = np.full(G.shape[:-1], 9.)
+    for P in L:
+        P = np.asarray(P, float)
+        if len(P) == 1: E = np.minimum(E, np.linalg.norm(G - P[0, :3], axis=-1) - P[0, 3])
+        for a, b in zip(P[:-1], P[1:]): d = b[:3] - a[:3]; t = np.clip((G - a[:3]) @ d / (d @ d), 0, 1); E = either(E, np.linalg.norm(G - a[:3] - t[..., None] * d, axis=-1) - (a[3] + (b[3] - a[3]) * t), .12)
+    return E
+def ossicles(ear, petrosal, mm, sp):
+    """hammer, anvil and stirrup of the left ear, from the drum to the window of the vestibule"""
+    u = mm if mm < 1 else 1.8; e = {k: np.asarray(v, float) for k, v in EAR[sp].items()}; o = np.asarray(ear) / u; k = .85 if sp == 'perro' else 1.
+    p, q = petrosal['v'] / u - o, petrosal['n']; d = np.linalg.norm(p - e['foot'], axis=1); out_ = unit(q[(d < 2.4) & (d > 1.1) & (q[:, 0] > 0)].mean(0)); F_ = e['foot'] + out_ * (np.median((p[d < .7 + d.min()] - e['foot']) @ out_) + .08); T_ = F_ + out_ * e['high']
+    at = lambda p, r: (*p[:3], r * k); out = {}
+    def make(L, h, size, extra=None):
+        P = np.concatenate([np.asarray(q, float) for q in L]); lo = P[:, :3].min(0) - 1.6; n = tuple(np.ceil((P[:, :3].max(0) + 1.6 - lo) / h).astype(int) + 1); G = lo + h * np.stack(np.meshgrid(*[np.arange(q) for q in n], indexing='ij'), -1); E = rods(G, L)
+        if extra is not None: E = either(E, extra(G), .1)
+        v, f = surface(smooth(E, .6), lo, h, size); return (v + o) * u, f
+    H, N, g = e['head'], e['neck'], e['grip']; out['malleus'] = make([[at(H, H[3] / k), at(.35 * H[:3] + .65 * N, .42), at(N, .36), at(g[0], .34), at(g[1], .28), at(g[2], .33)], [at(N, .34), at(N + [.75, .05, 0], .24)], [at(N, .3), at(N + [-.1, -.1, 1.7], .1)], [at(.4 * N + .6 * g[0], .28), at(.4 * N + .6 * g[0] + [-.55, .2, .15], .14)]], .085, 900)
+    B_, S_, L_ = e['body'], e['short'], T_ + e['long']; m = .45 * B_[:3] + .55 * L_ + [.12, -.1, 0]; out['incus'] = make([[at(B_, B_[3] / k), at(.5 * (B_[:3] + S_), .42), at(S_, .17)], [at(B_, .5), at(m, .3), at(L_, .2)], [at(L_, .2), at(L_ + .42 * (T_ - L_), .2)]], .075, 700)
+    a = unit(F_ - T_); w = unit(np.array([0, 0, 1.]) - a[2] * a); s = np.cross(a, w); half = .72 * k
+    plate = lambda G: egg(np.stack([(G - F_) @ w, (G - F_) @ s, (G - F_) @ a], -1), np.array([half, .42 * k, .13]))
+    arch = lambda q: [at(T_ + a * .12, .15), at(T_ + (F_ - T_) * .38 + w * q * half * .62, .1), at(F_ - a * .05 + w * q * half * .8, .11)]
+    out['stapes'] = make([[at(T_, .2), at(T_ + a * .2, .16)], arch(1), arch(-1)], .045, 900, plate); return out
 if __name__ == '__main__':
     import sys, time
     for sp in sys.argv[1:] or ('gato', 'perro'):

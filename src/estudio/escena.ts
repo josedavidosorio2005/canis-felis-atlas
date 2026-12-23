@@ -198,7 +198,8 @@ export function irA(id: string, lado?: Lado) {
   E.elegir({ especie, id, lado: p?.par ? l : 'i' }, true);
   requestAnimationFrame(() => visor.enfocar(id, p?.par ? l : 'i', margenDe(id)));
 }
-export const margenDe = (id: string) => ({ piel: 1.05, musculo: 1.7, ligamento: 3.2, hueso: 1.5, nervio: 1.35, vaso: 1.35, organo: 1.9, linfa: 5, encefalo: 1.8 })[E.capaPorId.value.get(id) ?? 'hueso'];
+const DIMINUTOS = /^(malleus|incus|stapes)$/;
+export const margenDe = (id: string) => DIMINUTOS.test(id) ? 0.75 : ({ piel: 1.05, musculo: 1.7, ligamento: 3.2, hueso: 1.5, nervio: 1.35, vaso: 1.35, organo: 1.9, linfa: 5, encefalo: 1.8 })[E.capaPorId.value.get(id) ?? 'hueso'];
 
 /** marks the landmarks of a bone, seen from the side that shows most of them; the one looked for counts more */
 export function verAccidentes(id: string, buscado?: string) {

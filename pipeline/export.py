@@ -12,7 +12,7 @@ CATONLY = {'pectoantebrachialis', 'gluteofemoralis', 'soleus'}; DOGONLY = {'lig_
 def budget(sys_, n, nf):
     """triangles that a part keeps"""
     if sys_ == 'hueso':
-        big = dict(sacrum=3000, coxae=4600, scapula=3400, humerus=3400, femur=3400, tibia=2800, radius=2000, ulna=2200, fibula=700, patella=420, c1=2600, c2=2600, talus=700, calcaneus=800)
+        big = dict(sacrum=3000, coxae=4600, scapula=3400, humerus=3400, femur=3400, tibia=2800, radius=2000, ulna=2200, fibula=700, patella=800, c1=2600, c2=2600, talus=700, calcaneus=800)
         if n in big: return big[n]
         if n[0] in 'ctl' and n[1:].isdigit(): return 2100
         if n[:2] == 'cd': return 620 if int(n[2:]) < 7 else 320
@@ -20,6 +20,8 @@ def budget(sys_, n, nf):
         if n[:2] in ('cc', 'st'): return 300
         if n[:2] in ('du', 'dl'): return 260
         if n[:4] in ('carp', 'tars'): return 420
+        if n[:5] == 'ossa_': return 130 * nf // 220                                          # sesamoids of the paws
+        if n in ('mt1', 'os_sesamoideum_popliteum', 'os_sesamoideum_carpi'): return 220
         if n[:2] in ('mc', 'mt'): return 520
         return 300
     if n.startswith(('gl_mammaria', 'disci', 'nuclei', 'lig_longi', 'lig_supraspinale', 'lig_inter')): return nf
@@ -154,6 +156,7 @@ def side_of(n, v, mm, sys_):
 def build(sp):
     t0 = time.time(); T = table(TAB); cat = sp == 'gato'; mm = 1 / 140 if cat else 1.; sc = 1.4 if cat else .01
     B = load('cat_base.pkl')[0] if cat else load('dog_skel.pkl')[0]; M = load('cat_base.pkl')[1] if cat else load('dog_muscles.pkl'); D, DD, er, erd = load('deep.pkl'); D, er = (D, er) if cat else (DD, erd); O = load('organs.pkl')[sp]; ON = load('organ_normals.pkl')[sp]; CT = load('ct_lines.pkl')[sp]; S = load('skin.pkl')[sp]; NV, GG, eye, _ = load('nerves.pkl')[sp]; VS = load('vessels.pkl')[sp]
+    from small_bones import knee_bones, paw_bones, clavicle, ossicles; knee_bones(B, mm, sp); B.update(paw_bones(B, mm, sp))
     from spine import spine; SP, _ = spine(B, mm); teat = S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
     pad = S['tori_digitales'][0]; zf = pad[:, 2] > pad[:, 2].mean(); a, h = pad[zf], pad[~zf]; pa, ph = a[np.argsort(a[:, 1])[:20]].mean(0), h[np.argsort(h[:, 1])[:20]].mean(0); ang = np.degrees(np.arctan2(pa[1] - ph[1], pa[2] - ph[2])); R_ = rot([1, 0, 0], ang); g = min((pa @ R_.T)[1], (ph @ R_.T)[1]); mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
@@ -183,10 +186,12 @@ def build(sp):
         if q.get('fijo'): continue
         c = q['v'].mean(0); a, b_, d_ = (q['v'][q['f'][:, k]] - c for k in range(3))
         if (np.cross(a, b_) * d_).sum() < 0: q['f'] = q['f'][:, ::-1]; q['n'] = -q['n']
-    Q += HD.pieces()
+    Q += HD.pieces(); bone = lambda n, v, f, **more: dict(sys='hueso', id=n, v=v, f=f, n=vnormals(v, f), side='P', capa=0, zona=None, **more)
+    Q += [bone(n, v, f, flag=np.ones(len(v)), shade=np.ones(len(v))) for n, (v, f) in ossicles(load('landmarks.pkl')[sp]['meato'], next(q for q in Q if q['id'] == 'pars_petrosa'), mm, sp).items()]
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial))
+    if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
