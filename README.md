@@ -13,13 +13,13 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 | | Perro | Gato |
 |---|---|---|
 | Huesos, dientes y cartílagos | 193 | 189 |
-| Músculos, ligamentos y discos | 194 | 195 |
+| Músculos, ligamentos y discos | 201 | 202 |
 | Nervios y ganglios | 86 | 86 |
 | Arterias y venas | 109 | 109 |
 | Órganos, glándulas y piel | 78 | 77 |
 | Partes del encéfalo | 12 | 12 |
 
-- **681 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **688 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
@@ -37,6 +37,7 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 - **Resto del esqueleto y músculos superficiales del gato.** Modelo esculpido a mano, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto. El cuádriceps venía como una sola masa: sus cuatro cabezas se separaron con código.
 - **Cara, ojo y oreja.** Los músculos de la mímica, los de la oreja y sus cartílagos, los del ojo, el masetero y la glándula parótida son láminas modeladas con código entre la piel y lo que hay debajo. Su forma sigue descripciones publicadas, no un escaneo.
 - **Garganta.** La laringe y el hioides proceden de la tomografía de un perro, y la cadena del hioides se colocó a mano. Los aritenoides, las cuerdas vocales, la faringe, el paladar blando, la lengua y sus músculos son modelos didácticos ajustados a esa laringe.
+- **Cuello, dorso y lomo.** Los músculos de la columna se modelaron con código: se reparten el espacio que hay entre las vértebras, las costillas y los músculos que los cubren, según sus inserciones publicadas. Los límites entre uno y otro son aproximados.
 - **Músculos profundos, ligamentos, discos y nervios.** Se construyeron con código a partir de los puntos óseos y los recorridos que describe la literatura.
 - **Vasos.** La aorta, las cavas, la porta, las arterias y venas del pulmón y las ramas de las vísceras del abdomen siguen tomografías con contraste. Las coronarias siguen los surcos del corazón escaneado. Los demás vasos se trazaron sobre los puntos óseos, igual que los nervios.
 - **Órganos.** Las vísceras del abdomen proceden de la tomografía de un gato, con el intestino grueso y el páncreas reconstruidos porque la exploración los mostraba incompletos. El corazón procede de un perro. Los demás órganos, el encéfalo y la piel son modelos didácticos.

@@ -195,15 +195,16 @@ def build(sp):
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
     from jaw import jaw; print(sp, 'muscles of the jaw moved (mm)', jaw(Q, mm, sp, ring))
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial)); print(sp, 'masseter again', jaw(Q, mm, sp, ring, True))
+    from axial import axial; spine_, own = axial(Q, mm, sp, T); Q += spine_; print(sp, 'muscles of the spine', len(spine_), 'without text', [q['id'] for q in spine_ if q['id'] not in T], round(time.time() - t0, 1), 's')
     new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
-    new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
+    new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more | own; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
-    for c in range(4): ctx[f'musculo{c}'] = np.concatenate([tb, tri([q for q in Q if q['sys'] == 'musculo' and q['capa'] >= c])])
+    for c in range(4): ctx[f'musculo{c}'] = np.concatenate([tb, tri([q for q in Q if q['sys'] == 'musculo' and q['capa'] >= c and not q['id'].startswith('serratus_dorsalis')])])      # those thin sheets would leave their shadow on the muscles they cover
     SH['ctx'] = ctx; SH['dm'] = {'hueso': 26 * mm, 'encefalo': 9 * mm, 'piel': 60 * mm, 'organo': 16 * mm, 'tronco': 16 * mm, 'musculo': 22 * mm}; SH['Q'] = Q; keys = sorted(ctx, key=lambda k: -len(ctx[k]))
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(ao_group, keys):

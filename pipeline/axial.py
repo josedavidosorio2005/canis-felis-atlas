@@ -22,6 +22,11 @@ WALL = ('trapezius', 'rhomboideus', 'brachiocephalicus', 'serratus_cervicis', 's
 def solid(parts):
     """one scene with the given parts and their mirror images, in their closed form"""
     t = np.concatenate([q['v'][q['f']] for q in parts] + [(q['v'][q['f']] * MIR)[:, ::-1] for q in parts if q['side'] == 'P']); n = unit(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); s = rtcs.EmbreeScene(); return s, TriangleMesh(s, t.astype(np.float32)), n, t
+def shut(q):
+    """the part with its open borders closed by a fan, so that every line that goes in also comes out"""
+    w, g = np.unique(np.round(q['v'] / .02).astype(np.int64), axis=0, return_inverse=True); g = g.reshape(-1); i = np.zeros(len(w), int); i[g] = np.arange(len(g)); f = g[q['f']]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]; q = dict(q, v=q['v'][i], f=f); n = len(i); e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]).astype(np.int64); b = e[~np.isin(e[:, 0] * n + e[:, 1], e[:, 1] * n + e[:, 0])]
+    if not len(b): return q
+    k, g = np.unique(b, return_inverse=True); g = g.reshape(-1, 2); m, l = connected_components(coo_matrix((np.ones(len(g)), (g[:, 0], g[:, 1])), shape=(len(k), len(k))), directed=False); c = np.stack([np.bincount(l, q['v'][k][:, i]) for i in range(3)], 1) / np.bincount(l)[:, None]; return dict(q, v=np.r_[q['v'], c], f=np.r_[f, np.c_[b[:, 1], b[:, 0], n + l[g[:, 0]]]])
 def first(sc, o, d):
     """distance to the first face met along each ray (inf = none)"""
     o = np.atleast_2d(o); d = np.broadcast_to(d, o.shape); r = np.asarray(sc[0].run(o.astype(np.float32), d.astype(np.float32), query='DISTANCE'), float); return np.where(r > 1e6, np.inf, r)
@@ -51,11 +56,11 @@ class Room:
     def pts(s, i): x = np.unravel_index(i, s.n); return np.stack([s.lo[j] + s.h * x[j] for j in range(3)], -1).astype(np.float32)
     def solid(s, parts):
         """True inside the parts: along each line of the grid the faces entered and left are counted, from the outside to the middle"""
-        sc = solid(parts); nx, ny, nz = s.n; Y, Z = np.meshgrid(s.ax[1] + 1.3e-3, s.ax[2] + .7e-3, indexing='ij'); far = max(s.ax[0][-1], sc[3][:, :, 0].max()) + 1; o = np.stack([np.full(Y.size, far), Y.ravel(), Z.ravel()], 1).astype(np.float32); d = np.tile(np.float32([[-1, 0, 0]]), (len(o), 1)); D = np.zeros((nx + 1, ny * nz), np.int16); live = np.arange(len(o)); t = np.zeros(len(o))
+        sc = solid([shut(q) for q in parts]); nx, ny, nz = s.n; Y, Z = np.meshgrid(s.ax[1] + 1.3e-3, s.ax[2] + .7e-3, indexing='ij'); far = max(s.ax[0][-1], sc[3][:, :, 0].max()) + 1; o = np.stack([np.full(Y.size, far), Y.ravel(), Z.ravel()], 1).astype(np.float32); d = np.tile(np.float32([[-1, 0, 0]]), (len(o), 1)); D = np.zeros((nx + 1, ny * nz), np.int16); live = np.arange(len(o)); t = np.zeros(len(o))
         for _ in range(90):
             p = o[live].copy(); p[:, 0] -= t[live]; r = sc[0].run(p, d[live], output=1); ok = r['primID'] >= 0; live = live[ok]
             if not len(live): break
-            t[live] += r['tfar'][ok]; x = far - t[live]; sg = np.where(sc[2][r['primID'][ok], 0] > 0, 1, -1); i = np.clip(np.floor((x - s.lo[0]) / s.h).astype(int) + 1, 0, nx); np.add.at(D, (i, live), sg.astype(np.int16)); t[live] += .004; live = live[x > s.lo[0]]
+            t[live] += r['tfar'][ok]; x = far - t[live]; sg = np.where(sc[2][r['primID'][ok], 0] > 0, 1, -1); i = np.clip(np.floor((x - s.lo[0]) / s.h).astype(int) + 1, 0, nx); np.add.at(D, (i, live), sg.astype(np.int16)); t[live] += .001; live = live[x > s.lo[0]]
         C = np.cumsum(D[::-1], axis=0)[::-1][1:]; return (C > 0).reshape(nx, ny, nz)                # D[i] = change met when the line passes from the points i.. to the points ..i-1
     def field(s, parts, near=1.3, where=None):
         """signed distance to the parts: positive outside. Exact beside their faces"""
@@ -147,21 +152,23 @@ def ring(n, f):
 # rows from the middle to the ribs: levels at both ends, lateral start, angle of the last point; thickness and share of aponeurosis
 SERRATE = dict(gato=dict(serratus_dorsalis_cranialis=(((7.5, 8.9), (13.0, 15.6)), 1.0, (-14, -22), 1.0, .46), serratus_dorsalis_caudalis=(((18.4, 16.4), (21.6, 19.5)), 2.4, (-20, -24), 1.0, .5)),
                perro=dict(serratus_dorsalis_cranialis=(((7.5, 8.9), (13.2, 15.6)), 1.0, (-20, -27), .9, .46), serratus_dorsalis_caudalis=(((18.4, 16.4), (21.4, 19.5)), 2.2, (-26, -30), .9, .5)))
+RISE = 2.8                                                                   # room for the long muscles up to the sheets that cover them: the old ones were too thin
 def outline(S, P, R, kk, th):
     """distance from the canal to the outer side of some bundles, on a grid of vertebra levels and angles (0 = none)"""
     f = np.linspace(0, 2 * np.pi, 24, endpoint=False); k, lat, dor = S.where(P); x = lat[:, None] + R[:, None] * np.cos(f); y = dor[:, None] + R[:, None] * np.sin(f); k = np.repeat(k[:, None], 24, 1); x, y, k = x.ravel(), y.ravel(), k.ravel(); a = np.degrees(np.arctan2(y, x)); m = (x > -.5) & (a > th.min()) & (k > kk[0]) & (k < kk[-1]); O = np.zeros((len(kk), len(th))); i = np.abs(k[m][:, None] - kk[None]).argmin(1); j = np.abs(np.minimum(a[m], 90)[:, None] - th[None]).argmin(1); np.maximum.at(O, (i, j), np.hypot(x, y)[m]); return np.maximum(O, ndi.maximum_filter(O, 3) * (O == 0))
+def convex(th, r):
+    """distances of the convex outline of a section given by distances at some angles (in degrees, from the back downwards)"""
+    p = np.c_[np.cos(np.radians(th)), np.sin(np.radians(th))] * r[:, None]; p = np.r_[[[0, p[:3, 1].max()]], p]; h = []
+    for q in p:
+        while len(h) > 1 and (h[-1][0] - h[-2][0]) * (q[1] - h[-1][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-1][0]) >= 0: h.pop()
+        h.append(q)
+    h = np.array(h); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(h, axis=0), axis=1))]; w = np.linspace(0, s[-1], 300); c = np.c_[np.interp(w, s, h[:, 0]), np.interp(w, s, h[:, 1])]; e = np.unwrap(np.arctan2(c[:, 1], c[:, 0])); return np.interp(np.radians(th[::-1]), e[::-1], np.linalg.norm(c, axis=1)[::-1])[::-1]
 def serrate(Q, S, sp, P=None, girth=None):
     """thin sheets stretched over the long muscles of the back, from the spines to the ribs, under the outer sheets"""
     by = {q['id']: q for q in Q}; out = {}; inner = solid([by[n] for n in ('spinalis', 'longissimus', 'iliocostalis', 'intercostales_externi', 'lig_supraspinale')] + [by[f'rib{i}'] for i in range(1, 14)] + [by[n] for n in VERT[6:23]]); outer = solid([by[n] for n in ('trapezius', 'rhomboideus', 'latissimus_dorsi', 'serratus_thoracis', 'scapula', 'subscapularis', 'obliquus_externus')])
     for n, (ends, x0, tz, T_, apo) in SERRATE[sp].items():
-        th = np.linspace(90, -40, 66); kk = np.linspace(min(e for a in ends for e in a) - .3, max(e for a in ends for e in a) + .3, 26); K, TH = np.meshgrid(kk, th, indexing='ij'); d = np.cos(np.radians(TH))[..., None] * A(1, 0, 0) + np.sin(np.radians(TH))[..., None] * S.n(K); far = 60.; o = S.c(K) + d * far; t = first(inner, o.reshape(-1, 3), -d.reshape(-1, 3)).reshape(K.shape); Ri = fill(np.where(t < far, far - t, np.nan)); Ri = Ri if P is None else np.maximum(Ri, outline(S, P, girth, kk, th)); Ro = fill(np.where(np.isfinite(t), wall(S, outer, K, TH, 60), np.nan)); Ri = ndi.gaussian_filter1d(ndi.median_filter(Ri, (3, 1)), .8, axis=0, mode='nearest'); hull = []
-        for a in range(len(kk)):                                             # the sheet is stretched: in every section it follows the convex outline of what lies under it
-            p = np.c_[np.cos(np.radians(th)), np.sin(np.radians(th))] * Ri[a][:, None]; p = np.r_[[[0, p[:3, 1].max()]], p]; h = []
-            for q in p:
-                while len(h) > 1 and (h[-1][0] - h[-2][0]) * (q[1] - h[-1][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-1][0]) >= 0: h.pop()
-                h.append(q)
-            h = np.array(h); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(h, axis=0), axis=1))]; w = np.linspace(0, s[-1], 300); c = np.c_[np.interp(w, s, h[:, 0]), np.interp(w, s, h[:, 1])]; e = np.unwrap(np.arctan2(c[:, 1], c[:, 0])); hull.append(np.interp(np.radians(th[::-1]), e[::-1], np.linalg.norm(c, axis=1)[::-1])[::-1])
-        R = np.minimum(np.array(hull) + .35 + T_ / 2, Ro - .3 - T_ / 2); R = ndi.gaussian_filter(R, (1.2, .8), mode='nearest'); from scipy.interpolate import RegularGridInterpolator as Grid; f = Grid((kk, th[::-1]), R[:, ::-1], bounds_error=False, fill_value=None); nu, ns = 20, 16; rows = []
+        th = np.linspace(90, -40, 66); kk = np.linspace(min(e for a in ends for e in a) - .3, max(e for a in ends for e in a) + .3, 26); K, TH = np.meshgrid(kk, th, indexing='ij'); d = np.cos(np.radians(TH))[..., None] * A(1, 0, 0) + np.sin(np.radians(TH))[..., None] * S.n(K); far = 60.; o = S.c(K) + d * far; t = first(inner, o.reshape(-1, 3), -d.reshape(-1, 3)).reshape(K.shape); Ri = fill(np.where(t < far, far - t, np.nan)); Ri = Ri if P is None else np.maximum(Ri, outline(S, P, girth, kk, th)); Ro = fill(np.where(np.isfinite(t), wall(S, outer, K, TH, 60), np.nan)); Ri = ndi.gaussian_filter1d(ndi.median_filter(Ri, (3, 1)), .8, axis=0, mode='nearest'); hull = np.array([convex(th, q) for q in Ri])                # the sheet is stretched: in every section it follows the convex outline of what lies under it
+        R = np.minimum(ndi.gaussian_filter(hull, (1.2, .8), mode='nearest') + .35 + T_ / 2 + RISE, Ro - .3 - T_ / 2); R = ndi.gaussian_filter(R, (1.4, 1.2), mode='nearest'); from scipy.interpolate import RegularGridInterpolator as Grid; f = Grid((kk, th[::-1]), R[:, ::-1], bounds_error=False, fill_value=None); nu, ns = 20, 16; rows = []
         for s in np.linspace(0, 1, ns): v = np.linspace(0, 1, nu); k0 = ends[0][0] + (ends[1][0] - ends[0][0]) * v; k1 = ends[0][1] + (ends[1][1] - ends[0][1]) * v; k = k0 + (k1 - k0) * s; r0 = f(np.c_[k0, np.full(nu, 88)]); a0 = np.degrees(np.arccos(np.clip(x0 / r0, 0, 1))); a1 = tz[0] + (tz[1] - tz[0]) * v; a = a0 + (a1 - a0) * s**1.0; r = f(np.c_[k, a]); rows.append(S.at(k, r * np.cos(np.radians(a)), r * np.sin(np.radians(a))))
         out[n] = sheet(rows, T_, 1., out='la+do', ten=(apo, 0), nu=22, nv=30, fl=.7, belly=.7)
     return out
@@ -187,7 +194,7 @@ CORDS = dict(
         rmaj=((1.1, 13, 4.5), (0, 2.8, 10.8, 1.7, 4), (5.2, 115)), rmin=((1.3, 9.6, 2.5), (2.2, 114.3)), rlat=((12.4, 94.6, 211.6), (12.2, 96.6, 215), (11.6, 99.8)), rven=((3.2, -8.8, 2.8), (3, 221)),
         ql=[(16.5, 4.2, -6.6, .8), (17.5, 5.2, -7.4, 1.2), (18.6, 6.6, -8.4, 1.7), (20, 8.6, -9.8, 2.3), (21.4, 10.8, -11.4, 2.8), (22.8, 12.6, -12.8, 3), (24, 13.8, -14, 3), (25, 14.6, -14.6, 2.7)], ql_end=[(15.2, 97.5, -94, 2), (15.6, 101, -104, 1.3)],
         pmin=[(18, 3.6, -8.9, .9), (19, 4.4, -10, 1.4), (20.4, 5.4, -11, 1.9), (21.8, 6.2, -12.2, 2.2), (23, 6.8, -13, 2.2), (24.1, 7.6, -14, 1.9), (25, 8.4, -15.4, 1.4)], pmin_end=[(9.6, 86.5, -88, 1), (11.4, 80.6, -104, .8), (14, 76.4, -118, .75)], arc=(74.4, -127),
-        pmaj=[(20.6, 7.5, -11.2, .9), (21.6, 8.5, -13, 1.8), (22.8, 9.6, -14.8, 2.9), (24, 10.6, -16.2, 3.9), (25.2, 11.6, -17.6, 4.6)], pmaj_end=[(12.8, 84.5, -93, 4.8), (14.6, 77, -112, 4.6), (17.6, 69, -128, 3.9), (21.8, 60.5, -138, 2.6), (25.4, 55.2, -142, 1.2)], iliacus=[(17.6, 89, -106, 1.1), (17, 79, -118, 2), (18.8, 70, -130, 2.2), (22, 60.8, -138, 1.8)]),
+        pmaj=[(20.6, 7.5, -11.2, .9), (21.6, 8.5, -13, 1.8), (22.8, 9.6, -14.8, 2.9), (24, 10.6, -16.2, 3.9), (25.2, 11.6, -17.6, 4.6)], pmaj_end=[(12.8, 84.5, -93, 4.8), (14.4, 77.4, -110, 4.6), (14.4, 70.4, -124.5, 3.7), (16.2, 62.4, -132.4, 2.7), (20, 57.6, -138.4, 1.9), (25.8, 55.4, -142.6, 1.1)], iliacus=[(17.6, 89, -106, 1.1), (16.8, 79.4, -117.5, 2), (16.4, 70, -127, 2.1), (17.2, 62.2, -133.2, 1.7)]),
     perro=dict(
         biventer=[(11, 6.2, 9.5, .8), (10, 6, 11.5, 1.4), (9, 5.8, 14.5, 2.1), (8, 5.6, 18.5, 2.7), (7, 5.4, 21, 3), (6, 5.2, 19.4, 3), (5, 5, 15.8, 2.9), (4.2, 4.8, 13.2, 2.6), (3.5, 4.6, 12.6, 2.4), (2.7, 4.4, 12.8, 2.3), (2, 4.2, 13.4, 2.1)],
         complexus=[(8.5, 7.4, 4.6, 1), (7.5, 8.2, 7.5, 2), (6.5, 9, 9.5, 2.9), (5.5, 9.4, 10.6, 3.4), (4.5, 9.4, 9.8, 3.4), (3.5, 9.2, 9, 3.2), (2.5, 8.8, 8.8, 2.9), (1.7, 8.6, 9.9, 2.5)],
@@ -200,13 +207,13 @@ CORDS = dict(
         lgcap=[(6, 8.4, -6.4, .8), (5.3, 7.4, -7.8, 1.6), (4.3, 6.6, -8, 2.1), (3.3, 6.2, -8, 2.4), (2.3, 6, -8.2, 2.6), (1.3, 5.6, -8.6, 2.6), (.5, 5.2, -9.4, 2.5), (-.1, 4.7, -10, 2.3)], lgcap_end=((3.4, 181), (2.8, 185)),
         col=[(12.5, 1.6, .9), (11, 1.9, 1.4), (9.5, 2.3, 1.8), (8, 2.8, 2), (7, 3.2, 2.1), (6.3, 3.3, 2.1), (5.5, 3, 2), (4.5, 2.4, 2), (3.5, 2.1, 2), (2.5, 2, 1.9), (1.5, 1.9, 1.7), (.6, 1.6, 1.2), (.1, 1.1, .7)],
         ilc=[(12.5, 17, -6, 1.2), (11, 16, -5, 1.3), (9.5, 14.6, -3.4, 1.3), (8.2, 13.2, -2.2, 1.2), (7.2, 12, -1.6, 1.), (6.3, 11, -3, .7)],
-        splen=[(1, 195.4), (4, 193.6), (7.2, 190.4), (9.8, 186.4), (11.8, 182), (14, 178), (16.4, 175)], low=20, biv=(2.4, 191.2), com=(7.4, 186.8), mast=(16.4, 173),
+        splen=[(1, 195.4), (4, 193.6), (7.2, 190.4), (9.8, 186.4), (11.8, 182), (13.4, 179), (15, 176.8)], low=20, biv=(2.4, 191.2), com=(7.4, 186.8), mast=(16.4, 173),
         occd=[((1.2, 12.5, 4), (.6, 6.4, 8, 2.6), (11, 172.2, 163)), ((1.2, 11, -1), (.75, 7, 6.2, 3), (14.4, 170.8, 161)), ((1.2, 9.5, -6), (.9, 7.4, 5, 2.8), (17, 169.6, 159.6)), ((1.4, 7.5, -9), (1.05, 7.8, 3.2, 2.3), (18.8, 167.8, 158.6))],
         occr=[((18.6, 167.6, 165), (17, 171.6, 171), (13, 177.4)), ((14.6, 169.2, 167), (14.6, 173.4, 172.5), (11.8, 180.6))],
         rmaj=((1.1, 14.4, 7), (0, 3, 8.4, 1.9, 4.5), (4.8, 183)), rmin=((1.6, 6.6, 3), (2.2, 179.4)), rlat=((13.6, 168.2, 164.6), (14.2, 168, 170.6), (14, 168.4)), rven=((3.4, -8, 5), (3.2, 178)),
         ql=[(16.5, 3.4, -7, .8), (17.5, 4.4, -8.2, 1.2), (18.6, 5.6, -9.4, 1.7), (20, 7.2, -10.8, 2.2), (21.4, 8.8, -11.6, 2.4), (22.8, 9.6, -10.8, 2.5), (24, 10.2, -10.8, 2.5), (25, 11, -12, 2.4)], ql_end=[(13.2, 115.8, -88, 1.9), (13.6, 118.5, -97, 1.2)],
         pmin=[(18, 3.2, -9.4, .9), (19, 4, -10.8, 1.3), (20.4, 4.8, -11.8, 1.7), (21.8, 5.2, -12.2, 1.9), (23, 5.4, -11.6, 2), (24.1, 6, -12, 1.8), (25, 6.8, -13.6, 1.3)], pmin_end=[(8, 109, -88, 1), (9.6, 107.5, -100, .8), (11, 106.2, -111, .75)], arc=(105, -120),
-        pmaj=[(20.6, 6.4, -11.8, .9), (21.6, 7.2, -12.8, 1.7), (22.8, 8, -12.8, 2.7), (24, 8.8, -13.4, 3.5), (25.2, 9.6, -15, 4.1)], pmaj_end=[(10.6, 107.6, -88, 4.3), (12, 106, -100, 4.3), (14.4, 103.6, -112, 3.8), (18, 98.6, -123.6, 2.7), (21.8, 93.4, -131.4, 1.2)], iliacus=[(16.6, 112.6, -99, 1.1), (16.2, 108.4, -108, 1.9), (17.2, 103.4, -117, 1.9), (19, 98, -124, 1.7)]))
+        pmaj=[(21.1, 6.7, -12.6, 1.3), (21.9, 7.4, -12.9, 2.), (22.8, 8, -12.8, 2.7), (24, 8.8, -13.4, 3.5), (25.2, 9.6, -15, 4.1)], pmaj_end=[(10.6, 107.6, -88, 4.3), (11.4, 105.6, -100, 4.2), (11.2, 103.6, -111, 3.7), (13, 101.4, -118, 3.1), (15.6, 98, -124, 2.4), (19, 95.6, -130, 1.7), (23, 94.3, -135.4, 1.)], iliacus=[(16.6, 112.6, -99, 1.1), (14.6, 107.8, -108, 1.9), (14.6, 103.6, -115.4, 1.9), (16.2, 99, -122, 1.6)]))
 # how far a muscle may grow beyond its bundles to fill the room, triangles it keeps, lead over its neighbours
 FILL = dict(splenius=(.7, 1900, .1), semispinalis_capitis=(2.5, 2600, 0), longissimus_capitis=(2.2, 1300, .2), longissimus_cervicis=(1.8, 1300, .3), spinalis=(3.6, 4000, 0), longissimus=(4.4, 6000, 0), iliocostalis=(4.2, 5000, 0), multifidus=(2.4, 4600, .6), interspinales=(.3, 1900, 3), rotatores=(.3, 1900, 3), quadratus_lumborum=(1.4, 1500, 0), psoas_minor=(.8, 1100, .3), iliopsoas=(1., 2200, 0), longus_colli=(.9, 1700, .3), longus_capitis=(1., 1500, 0), obliquus_capitis_caudalis=(1.4, 1100, 0), obliquus_capitis_cranialis=(1., 800, .3),
             rectus_capitis_dorsalis=(1., 900, .3), rectus_capitis_lateralis=(.6, 400, .6), rectus_capitis_ventralis=(.5, 400, .6), intertransversarii_cervicis=(.7, 2000, .8), intertransversarii_lumborum=(.4, 2000, 3), levatores_costarum=(.3, 2300, 3), retractor_costae=(.3, 600, 3))
@@ -252,8 +259,9 @@ def bundles(S, M, by, sp):
     add('iliocostalis', T(X['ilc']), 0, .06)
     ax = lambda j, lat, dor, al, r: N(j, lat, dor, r, al)
     # small deep muscles of the head
-    for a, b, c in X['occd']: add('obliquus_capitis_caudalis', [ax(1, *a, 1.), N(*b), W_(*c, 1.5)], .04, .05)
-    for a, b, c in X['occr']: add('obliquus_capitis_cranialis', [W_(*a, 1.1), W_(*b, 1.8), occ(*c, 1.1)], .06, .08)
+    more = lambda L, n: [tuple(np.array([np.interp(f, range(len(L)), [q[i][j] for q in L]) for j in range(len(L[0][i]))]) for i in range(3)) for f in np.linspace(0, len(L) - 1, n)]
+    for a, b, c in more(X['occd'], 10): add('obliquus_capitis_caudalis', [ax(1, *a, 1.), N(*b), W_(*c, 1.5)], .04, .05)
+    for a, b, c in more(X['occr'], 4): add('obliquus_capitis_cranialis', [W_(*a, 1.1), W_(*b, 1.8), occ(*c, 1.1)], .06, .08)
     a, b, c = X['rmaj']; add('rectus_capitis_dorsalis', [ax(1, *a, .9), N(*b), occ(*c, 1.2)], .05, .06); a, c = X['rmin']; q = occ(*c, .9); p = ax(0, *a, .8); add('rectus_capitis_dorsalis', [p, (p + q) / 2 + [0, .5, 0, .4], q], .06, .06); a, b, c = X['rlat']; add('rectus_capitis_lateralis', [W_(*a, .9), W_(*b, 1.3), occ(*c, .9)], .08, .08)
     a, c = X['rven']; add('rectus_capitis_ventralis', [ax(0, *a, .9), *(lambda q: [q + [0, -1.0, -2.6, .2], q])(base(*c, .9))], .08, .08); 
     for o in (-.42, .5): add('longus_capitis', [N(k, x + o * r, y + .12 * abs(o) * r, .74 * r) for k, x, y, r in X['lgcap']] + [base(c[0] + o * r, c[1], .8 * r) for c, r in zip(X['lgcap_end'], (1.4, .9))], .05, .10)
@@ -324,10 +332,14 @@ def occiput(by):
     from scipy.interpolate import RegularGridInterpolator as Grid; sk = solid([q for n, q in by.items() if n in ('occipitale', 'temporale', 'parietale', 'pars_petrosa', 'basisphenoidale', 'interparietale')]); v = by['occipitale']['v']; x, y = np.arange(-1, 30, .4), np.arange(v[:, 1].min() - 12, v[:, 1].max() + 6, .4); X, Y = np.meshgrid(x, y, indexing='ij'); t = first(sk, np.stack([X.ravel(), Y.ravel(), np.full(X.size, 150.)], 1), A(0, 0, 1)).reshape(X.shape); return Grid((x, y), np.where(t < 100, 150 + t, 400.), method='nearest', bounds_error=False, fill_value=400.)
 def lid(S, by, sheets):
     """how far from the canal the muscles of the back may reach, by vertebra level and angle: up to the sheets that cover them; in the loin, up to their old outer faces"""
-    from scipy.interpolate import RegularGridInterpolator as Grid; k, th = np.linspace(-1.4, 28.4, 241), np.linspace(-70, 90, 81); K, TH = np.meshgrid(k, th, indexing='ij'); under = lambda parts: (lambda R: np.where(np.isfinite(R), R - .16, 60))(wall(S, solid(parts), K, TH, 60)); R = under([by[n] for n in WALL + ('scapula', 'subscapularis') if n in by]); edge = np.where(ndi.maximum_filter(R, 3) - R > 2.4, R, 99.); soft = R.copy(); dk = 9.8 * (k[1] - k[0]); da = np.radians(th[1] - th[0])
-    for a in range(-8, 9):                                                   # beside the free edge of a sheet the room opens little by little
-        for b in range(-9, 10): e = ndi.shift(edge, (a, b), order=0, cval=99.); soft = np.minimum(soft, e + .55 * np.hypot(a * dk, b * da * np.minimum(e, 30)))
-    w = smooth((K - 13.5) / 3.5); R = np.minimum(soft + w * (R - soft), under(sheets)); d = np.cos(np.radians(TH))[..., None] * A(1, 0, 0) + np.sin(np.radians(TH))[..., None] * S.n(K); t = first(solid([by[n] for n in LONG]), (S.c(K) + d * 60).reshape(-1, 3), -d.reshape(-1, 3)).reshape(K.shape); O = np.where(t < 60, 60 - t, np.nan); O = ndi.gaussian_filter(fill(O), .8, mode='nearest') + .3; return Grid((k, th), np.minimum(R, O + (1 - w) * 25), bounds_error=False, fill_value=None)
+    from scipy.interpolate import RegularGridInterpolator as Grid; k, th = np.linspace(-1.4, 28.4, 241), np.linspace(-70, 90, 81); K, TH = np.meshgrid(k, th, indexing='ij'); under = lambda parts: (lambda R: np.where(np.isfinite(R), R - .16, 60))(wall(S, solid(parts), K, TH, 60)); R = under([by[n] for n in WALL + ('scapula', 'subscapularis') if n in by]); dk = 9.8 * (k[1] - k[0]); da = np.radians(th[1] - th[0])
+    def ease(R, slope, back=8):
+        """beside the free edge of a sheet the room opens little by little"""
+        edge = np.where(ndi.maximum_filter(R, 3) - R > 2.4, R, 99.); soft = R.copy()
+        for a in range(-back, 9):
+            for b in range(-9, 10): e = ndi.shift(edge, (a, b), order=0, cval=99.); soft = np.minimum(soft, e + slope * np.hypot(a * dk, b * da * np.minimum(e, 30)))
+        return soft
+    w = smooth((K - 13.5) / 3.5); soft = ease(R, .55); R = np.minimum(soft + w * (R - soft), ease(under(sheets), .3, 0)); d = np.cos(np.radians(TH))[..., None] * A(1, 0, 0) + np.sin(np.radians(TH))[..., None] * S.n(K); t = first(solid([by[n] for n in LONG]), (S.c(K) + d * 60).reshape(-1, 3), -d.reshape(-1, 3)).reshape(K.shape); O = np.where(t < 60, 60 - t, np.nan); O = fill(O); O = np.maximum(O, np.array([convex(th[::-1], q[::-1])[::-1] for q in O]) - .5); O = ndi.gaussian_filter(O, .8, mode='nearest'); return Grid((k, th), np.minimum(R, O + np.interp(K, [13.5, 16, 18.8, 20.4], [25, 3.2, 2.8, .3])), bounds_error=False, fill_value=None)
 def canal(S, column, HOLD=.75):
     """radius of the vertebral canal with its wall, by vertebra level and angle"""
     from scipy.interpolate import RegularGridInterpolator as Grid; k, th = np.linspace(-.9, 28.4, 236), np.linspace(-90, 90, 46); K, TH = np.meshgrid(k, th, indexing='ij'); C = wall(S, column, K, TH, 13.); C[k < -.3] = np.nan; C = fill(C.T).T; C = C * (1 + (np.where(th > 0, HOLD, .75) - 1) * np.interp(k, [-.5, .05], [1, 0])[:, None]); return Grid((k, th), ndi.gaussian_filter(C, (1.2, .8), mode='nearest') + .3, bounds_error=False, fill_value=None)
@@ -344,7 +356,7 @@ def axial(Q, mm, sp, T, h=.45, say=False):
     keep = [q for n, q in by.items() if n not in OLD] + sheets; roof = lid(S, by, sheets); tube = canal(S, M.col, 1.35 if sp == 'gato' else .78); floor = Floor(S, M, by); clock('lines')
     # ---- the room ----------------------------------------------------------------------------------------------------------------------------
     P = np.concatenate([b.P for b in D.values()] + [by[n]['v'] for n in LONG]); R = Room(np.maximum(P.min(0) - 4, [-.9, -999, -999]), P.max(0) + 4, h); lo, hi = R.lo - 1, R.lo + R.n * h + 1; inside = lambda q: ((q['v'].max(0) > lo) & (q['v'].min(0) < hi)).all() or (q['side'] == 'P' and ((q['v'] * MIR).max(0) > lo)[0])
-    bone = [q for q in keep if q['sys'] == 'hueso' and inside(q)]; soft = [q for q in keep if q['sys'] not in ('encefalo', 'piel', 'nervio', 'hueso') and q['id'] not in YIELD and not q['id'].startswith(('lig_longitudinale', 'lig_inter', 'nuclei', 'cutaneus', 'platysma', 'gl_mammaria')) and inside(q)]
+    bone = [q for q in keep if q['sys'] == 'hueso' and inside(q)]; soft = [q for q in keep if q['sys'] not in ('encefalo', 'piel', 'nervio', 'hueso') and q['id'] not in YIELD + THIGH and not q['id'].startswith(('lig_longitudinale', 'lig_inter', 'nuclei', 'cutaneus', 'platysma', 'gl_mammaria')) and inside(q)]
     ax = [a[::4] for a in R.ax]; c = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3); C = (cKDTree(P).query(c, distance_upper_bound=8., workers=4)[0] < 8).reshape([len(a) for a in ax]); C = np.repeat(np.repeat(np.repeat(C, 4, 0), 4, 1), 4, 2)[:R.n[0], :R.n[1], :R.n[2]]; near = np.zeros(R.n, bool); near[:C.shape[0], :C.shape[1], :C.shape[2]] = C; del C
     G = np.minimum(R.field(bone, 1.2, near) - .06, R.field(soft, 1.2, near) - .14); I = np.flatnonzero(near & (G > -.9)); del near; look = np.full(R.N, -1, np.int32); look[I] = np.arange(len(I)); G = G.reshape(-1)[I]; p = R.pts(I); k, lat, dor = S.where(p); r, a = np.hypot(lat, dor), np.degrees(np.arctan2(dor, np.abs(lat))); x = np.stack([k, a], -1).clip([-1.4, -90], [28.4, 90]); m = r < 13; G[m] = np.minimum(G[m], r[m] - tube(x[m].clip([-.9, -90], None))); G = np.minimum(G, p[:, 0] - .1); m = np.flatnonzero(k < .4); G[m] = np.minimum(G[m], occiput(by)(p[m, :2]) - .06 - p[m, 2]); lid_ = np.where(a > -70, roof(x) - r, 9).astype(np.float32); fl = floor(p).astype(np.float32); clock('room', R.n, len(I))
     # ---- who is nearest: every point of the room (numbered 0..len(I)) goes to the muscle with the lowest score --------------------------------
@@ -362,9 +374,13 @@ def axial(Q, mm, sp, T, h=.45, say=False):
     for n in FILL:
         e, _, lead = FILL[n]; A_ = [pt[n]] if n in pt else []
         if n in D: b = D[n]; i = reach(b.P, b.R.max() + e + .8); s = b.score(p[i]); j = s < e + 1.2; A_.append((i[j], s[j]))
-        i = np.concatenate([a_[0] for a_ in A_]); s = np.concatenate([a_[1] for a_ in A_]); o = np.lexsort((s, i)); i, s = i[o], s[o]; j = np.r_[True, i[1:] != i[:-1]]; i, s = i[j], s[j].astype(np.float32); own[n] = (len(own), i, s); s = np.clip(8 * (s - e), -9, 9) if lead > 2 else s - lead; a_ = s1[i]; b_ = s < a_; s2[i] = np.where(b_, a_, np.minimum(s2[i], s)); s1[i] = np.where(b_, s, a_); who[i] = np.where(b_, own[n][0], who[i])
-    clock('shares')
-    def claim(n): e, _, lead = FILL[n]; a_, i, s = own[n]; return i, np.clip(8 * (s - e), -9, 9) if lead > 2 else s - lead
+        i = np.concatenate([a_[0] for a_ in A_]); s = np.concatenate([a_[1] for a_ in A_]); o = np.lexsort((s, i)); i, s = i[o], s[o]; j = np.r_[True, i[1:] != i[:-1]]; i, s = i[j], s[j].astype(np.float32); own[n] = (len(own), i, s)
+    first_ = {'splenius': 3.2 * smooth((2.3 - lid_[own['splenius'][1]]) / .7)}                # a sheet right under the covers: there it goes before what lies deeper
+    def claim(n): e, _, lead = FILL[n]; a_, i, s = own[n]; return i, np.clip(8 * (s - e), -9, 9) if lead > 2 else s - lead - first_.get(n, 0)
+    def share():
+        s1[:], s2[:], who[:] = 9, 9, -1
+        for n in own: i, s = claim(n); a_ = s1[i]; b_ = s < a_; s2[i] = np.where(b_, a_, np.minimum(s2[i], s)); s1[i] = np.where(b_, s, a_); who[i] = np.where(b_, own[n][0], who[i])
+    share(); clock('shares')
     def shape(n):
         """how deep each point of its reach lies inside the muscle"""
         a_, i, s = own[n]; f = np.minimum(np.minimum((np.where(who[i] == a_, s2[i], s1[i]) - claim(n)[1]) / 2 - .05, G[i]), FILL[n][0] - s)
@@ -380,9 +396,7 @@ def axial(Q, mm, sp, T, h=.45, say=False):
         f = shape(n); x = np.stack(np.unravel_index(I[i], R.n), 1); a0 = x.min(0); B = np.zeros(x.max(0) - a0 + 1, bool); B[tuple((x - a0).T)] = f > .1; l, m = ndi.label(B); c = np.bincount(l.ravel())
         if m < 2: continue
         c[0] = 0; bad = (c > 0) & (c < PIECES.get(n, .3) * c.max()); bad = ndi.binary_dilation(bad[l], iterations=2) & ~(~bad[l] & (l > 0)); j = bad[tuple((x - a0).T)]; lost += int(j.sum()); s[j] = 9.
-    s1[:], s2[:], who[:] = 9, 9, -1
-    for n in own: i, s = claim(n); a_ = s1[i]; b_ = s < a_; s2[i] = np.where(b_, a_, np.minimum(s2[i], s)); s1[i] = np.where(b_, s, a_); who[i] = np.where(b_, own[n][0], who[i])
-    clock('crumbs', lost)
+    share(); clock('crumbs', lost)
     # ---- the surfaces ------------------------------------------------------------------------------------------------------------------------
     belly = np.full(R.N, -3., np.float32)
     for n, (a_, i, s) in own.items():
@@ -401,22 +415,44 @@ def axial(Q, mm, sp, T, h=.45, say=False):
     for q in Q: q['v'] = q['v'] * u
     Q[:] = [q for q in Q if q['id'] not in OLD]; clock('all'); return new, att
 # organs that make room for the muscles under the loin, not the other way round
-YIELD = ('ureter', 'uterus', 'diaphragma', 'ovarium')
+YIELD = ('ureter', 'uterus', 'diaphragma', 'ovarium', 'ren_sinister', 'ren_dexter', 'ln_iliacus_medialis', 'transversus_abdominis')
+THIGH = ('vastus_medialis', 'vastus_intermedius', 'rectus_femoris', 'pectineus', 'adductor', 'biceps_femoris', 'rectus_abdominis')              # the iliopsoas passes between them to the lesser trochanter
 HYPAXIAL = ('quadratus_lumborum', 'psoas_minor', 'iliopsoas')
 def give(by, R, B, S, say=False):
-    """the ureter, the uterus and the crura of the diaphragm are moved off the muscles under the loin, towards the belly"""
+    """what lies on the muscles under the loin (kidneys, ureter, iliac nodes, crura of the diaphragm) is moved off them, towards the belly"""
     from scipy.interpolate import RegularGridInterpolator as Grid; B = ndi.gaussian_filter(B, 1.); f = Grid(R.ax, B, bounds_error=False, fill_value=-3.); g = [Grid(R.ax, a, bounds_error=False, fill_value=0.) for a in np.gradient(B, R.h)]
+    low = np.where(B.max(1) > 0, R.ax[1][(B > 0).argmax(1)], 1e3); w = int(round(1.6 / R.h)) * 2 + 1; low = ndi.minimum_filter(low, w); edge = low > 900; near = ndi.distance_transform_edt(~edge) * R.h; low = ndi.gaussian_filter(np.where(edge, 0, low), 1.5) / np.maximum(ndi.gaussian_filter((~edge).astype(float), 1.5), 1e-6); y = Grid((R.ax[0], R.ax[2]), low, bounds_error=False, fill_value=1e3); g_ = Grid((R.ax[0], R.ax[2]), near, bounds_error=False, fill_value=0.)
+    def under(v, gap):
+        """how far each point must go down to lie under the muscles"""
+        p = np.c_[np.abs(v[:, 0]), v[:, 2]]; return np.maximum(np.where((g_(p) > .2) & (v[:, 1] < y(p) + 13), np.minimum(y(p) - gap - v[:, 1], 0), 0), -12.)
     if 'diaphragma' in by:                                                   # its crura pass under them
-        q = by['diaphragma']; v = q['v']; low = np.where(B.max(1) > 0, R.ax[1][(B > 0).argmax(1)], 1e3); w = int(round(1.6 / R.h)) * 2 + 1; low = ndi.minimum_filter(low, w); edge = low > 900; near = ndi.distance_transform_edt(edge) * R.h; low = ndi.gaussian_filter(np.where(edge, 0, low), 1.5) / np.maximum(ndi.gaussian_filter((~edge).astype(float), 1.5), 1e-6); y = Grid((R.ax[0], R.ax[2]), low, bounds_error=False, fill_value=1e3); g_ = Grid((R.ax[0], R.ax[2]), near, bounds_error=False, fill_value=0.); p = np.c_[np.abs(v[:, 0]), v[:, 2]]; d = np.where((g_(p) > .2) & (v[:, 1] < y(p) + 13), np.minimum(y(p) - .4 - v[:, 1], 0), 0); d = np.maximum(d, -12.); A_ = ring(len(v), q['f'])
+        q = by['diaphragma']; v = q['v']; d = under(v, .4); A_ = ring(len(v), q['f'])
         for _ in range(4): d = np.minimum(d, .5 * d + .5 * (A_ @ d))
         q['v'] = v + np.c_[0 * d, d, 0 * d]; q['n'] = vnormals(q['v'], q['f']); say and print('   crura', round(float(-d.min()), 2), int((d < -.05).sum()))
+    if 'ureter' in by:                                                       # and so does the ureter, as a whole tube
+        q = by['ureter']; v = q['v'].copy(); l = components(v, q['f']); far = 0
+        for c in np.unique(l):
+            i = np.unique(q['f'][l == c]); z = np.linspace(v[i, 2].min(), v[i, 2].max(), 90); j = np.abs(v[i, 2][:, None] - z[None]).argmin(1); d = under(v[i], .3); e = np.zeros(len(z)); np.minimum.at(e, j, d); e = ndi.gaussian_filter1d(ndi.minimum_filter1d(e, 7), 3); v[i, 1] += np.interp(v[i, 2], z, e); far = max(far, -e.min())
+        q['v'] = v; q['n'] = vnormals(v, q['f']); say and print('   ureter', round(float(far), 2))
+    for n in ('ren_sinister', 'ren_dexter'):                                 # the kidneys hang a little lower, flat against them
+        if n not in by: continue
+        q = by[n]; v = q['v'].copy(); d = under(v, .5); m = max(-1.3, float(d.min()) * .5); v[:, 1] += m; d = under(v, .5); A_ = ring(len(v), q['f'])
+        for _ in range(3): d = np.minimum(d, .5 * d + .5 * (A_ @ d))
+        say and print('  ', n, round(m, 2), round(float(d.min()), 2)); v[:, 1] += d; q['v'] = v; q['n'] = vnormals(v, q['f'])
+    if 'ln_iliacus_medialis' in by:                                          # each node as one piece, towards the great vessels
+        q = by['ln_iliacus_medialis']; v = q['v'].copy(); l = components(v, q['f'])
+        for c in np.unique(l):
+            i = np.unique(q['f'][l == c]); e = unit(A(-.5 * np.sign(v[i, 0].mean()), -.87, 0)); t = 0
+            while f(np.c_[np.abs(v[i, 0]), v[i, 1:]]).max() > -.3 and t < 14: v[i] += e * .2; t += .2
+            say and print('   node', round(t, 1), v[i].mean(0).round(1))
+        q['v'] = v; q['n'] = vnormals(v, q['f'])
     for n in YIELD:
-        if n not in by or n == 'diaphragma': continue
-        q = by[n]; v0 = q['v'].copy(); v = v0.copy(); gap = .35; t = cKDTree(v0); near = t.query_ball_point(v0, 1.6, workers=4)
+        if n not in by or n in ('diaphragma', 'ureter', 'ln_iliacus_medialis') or n[:3] == 'ren': continue
+        q = by[n]; v0 = q['v'].copy(); v = v0.copy(); gap = .35; t = cKDTree(v0); near = t.query_ball_point(v0, 1.6, workers=4); wall_ = n == 'transversus_abdominis'
         for _ in range(30):
             p = np.c_[np.abs(v[:, 0]), v[:, 1:]]; d = np.clip(f(p) + gap, 0, 1.2)
             if d.max() < .02: break
-            e = -np.stack([a(p) for a in g], 1); e[:, 0] *= np.sign(v[:, 0]); e = e - .8 * S.n(S.where(p)[0]); m = unit(e) * d[:, None]; l = np.linalg.norm(m, axis=1); k = np.array([i[int(l[i].argmax())] for i in near]); m = .5 * m[k] + .5 * np.stack([m[i].mean(0) for i in near]); v = v + m * .8
+            e = -np.stack([a(p) for a in g], 1); e[:, 0] *= np.sign(v[:, 0]); e = e + (A(1., 0, 0) * np.sign(v[:, :1]) if wall_ else -.8 * S.n(S.where(p)[0])); m = unit(e) * d[:, None]; l = np.linalg.norm(m, axis=1); k = np.array([i[int(l[i].argmax())] for i in near]); m = .5 * m[k] + .5 * np.stack([m[i].mean(0) for i in near]); v = v + m * .8
         q['v'] = v; q['n'] = vnormals(v, q['f'])
         if say: print('   moved', n, round(float(np.linalg.norm(v - v0, axis=1).max()), 2))
 class Floor:
