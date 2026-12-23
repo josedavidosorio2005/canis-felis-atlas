@@ -142,9 +142,9 @@ def exposed(Q, u_, ring, outwards, limb, deep=6.):
                 q.pop('open', None); u, w = outwards(q, ring(len(q['v']), q['f'])); r = sc.run((q['v'] + u * far).astype(np.float32), (-u).astype(np.float32), output=1); d = np.where(r['primID'] >= 0, far - np.asarray(r['tfar'], float), 0); x = np.asarray(q['n'])[:, 0]; q['open'] = (d < deep * u_) & ((x > -.1) if q['id'] in LATERAL else (x < .1) if q['id'] in MEDIAL else True); m = (w > .3) & ~q['open']; n[q['id']] = int(m.sum())
     return dict(sorted(((k, x) for k, x in n.items() if x), key=lambda a: -a[1])[:12])
 # the sheets of the trunk, from the deepest to the outermost, and their greatest thickness in mm of cat; None: as thick as it comes
-SHEET = dict(transversus_thoracis=1.4, obliquus_internus=2.6, serratus_thoracis=5., serratus_cervicis=5., rhomboideus=4.5, rectus_abdominis=5., obliquus_externus=2.6, latissimus_dorsi=5., trapezius=4., mylohyoideus=2.6, temporalis=None, triceps_longum=None)
+SHEET = dict(transversus_thoracis=1.4, obliquus_internus=2.6, serratus_thoracis=5., serratus_cervicis=5., rhomboideus=4.5, rectus_abdominis=5., obliquus_externus=2.6, latissimus_dorsi=5., trapezius=4., temporalis=None, triceps_longum=None)
 CHEST = ('rib', 'cc', 'intercostales'); WALL = dict(latissimus_dorsi=CHEST, serratus_thoracis=CHEST, obliquus_internus=CHEST + ('transversus_abdominis',)); ON_TOP = dict(latissimus_dorsi=('obliquus_externus', 'serratus_thoracis'), trapezius=('latissimus_dorsi', 'rhomboideus'))
-NOT_UNDER = dict(temporalis=('mandibula', 'zygomaticum', 'os_hyoideum'), mylohyoideus=('hueso',), rectus_abdominis=('transversus_abdominis',)); ONLY = dict(triceps_longum=CHEST + ('latissimus_dorsi', 'serratus_thoracis'))
+NOT_UNDER = dict(temporalis=('mandibula', 'zygomaticum'), rectus_abdominis=('transversus_abdominis',)); ONLY = dict(triceps_longum=CHEST + ('latissimus_dorsi', 'serratus_thoracis'))
 def press(Q, mm, ring, outwards, outside, radial):
     """the deep face of a sheet stays on this side of what the sheet covers: the wall of the chest, that of the belly or the skull. The sheet never tears, because only its vertices move"""
     u_ = mm if mm < 1 else 1.8; mir = np.array([-1., 1, 1]); far = 90 * u_; n = {}; by = {q['id']: q for q in Q if q['sys'] == 'musculo'}; skin = lambda q: q['f'][(q['flag'][q['f']] < .25).all(1)] if 'flag' in q else q['f']

@@ -7,9 +7,9 @@ from scipy.sparse.linalg import splu
 # muscles whose fibres do not simply run from origin to insertion
 RING = {'orbicularis_oculi': (.3, .0, 1.), 'orbicularis_oris': (0., .15, 1.)}
 DIR = {'obliquus_externus': (.05, -.62, -.78), 'obliquus_internus': (-.05, -.60, .80), 'rectus_abdominis': (0, 0, -1.), 'interspinales': (0, .15, 1.), 'sacrocaudales': None, 'spinalis': (.10, -.12, 1.), 'longissimus': (.26, -.24, 1.), 'iliocostalis': (.22, -.34, 1.),
-       'masseter': (.02, -.86, -.50), 'frontalis': (.1, .25, -1.), 'malaris': (.1, -1., .1), 'levator_anguli_oculi': (.5, .2, -.8), 'buccinator': (.0, -.35, -1.), 'retractor_anguli_oculi': (.25, .05, -1.), 'mylohyoideus': (1., .25, .0), 'platysma': (.15, -.45, 1.), 'cutaneus_trunci': (.1, -.35, 1.)}
+       'masseter': (.02, -.86, -.50), 'frontalis': (.1, .25, -1.), 'malaris': (.1, -1., .1), 'levator_anguli_oculi': (.5, .2, -.8), 'buccinator': (.0, -.35, -1.), 'retractor_anguli_oculi': (.25, .05, -1.), 'platysma': (.15, -.45, 1.), 'cutaneus_trunci': (.1, -.35, 1.)}
 FAN = set('''temporalis trapezius latissimus_dorsi rhomboideus pectoralis_descendens pectoralis_transversus pectoralis_profundus serratus_cervicis serratus_thoracis deltoideus_scapularis supraspinatus infraspinatus
-gluteus_medius gluteus_superficialis biceps_femoris adductor gracilis tensor_fasciae_latae semimembranosus tensor_fasciae_antebrachii caninus levator_nasolabialis frontoscutularis zygomaticus coccygeus lig_sacrotuberale teres_major pectoantebrachialis sternohyoideus rectus_capitis_dorsalis obliquus_capitis_caudalis'''.split())
+gluteus_medius gluteus_superficialis biceps_femoris adductor gracilis tensor_fasciae_latae semimembranosus tensor_fasciae_antebrachii caninus levator_nasolabialis frontoscutularis zygomaticus coccygeus lig_sacrotuberale teres_major pectoantebrachialis rectus_capitis_dorsalis obliquus_capitis_caudalis'''.split())
 SHEET = set('latissimus_dorsi trapezius obliquus_externus obliquus_internus gracilis tensor_fasciae_latae biceps_femoris rhomboideus gluteus_superficialis brachiocephalicus sternocephalicus platysma cutaneus_trunci'.split())
 
 def table(path):

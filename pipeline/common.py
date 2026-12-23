@@ -22,9 +22,9 @@ LIGA = ('lig_', 'meniscus', 'disci', 'nuclei')
 # lymph nodes beside the great vessels: each side has its own place, so both are modelled
 CENTRAL = ('ln_sternalis', 'ln_tracheobronchialis', 'ln_jejunalis', 'ln_iliacus_medialis')
 
-def weld(V, F, digits=21):
+def weld(V, F, digits=20):
     q = np.round((V - V.min(0)) / np.ptp(V, axis=0).max() * 2**digits).astype(np.int64)
-    k = q[:, 0] * (1 << 44) + q[:, 1] * (1 << 22) + q[:, 2]
+    k = q[:, 0] * (1 << 42) + q[:, 1] * (1 << 21) + q[:, 2]                    # three numbers of 21 bits: they fit in 64
     _, idx, inv = np.unique(k, return_index=True, return_inverse=True)
     V = V[idx]; F = inv.reshape(-1)[F]
     F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]

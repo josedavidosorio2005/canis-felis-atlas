@@ -26,7 +26,7 @@ def budget(sys_, n, nf):
         return 300
     if n.startswith(('gl_mammaria', 'disci', 'nuclei', 'lig_longi', 'lig_supraspinale', 'lig_inter')): return nf
     if sys_ == 'musculo': return int(nf * .60) if nf > 1700 else max(500, int(nf * .52))
-    if sys_ == 'organo': return dict(hepar=6200, gaster=3600, jejunum_et_ileum=12500, colon=4400, larynx=5600, os_hyoideum=3000, trachea=5200, lien=2400, caecum=1500).get(n, int(min(nf, 3400) * (.45 if n[:3] in ('ln_', 'gl_') else .8)))
+    if sys_ == 'organo': return dict(hepar=6200, gaster=3600, jejunum_et_ileum=12500, colon=4400, trachea=5200, lien=2400, caecum=1500).get(n, int(min(nf, 3400) * (.45 if n[:3] in ('ln_', 'gl_') else .8)))
     if sys_ == 'encefalo': return int(nf * (.72 if nf < 4500 else .52))
     return nf if n != 'tori_digitales' else 5200
 def simplify(v, f, target):
@@ -163,7 +163,7 @@ def build(sp):
     from spine import spine; SP, _ = spine(B, mm); teat = S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
     pad = S['tori_digitales'][0]; zf = pad[:, 2] > pad[:, 2].mean(); a, h = pad[zf], pad[~zf]; pa, ph = a[np.argsort(a[:, 1])[:20]].mean(0), h[np.argsort(h[:, 1])[:20]].mean(0); ang = np.degrees(np.arctan2(pa[1] - ph[1], pa[2] - ph[2])); R_ = rot([1, 0, 0], ang); g = min((pa @ R_.T)[1], (ph @ R_.T)[1]); mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
-    skip = DOGONLY if cat else CATONLY; mus = {}
+    from throat import throat, OLD; skip = (DOGONLY if cat else CATONLY) | set(OLD); mus = {}; O = {n: q for n, q in O.items() if n not in OLD}         # the throat is made as one set, further down
     for n, (v, f) in list(M.items()) + list(er.items()):
         if n != 'erector_spinae' and n not in skip: mus[n] = (v, f, None, None, None, None)
     for n, d in D.items():
@@ -174,7 +174,7 @@ def build(sp):
     from body import Body; from calf import calf; from thigh import quadriceps, chest; BD = Body(B, mm); calf(mus, BD, B, mm, sp); mus.update(quadriceps(mus, BD, B, mm, sp))
     if not cat: mus.update(chest(mus, M['pectoantebrachialis'], mm if mm < 1 else 1.8))
     miss = [n for n in mus if n not in T]; print(sp, 'level', round(ang, 2), 'muscles', len(mus), 'without text', miss)
-    from skull_fit import Fit, replaced, old_name; HD = Fit(sp, NV, eye); BR = HD.h.brain; SH['BO'] = Bones(B, mm); names = lambda n, i, all_: list(dict.fromkeys(old_name(x.lstrip('~')) for x in T[n][i].split() if x != 'os_hyoideum' and (all_ or x[0] != '~'))); jobs = [(n, *q, names(n, 10, 1), names(n, 11, 1), names(n, 10, 0), names(n, 11, 0)) for n, q in mus.items()]; jobs.sort(key=lambda j: -len(j[2]))
+    from skull_fit import Fit, replaced, old_name; HD = Fit(sp, NV, eye); BR = HD.h.brain; SH['BO'] = Bones(B, mm); names = lambda n, i, all_: list(dict.fromkeys(old_name(x.lstrip('~')) for x in T[n][i].split() if all_ or x[0] != '~')); jobs = [(n, *q, names(n, 10, 1), names(n, 11, 1), names(n, 10, 0), names(n, 11, 0)) for n, q in mus.items()]; jobs.sort(key=lambda j: -len(j[2]))
     with ProcessPoolExecutor(4) as ex: F_ = {r[0]: r[1:] for r in ex.map(muscle_fields, jobs)}
     # ---- the real skull, and all that is soft around it ---------------------------------------------------------------------
     for n in mus: v, g_, at = HD.muscle(mus[n][0], F_[n][0], F_[n][3:], T[n][2] == 'ojo'); mus[n] = (v, *mus[n][1:]); F_[n] = (g_, *F_[n][1:3], *at)
@@ -194,6 +194,7 @@ def build(sp):
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial))
+    new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
@@ -219,7 +220,7 @@ def build(sp):
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
     if teat is not None:
         q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(np.exp(-(d / 6.)**2), .62 * low)     # of the skin: 1 where the hair is thin
-    return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus}, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])
+    return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus} | hold, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])
 def papillae(skin, teat, mm):
     """the teats stand on the finished skin"""
     u = mm if mm < 1 else 1.8; C, D, k_ = teat; sc = rtcs.EmbreeScene(); TriangleMesh(sc, skin['v'][skin['f']].astype(np.float32)); far = 40 * u; t = sc.run((C + D * far).astype(np.float32), (-D).astype(np.float32), query='DISTANCE'); P = C + D * (far - np.where(t < 2 * far, t, far))[:, None]; V, F = [], []; prof = np.array([(-.9, 1.75), (.1, 1.6), (.8, 1.25), (1.8, 1.15), (2.5, .85), (2.85, .35)]) * k_; m = 14; a = np.linspace(0, 2 * np.pi, m, endpoint=False)

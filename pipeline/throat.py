@@ -1,0 +1,142 @@
+"""The throat as one set: the hyoid bones, the cartilages of the larynx (larynx.py), the pharynx, the soft palate, the tongue and the muscles that move them.
+Bones and cartilages come from a canine CT (CC BY). The larynx is laid in line with the trachea; the hyoid chain, loose in the scan, is hung from the skull bone by bone.
+The soft parts are modelled between the landmarks of each head. All numbers are millimetres of cat, or 1.8 mm of dog."""
+from common import *
+from deep import curve, sheet, spindle
+from larynx import CHAIN, X0
+from scipy.interpolate import RegularGridInterpolator; from scipy import ndimage as ndi
+unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
+A = lambda *p: np.array(p, float)
+OLD = ('larynx', 'os_hyoideum', 'lingua', 'mylohyoideus', 'geniohyoideus', 'sternohyoideus', 'sternothyroideus')                                      # what this set replaces
+LARYNX = ('cartilago_epiglottica', 'cartilago_thyroidea', 'cartilago_arytenoidea', 'cartilago_cricoidea', 'plica_vocalis', 'plica_vestibularis'); HYOID = ('stylohyoideum', 'epihyoideum', 'ceratohyoideum', 'basihyoideum', 'thyrohyoideum')
+# ends: level at which the windpipe and the gullet meet the larynx and the pharynx; k: size of the larynx (one hundredth of the scan), pitch: degrees that its front end is raised, slim: girth of the hyoid bones, chain: length of the bone nearest the skull over that of the whole free chain
+SPEC = dict(
+    gato=dict(ends=(205.6, 207.6), stylo=[(18.6, 93.6, 223.0), (19.6, 90.4, 221.8), (19.4, 86.5, 220.6), (18.4, 82, 219.6), (15.6, 76.8, 219.8), (10.8, 69.6, 221.6)], gland=(1.2, .2, -2.8), tonsil=(5.9, 71.4, 229.6), sub=([(14.6, 70.6, 219.2), (12.9, 68.0, 222.2), (10.5, 66.8, 226.4), (9.0, 65.6, 231), (6.9, 61.8, 236.5), (5.5, 57.0, 242), (4.2, 53.4, 246.2)], [.5, 1.7, 1.45, 1.2, 1.1, .95, .3]), k=.37, pitch=-10, slim=.80, share=.565, hang=(16.3, 94.2, 218.6), bow=(.20, -.02, .02),
+        # tongue: (z, y) of its back and of its lower face, half widths above and below
+        tongue=[((254.8, 50.0), (254.6, 49.2), .8, .7), ((253.8, 51.4), (253.4, 48.9), 2.7, 2.4), ((251.2, 53.8), (251, 49.6), 3.9, 3.2), ((247.4, 57.6), (247.6, 51.6), 5.0, 3.6), ((243.4, 62.0), (244, 54.4), 6.2, 3.8), ((238.4, 66.0), (239.8, 57.6), 6.9, 3.8), ((232.6, 69.0), (234.4, 60.4), 7.0, 3.8), ((227.4, 69.8), (229, 63.0), 6.3, 3.8), ((224.4, 68.6), (225.2, 63.6), 5.0, 3.6), ((223.2, 66.8), (223.6, 64.6), 3.2, 2.8)],
+        palate=[((244.6, 73.6), 4.6), ((241, 75.4), 5.2), ((236, 76.4), 5.6), ((231.5, 76.0), 6.0), ((228.6, 75.2), 5.4)], thick=1.8,
+        # pharynx: (z, y) of its roof, half width, and its lower border on the left
+        hood=[((242.6, 80.6), 3.2, (4.8, 75.6, 243)), ((238.5, 82.0), 4.2, (5.3, 75.6, 239)), ((233, 82.8), 4.8, (6.7, 70.6, 232.8)), ((227.5, 82.6), 5.8, (6.2, 69.4, 228)), ((221, 81.4), 6.0, (5.8, 70.2, 221)), ((214.5, 80.2), 5.6, (5.0, 72.4, 214.5)), ((209, 79.6), 5.0, (4.4, 75.0, 209)), ((205.6, 79.4), 4.6, (4.2, 76.2, 205.6))],
+        genio=[(1.0, 47.0), (1.45, 52.4, 239.4), (1.5, 58.0, 232), (1.3, 62.6, 224)], gr=1.35, chin=(244.6, 249.4),
+        mylo=([(243.2, 47.8), (241.5, 51.0), (239.5, 54.2), (236.4, 58.2), (232.6, 62.4), (229.8, 66.0)], [(243.0, 45.9), (241.4, 47.6), (239, 49.8), (235.2, 52.8), (230, 56.8), (224.3, 60.7)]),
+        strap=[(152.5, 45.4), (158, 49.6), (165, 51.6), (172, 53.3)], sternum=[(.8, 44.8, 150.6), (2.6, 45.0, 149.8), (4.4, 45.4, 148.8)], rib=[(3.6, 46.4, 149.2), (5.4, 46.8, 148.0), (6.8, 47.4, 147.2)]),
+    perro=dict(ends=(167.4, 168.4), stylo=[(17.6, 165.6, 181.4), (21.4, 165.2, 182.6), (24.9, 160.4, 180.4), (25.2, 153.6, 178.9), (23.4, 146.4, 180.2), (18.8, 139.2, 184.4), (11.8, 133.0, 188.6)], gland=(.6, 0, -4.8), tonsil=(7.4, 141.8, 197.6), sub=([(17.8, 135.0, 181.4), (15.4, 131.6, 185.2), (12.8, 131.0, 191), (12.4, 132.9, 198), (11.8, 131.2, 207), (9.3, 128.0, 216), (7.4, 125.4, 227)], [.6, 2.5, 2.1, 1.85, 1.75, 1.4, .4]), k=.47, pitch=4, slim=.95, share=.565, hang=(16.4, 164.8, 178.8), bow=(.10, -.08, .08),
+        tongue=[((256.6, 119.6), (256.5, 118.6), 1.0, .9), ((255.2, 121.4), (255, 118.2), 4.2, 3.8), ((251, 123.9), (251, 119.2), 6.0, 5.2), ((245, 127.0), (245.4, 120.8), 7.0, 5.4), ((236, 131.0), (236.8, 122.4), 7.9, 5.0), ((224, 135.6), (224.8, 124.6), 8.8, 5.0), ((212, 139.2), (212.8, 127.0), 9.2, 5.0), ((202, 141.0), (202.6, 130.0), 8.6, 4.8), ((195.4, 139.6), (196, 131.4), 6.8, 4.6), ((192.4, 136.4), (192.8, 132.6), 4.4, 3.6)],
+        palate=[((215.6, 148.4), 6.0), ((211, 149.0), 6.6), ((204, 149.0), 7.0), ((198, 148.6), 7.4), ((194.6, 147.8), 6.6)], thick=2.4,
+        hood=[((212.6, 155.6), 3.8, (6.2, 149.8, 213)), ((206, 157.2), 5.0, (6.6, 150.0, 206.5)), ((198.5, 157.6), 5.2, (8.0, 141.4, 198.6)), ((191.5, 156.2), 7.2, (7.4, 140.0, 192)), ((184, 153.4), 7.8, (7.2, 139.8, 184)), ((177, 150.2), 7.4, (6.4, 141.0, 177)), ((171, 147.6), 6.2, (5.6, 141.8, 171)), ((166.4, 146.2), 5.0, (4.6, 142.4, 166.4))],
+        genio=[(1.2, 114.2), (1.9, 118.9, 226), (2.0, 124.6, 209), (1.6, 130.3, 193)], gr=1.8, chin=(239.6, 245.6),
+        mylo=([(238.6, 113.8), (233, 115.6), (226, 118.6), (217, 122.8), (208, 127.6), (200.5, 133.4)], [(238.2, 111.9), (232, 113.2), (223, 115.8), (212, 119.6), (201.5, 124.0), (192.0, 128.7)]),
+        strap=[(110.5, 92.4), (118, 95.8), (127, 99.6), (145, 109.5)], sternum=[(1.0, 91.6, 109.0), (3.6, 91.8, 107.8), (6.2, 92.4, 106.4)], rib=[(5.2, 93.4, 107.0), (7.6, 93.8, 105.6), (9.6, 94.4, 104.6)]))
+def lay(c, k, pitch):
+    """from the scan (hundredths, x from the middle) to the animal: the hind end of the cricoid cartilage meets the trachea"""
+    a = np.radians(pitch); R = np.array([[1, 0, 0], [0, np.cos(a), np.sin(a)], [0, -np.sin(a), np.cos(a)]]); return lambda p: (np.asarray(p, float) - [0, -6., -43.6]) @ R.T * k + c
+def carry(v, a, b, P, Q, girth, roll=0.):
+    """a long bone from its place in the scan (joints a, b) to another one (P, Q): turned as little as possible, stretched along its shaft"""
+    e, t = unit(b - a), unit(Q - P); w = np.cross(e, t); c = e @ t; K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]]); R = np.eye(3) + K + K @ K / (1 + c); x = v - a; l = x @ e; x = (x - l[:, None] * e) @ R.T
+    if roll: x = x @ rot(t, roll).T
+    return P + x * girth + (l * np.linalg.norm(Q - P) / np.linalg.norm(b - a))[:, None] * t
+def loft(S, k=28, n=46, groove=0.):
+    """the tongue: sections between its back and its lower face, wider above than below"""
+    s = np.r_[0, np.cumsum([np.hypot(*(A(*b[0]) - A(*a[0]))) for a, b in zip(S[:-1], S[1:])])]; q = np.linspace(0, s[-1], n); from scipy.interpolate import PchipInterpolator as Pc
+    g = lambda X: Pc(s, np.array(X, float))(q); D, V, wt, wb = g([a[0] for a in S]), g([a[1] for a in S]), g([a[2] for a in S]), g([a[3] for a in S]); ph = np.linspace(0, 2 * np.pi, k, endpoint=False); co, si = np.cos(ph), np.sin(ph); sq = lambda c, p: np.sign(c) * np.abs(c)**p; P = []
+    for i in range(n): m, h = (D[i] + V[i]) / 2, (D[i] - V[i]) / 2; w = .5 * (wt[i] + wb[i]) + .5 * (wt[i] - wb[i]) * co; x = w * sq(si, .84); d = sq(co, .74) - groove / max(np.hypot(*h), .1) * np.exp(-(x / 1.1)**2) * (co > 0) * np.sin(np.pi * min(1, i / (n - 1) * 1.25))**.5; P.append(np.c_[x, m[1] + h[1] * d, m[0] + h[0] * d])
+    P = np.array(P); I = np.arange(n * k).reshape(n, k); a, b, c, d = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel(); m = n * k; F = np.r_[np.c_[a, b, c], np.c_[a, c, d], np.c_[np.roll(I[0], -1), I[0], np.full(k, m)], np.c_[I[-1], np.roll(I[-1], -1), np.full(k, m + 1)]]; v = np.r_[P.reshape(-1, 3), P[0].mean(0)[None], P[-1].mean(0)[None]]; return v, F if trimesh.Trimesh(v, F, process=False).volume > 0 else F[:, ::-1]
+class Hood:
+    """the wall of the pharynx: at each station an arch from the lower border on the left (a = 0) to the roof (a = 1)"""
+    def __init__(s, H, n=60, m=31):
+        arcs = [curve([A(*e), A(w * 1.02, e[1] + .42 * (r[1] - e[1]), .6 * e[2] + .4 * r[0]), A(w * .80, e[1] + .82 * (r[1] - e[1]), .2 * e[2] + .8 * r[0]), A(w * .36, r[1] - .035 * (r[1] - e[1]), r[0]), A(0, r[1], r[0])], m) for r, w, e in H]; G = np.array([curve([a[j] for a in arcs], n) for j in range(m)]).transpose(1, 0, 2); G[:, -1, 0] = 0; s.G = G; s.f = RegularGridInterpolator((np.linspace(0, 1, n), np.linspace(0, 1, m)), G, bounds_error=False, fill_value=None)
+        nn = np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1)); nn = unit(nn); nn *= np.sign((nn * (G - (G.mean(1, keepdims=True) * [0, 1, 1]))).sum(2, keepdims=True)); nn[:, -1, 0] = 0; s.g = RegularGridInterpolator((np.linspace(0, 1, n), np.linspace(0, 1, m)), unit(nn), bounds_error=False, fill_value=None)
+    def __call__(s, t, a, off=0.): p = np.stack(np.broadcast_arrays(np.asarray(t, float), np.asarray(a, float)), -1); return (s.f(p) + unit(s.g(p)) * off).reshape(p.shape[:-1] + (3,))
+    def at(s, z): return np.interp(-z, -s.G[:, -1, 2], np.linspace(0, 1, len(s.G)))                                     # station whose roof lies at z
+def throat(Q, mm, sp, T, marks):
+    """-> the new parts, and where each muscle takes origin and inserts (spheres)"""
+    u = mm if mm < 1 else 1.8; X = SPEC[sp]; k = X['k']; by = {q['id']: q for q in Q}; new, att = [], {}; O = load('larynx_parts.pkl'); dog = sp == 'perro'
+    for n, z in zip(('trachea', 'oesophagus'), X['ends']): g = by[n]; w, g['f'] = submesh(np.c_[g['v'], g['n']], g['f'], (g['v'][g['f']][:, :, 2] < z * u).all(1)); g['v'], g['n'] = w[:, :3], w[:, 3:]
+    tr = by['trachea']['v'] / u; e = tr[tr[:, 2] > tr[:, 2].max() - 1.2]; c = A(0, (e[:, 1].min() + e[:, 1].max()) / 2, tr[:, 2].max() + .5); L = lay(c, k, X['pitch'])
+    def put(sys, n, v, f, side, capa=0, **more): v = np.asarray(v, float) * u; f = np.asarray(f, np.int64); new.append(dict(sys=sys, id=n, v=v, f=f, n=vnormals(v, f), side=side, capa=capa, zona=T[n][2] if sys == 'musculo' and n in T else None, **more))
+    def muscle(n, part, side='P', capa=3):
+        """parts of `sheet` and `spindle`, given in the units of the file"""
+        part = part if isinstance(part, list) else [part]; o = np.cumsum([0] + [len(p[0]) for p in part]); V, F = np.concatenate([p[0] for p in part]), np.concatenate([p[1] + a for p, a in zip(part, o)]); put('musculo', n, V, F, side, int(T[n][3]) if n in T else capa, fib=np.concatenate([p[2] for p in part]), ten=np.concatenate([p[3] for p in part]))
+        def balls(j):
+            B = []
+            for p in part: q = np.asarray(p[j]); w = np.linalg.norm(q[-1] - q[0]); m = 1 if len(q) < 3 or w < 2.5 else 3; i = [len(q) // 2] if m == 1 else np.linspace(0, len(q) - 1, 2 * m + 1).astype(int)[1::2]; B += [[*(q[a] * u), max(1.2, w / (2 * m) + .3) * u] for a in i]
+            return B
+        att[n] = [balls(4), balls(5)]
+    S = lambda rows, th, **kw: sheet([[A(*p) for p in r] for r in rows], th, 1., **kw); Z = lambda path, r, **kw: spindle([A(*p) for p in path], r, 1., **kw); inside = lambda n: O[n + ':' + sp if n + ':' + sp in O else n]
+    # ---- cartilages and folds of the larynx --------------------------------------------------------------------------------
+    for n in LARYNX: v, f = inside(n); put('organo', n, L(v - [X0, 0, 0]), f, 'P' if n in ('cartilago_arytenoidea', 'plica_vocalis', 'plica_vestibularis') else 'M')
+    # ---- hyoid bones: the basihyoid and the thyrohyoid lie as in the scan; the other three hang from the skull ---------------------
+    J = {n: np.array(P, float) for n, P in CHAIN.items()}; g = k * X['slim']; v, f = O['basihyoideum']; mid = (v[:, 0].min() + v[:, 0].max()) / 2; bv = L((v - [mid, 0, 0]) * [1.05, 1, 1]); put('hueso', 'basihyoideum', bv, f, 'M'); w = bv[:, 0].max(); end = bv[bv[:, 0] > w - 1.].mean(0)
+    v, f = O['thyrohyoideum']; horn = L(A(18.4, 10.8, -4.6)); a, b = J['thyrohyoideum'][0], J['thyrohyoideum'][-1]; put('hueso', 'thyrohyoideum', carry(v, a, b, end + A(.35, .8, -.4), horn, g, 0), f, 'P')
+    j1 = end + A(.10, .62, .78) * (4.9 if not dog else 6.4); j3 = A(*X['hang']); d = j3 - j1; l = np.linalg.norm(d); gap = 1.6 if not dog else 2.; bow = A(*X['bow']) * l * .35; j2 = j1 + d * (1 - X['share']) * (l - gap) / l + bow; j3b = j3 - unit(j3 - j2) * gap
+    for n, p, q, roll in (('ceratohyoideum', end + A(.1, .5, .5), j1, 0), ('epihyoideum', j1, j2, 0), ('stylohyoideum', j2, j3b, 0)): v, f = O[n]; a, b = J[n][0], J[n][-1]; cut_ = .35 * unit(q - p); put('hueso', n, carry(v, a, b, p + cut_, q - cut_, g, roll), f, 'P')
+    chain = dict(end=end, j1=j1, j2=j2, j3=j3, horn=horn)
+    # ---- tongue, soft palate, pharynx ----------------------------------------------------------------------------------------------
+    v, f = loft(X['tongue'], groove=.45 if not dog else .6); put('organo', 'lingua', v, f, 'M')
+    pal = X['palate']; back = [.0, .0, .0, -.2, -1.6]; rows = [[A(s * wd, y - .06 * wd * abs(s) + (0 if i else .3 * abs(s)), z + back[i] * abs(s)**1.5) for s in (-1, -.55, 0, .55, 1)] for i, ((z, y), wd) in enumerate(pal)]; v, f, *_ = sheet(rows, X['thick'], 1., out='do', nu=25, nv=30, belly=.6, fl=.72, edge=.35); put('organo', 'palatum_molle', v, f, 'M')
+    H = Hood(X['hood']); t = np.linspace(0, 1, 12); a = np.r_[np.linspace(0, 1, 13), np.linspace(1, 0, 13)[1:]]; rows = []
+    for s in t: r = H(np.full(25, s), a); r[13:, 0] *= -1; rows.append(list(r))
+    v, f, *_ = sheet(rows, .9 if not dog else 1.1, 1., nu=57, nv=52, fl=.9, edge=.25, out=None); put('organo', 'pharynx', v, f, 'M')
+    move(dict(L=L, H=H, S=S, Z=Z, muscle=muscle, put=put, chain=chain, X=X, by=by, u=u, dog=dog, marks={n: np.asarray(p) / u for n, p in marks.items()}, new=new, O=O, inside=inside)); return new, att
+class Wall:
+    """the outside of the windpipe and the larynx, seen from their axis: a = angle from ventral, z = level"""
+    def __init__(s, V, L, z0, z1):
+        t = V['trachea']; z = np.arange(z0, z1 + .1, 1.); tz = t[:, 2]; top = tz.max() - 1.5; c = np.array([[0, t[np.abs(tz - a) < 1.3][:, 1].mean()] if a < top else [0, np.nan] for a in z]); ax = L(np.c_[np.zeros(40), np.full(40, -4.), np.linspace(-43, 4, 40)]); m = np.isnan(c[:, 1]); c[m, 1] = np.interp(z[m], ax[:, 2], ax[:, 1]); c[:, 1] = ndi.gaussian_filter1d(c[:, 1], 2.5, mode='nearest'); s.z, s.c = z, c[:, 1]; s.d = np.gradient(s.c, z)
+        P = np.concatenate(list(V.values())); P = P[(P[:, 2] > z0 - 2) & (P[:, 2] < z1 + 2)]; k = np.clip(np.round(P[:, 2] - z0).astype(int), 0, len(z) - 1); w = np.c_[np.abs(P[:, 0]), P[:, 1] - s.c[k]]; a = np.degrees(np.arctan2(w[:, 0], -w[:, 1] * np.cos(np.arctan(s.d[k])))); r = np.hypot(w[:, 0], w[:, 1] * np.cos(np.arctan(s.d[k]))); s.a = np.arange(0, 181, 6.); R = np.zeros((len(z), len(s.a))); np.maximum.at(R, (k, np.round(a / 6).astype(int)), r); R = ndi.maximum_filter(R, (3, 3)); s.R = ndi.gaussian_filter(R, (1.6, .9), mode='nearest'); s.f = RegularGridInterpolator((z, s.a), s.R, bounds_error=False, fill_value=None)
+    def __call__(s, z, a, off): r = float(s.f([[z, a]])[0]) + off; c, d = np.interp(z, s.z, s.c), np.arctan(np.interp(z, s.z, s.d)); t = np.radians(a); return A(r * np.sin(t), c - r * np.cos(t) * np.cos(d), z + r * np.cos(t) * np.sin(d))
+def move(C):
+    """the muscles"""
+    X, L, H, S, Z, dog, u, muscle, J, M = C['X'], C['L'], C['H'], C['S'], C['Z'], C['dog'], C['u'], C['muscle'], C['chain'], C['marks']; q = lambda c, d: d if dog else c; end, j1, j2, j3, horn = (J[k] for k in ('end', 'j1', 'j2', 'j3', 'horn')); got = {p['id']: p['v'] / u for p in C['new']}; mix = lambda a, b, t: a + (b - a) * t
+    def near(n, p, off=.3, own=True):
+        """a point p of the scan (x from the middle) brought to the surface of cartilage n, `off` outside it"""
+        v, f = C['inside'](n); v = L(v - [X0, 0, 0]); w = vnormals(v, f); p = L(A(*p)) if own else A(*p); d, i = cKDTree(v).query(p, 6); return v[i].mean(0) + unit(w[i].mean(0)) * off
+    bas = got['basihyoideum']; low, hind = bas[:, 1].min(), bas[:, 2].min(); w = bas[:, 0].max()
+    # ---- larynx ---------------------------------------------------------------------------------------------------------------------------
+    c, t_, y = 'cartilago_cricoidea', 'cartilago_thyroidea', 'cartilago_arytenoidea'
+    muscle('cricothyroideus', S([[near(c, p, .15) for p in ((3, -19, -39), (7.5, -15.5, -38), (11, -10, -37), (12.5, -5, -36))], [near(c, p, .75) for p in ((4, -17, -34), (8.5, -14, -33), (12, -9.5, -32), (14, -5, -32))], [near(t_, p, .2) for p in ((4.5, -16.5, -25.5), (10.5, -13.5, -25.5), (15, -9.5, -27), (17.5, -5.5, -29))]], q(1.1, 1.5), out=(1, -.8, 0), nu=13, nv=18, fl=.6, edge=.5))
+    muscle('cricoarytenoideus_dorsalis', S([[near(c, p, .25) for p in ((1.6, 9, -25), (1.6, 9, -31), (1.8, 9, -36.5), (3, 8, -41))], [near(c, p, .6) for p in ((6, 9, -24), (6.5, 8.5, -29), (8, 7, -33.5), (9.5, 5, -37.5))], [near(y, p, .2) for p in ((11.5, 3.2, -21.6), (12, 2.4, -22.4), (12.6, 1.6, -23.2), (13, .8, -24))]], q(1.0, 1.35), out='do', nu=13, nv=18, fl=.5, edge=.5, ten=(0, .1)))
+    muscle('cricoarytenoideus_lateralis', S([[near(c, p, .25) for p in ((9.5, -12, -31.5), (11, -9, -30), (12, -5.5, -28.5))], [near(y, p, .2) for p in ((12, .2, -21.2), (12.6, .6, -22.2), (13, .8, -23.4))]], q(.95, 1.25), out='la', nu=9, nv=14, fl=.6, edge=.5))
+    muscle('thyroarytenoideus', S([[near(t_, (2.4, -13., z), -q(.7, .9)) for z in (-10, -14.5, -19)], [L(A(*p)) for p in ((9.2, -6.5, -12.5), (9.4, -6.5, -16), (9.4, -6.5, -19.5))], [near(y, p, .2) for p in ((9.5, .5, -16), (10.5, .4, -18.5), (11.5, 0, -21))]], q(.95, 1.25), out='la', nu=11, nv=16, fl=.6, edge=.5))
+    muscle('arytenoideus_transversus', S([[near(y, p, .2) for p in ((8.5, 4.5, -18), (10, 4, -20), (11, 3.2, -21.6))], [L(A(.4, 7.4, -16.5)), L(A(.4, 8.6, -19)), L(A(.4, 9.6, -21.5))]], q(.8, 1.05), out='do', nu=9, nv=14, fl=.7, edge=.5)); muscle('hyoepiglotticus', Z([A(0, bas[:, 1].max() - .1, bas[:, 2].mean()), mix(A(0, bas[:, 1].max(), bas[:, 2].mean()), L(A(0, .5, 4.6)), .5) + A(0, .1, .1), L(A(0, .5, 4.4))], q(.75, 1.0), asp=.7, up='cr', tend=(.05, .05), r0=.5, r1=.5, k=10, n=18), side='M')
+    tr = C['by']['trachea']['v'] / u; tr = tr[tr[:, 2] > X['strap'][0][0] - 6]; got |= {p['id']: p['v'] / u for p in C['new']}; wall = Wall(dict(trachea=tr, a=got['cartilago_thyroidea'], b=got['cartilago_cricoidea'], c=got['basihyoideum'], d=got['cricothyroideus'], e=C['by']['gl_thyroidea']['v'] / u), L, X['strap'][-1][0] - 6, got['basihyoideum'][:, 2].max() + 1)
+    # ---- straps of the neck: along the windpipe, the sternohyoid below, the sternothyroid at the side -----------------------------
+    th = q(1.7, 2.1); top = got['cartilago_thyroidea']; zc = got['cartilago_cricoidea'][:, 2].min(); free = np.linspace(X['strap'][-1][0] + 6, hind - 1.5, 9); a = np.linspace(3, 1, 5) / 3
+    rows = [X['sternum']] + [[(x, y + .010 * q(1, .6) * x * x, z) for x in np.linspace(.2, q(5.2, 6.4), 5)] for z, y in X['strap']] + [[wall(z, b, .25 + th / 2 * (1 if z < zc - 6 else .8)) for b in np.linspace(1.6, np.interp(z, [free[0], zc, hind], [60, 58, 34]), 5)] for z in free] + [[(x, low + .05 + .012 * x * x, hind + .7) for x in np.linspace(.2, w - .6, 5)]]
+    muscle('sternohyoideus', S(rows, th, out='ve', nu=15, nv=64, fl=.62, belly=.35, edge=.5, ten=(.03, .02)))
+    end_ = [near('cartilago_thyroidea', p, .35) for p in ((15.5, -9.5, -25.5), (18.5, -6, -25), (20, -2, -25), (20, 1.6, -25.4))]; side = [[wall(z, b, .3 + th * .42) for b in np.linspace(np.interp(z, [free[0], zc], [66, 64]), np.interp(z, [free[0], zc], [106, 104]), 5)] for z in np.linspace(free[0], zc + q(.6, .4), 7)]
+    muscle('sternothyroideus', S([X['rib']] + [[(x, y + d, z) for x, d in zip(np.linspace(q(5.0, 6.2), q(6.2, 7.6), 5), np.linspace(1.2, q(5.0, 6.2), 5))] for z, y in X['strap'][1:]] + side + [end_], th * .78, out='la', nu=13, nv=60, fl=.6, belly=.4, edge=.5, ten=(.03, .03)))
+    # ---- floor of the mouth and tongue --------------------------------------------------------------------------------------------
+    jaw = trimesh.Trimesh(C['by']['mandibula']['v'] / u, C['by']['mandibula']['f'], process=False)
+    def hit(p, d, lift): p, d = A(*p), A(*d); r = jaw.ray.intersects_location([p], [d], multiple_hits=False)[0]; return (r[0] if len(r) else p) - d * lift
+    ma, mc = X['mylo']; ma = [hit((0, y, z), (1, 0, 0), .25) for z, y in ma]; mc = [A(.12, y, z) for z, y in mc]; muscle('mylohyoideus', S([ma, [mix(a, b, .5) - A(0, q(.35, .5), 0) for a, b in zip(ma, mc)], mc], q(.9, 1.2), out='ve', nu=25, nv=20, fl=.75, belly=.45, edge=.45))
+    x, y = X['genio'][0]; muscle('geniohyoideus', Z([hit((x, y, q(230, 220)), (0, 0, 1), .1)] + X['genio'][1:], X['gr'], asp=.85, up='do', tend=(.10, .04), r0=.45, r1=.55, k=16, n=40, peak=.5))
+    T_ = X['tongue']; sl = np.r_[0, np.cumsum([np.hypot(*(A(*b[0]) - A(*a[0]))) for a, b in zip(T_[:-1], T_[1:])])]; sl /= sl[-1]; at = lambda t, f: np.interp(t, sl, [f(a) for a in T_]); under = lambda t, x, lift: A(x, at(t, lambda a: a[1][1]) + lift, at(t, lambda a: a[1][0])); wide = lambda t, h=1.: at(t, lambda a: a[3] + (a[2] - a[3]) * min(1, .15 + h * 1.25)); back = lambda t: A(0, at(t, lambda a: a[0][1]), at(t, lambda a: a[0][0])); body = lambda t, s, h: mix(under(t, 0, 0), back(t), h) + A(wide(t, h) * s, 0, 0)
+    g = [hit((q(.8, 1.0), q(62, 134), z), (0, -1, 0), .15) for z in np.linspace(X['chin'][1], X['chin'][0], 4)]; ch = np.mean(g, 0); mid = lambda k, t: mix(ch, under(t, 0, 0), k)
+    muscle('genioglossus', S([g, [mid(.45, t) + A(q(.95, 1.2), 0, 0) for t in np.linspace(.30, .90, 5)], [under(t, q(1.5, 2.0), q(.2, .3)) for t in np.linspace(.25, .95, 5)], [under(t, q(1.6, 2.1), q(1.6, 2.1)) for t in np.linspace(.27, .95, 5)]], q(1.5, 2.0), out='la', nu=19, nv=26, fl=.5, belly=.45, edge=.5, ten=(.14, 0)))
+    muscle('hyoglossus', S([[(w * a, bas[:, 1].mean() + .5, bas[:, 2].max() + .1) for a in (.35, .65, .95)] + [mix(end, horn, .22) + A(.5, 0, .5)], [body(.86, 1.0, h) + A(q(.5, .7), 0, 0) for h in (.04, .24, .46, .66)], [body(.70, 1.0, h) + A(q(.35, .5), 0, 0) for h in (.06, .24, .42, .60)], [body(.50, .94, h) for h in (.14, .28, .42, .56)]], q(1.3, 1.8), out='la', nu=15, nv=26, fl=.5, belly=.4, edge=.5))
+    muscle('styloglossus', Z([mix(j2, j3, .52) + A(.4, .1, .8), mix(j2, j3, .16) + A(q(.5, 1.3), .0, 1.7), body(.88, 1.0, .78) + A(q(1.3, 1.7), 0, 0), body(.72, 1.0, .68) + A(q(.7, 1.0), 0, 0), body(.52, 1.0, .58) + A(q(.2, .3), 0, 0), body(.30, .92, .5)], q(1.5, 1.95), asp=.48, up='la', tend=(.06, .0), r0=.40, r1=.35, k=14, n=44, peak=.40))
+    # ---- muscles between the hyoid bones and the larynx -----------------------------------------------------------------------------
+    muscle('thyrohyoideus', S([[near('cartilago_thyroidea', p, .3) for p in ((15.5, -9.5, -20), (18.5, -5.5, -20), (20, -1.5, -20), (20, 2, -20))], [near('cartilago_thyroidea', p, .9) for p in ((14.5, -9.5, -9), (18, -5, -9), (19.5, -.5, -9), (19.3, 3, -9))], [mix(end, horn, t) + A(.75, 0, -.35) for t in (.06, .28, .52, .76)]], q(1.2, 1.6), out='la', nu=13, nv=22, fl=.55, belly=.5, edge=.5))
+    muscle('ceratohyoideus', S([[mix(end, horn, t) + A(-.1, 0, .35) for t in (.14, .34, .54, .74)], [mix(mix(end, horn, t), mix(end, j1, .35 + .75 * t), .5) + A(.25, 0, 0) for t in (.14, .34, .54, .74)], [mix(end, j1, t) + A(.05, .1, -.35) for t in (.35, .6, .85, 1.05)]], q(.9, 1.2), out='la', nu=11, nv=16, fl=.6, edge=.5))
+    muscle('stylohyoideus', Z([*[A(*p) for p in X['stylo']], end + A(.7, -.5, -.3)], q(.95, 1.25), asp=.42, up='la', tend=(.06, .06), r0=.5, r1=.55, k=12, n=64, peak=.5))
+    # ---- pharynx: bands from the bones at the side to the seam on its roof ------------------------------------------------------------------
+    o = q(.95, 1.2); th = q(1.0, 1.3)
+    def band(n, first, zr, zc_, a=(.38, .60, .82, 1.), off=0., th=th, nu=15, **k): t = np.linspace(H.at(zr), H.at(zc_), len(first)); rows = [first] + [list(H(t, np.full(len(t), b), o + off)) for b in a]; muscle(n, S([[p * (1, 1, 1) if p[0] > .15 else A(.15, p[1], p[2]) for p in r] for r in rows], th, out=(1, .5, 0), nu=nu, nv=26, fl=.65, belly=.45, edge=.45, **k))
+    band('hyopharyngeus', [mix(end, j1, .55) + A(.9, .1, 0), mix(end, horn, .30) + A(.95, 0, .1), mix(end, horn, .55) + A(.95, 0, 0), mix(end, horn, .78) + A(.95, 0, -.1), horn + A(.7, .1, -.3)], q(228.8, 193.6), q(221.6, 185.4), a=(.36, .58, .8, 1.))
+    band('thyropharyngeus', [near('cartilago_thyroidea', p, .3) for p in ((19, 8.5, -9), (20, 6.5, -14), (20.3, 5, -19), (20, 3.5, -25))], q(221.2, 184.9), q(214.6, 177.2), a=(.34, .58, .8, 1.))
+    band('cricopharyngeus', [near('cartilago_cricoidea', p, .3) for p in ((13, -1, -33), (13, -3, -36.5), (12.5, -4, -40), (12, -4, -42.5))], q(214.2, 176.7), q(207.0, 168.0), a=(.36, .58, .8, 1.))
+    ham = M['hamulo']; pal = X['palate']; low_ = lambda z, a, off: H(H.at(z), a, off)
+    muscle('pterygopharyngeus', S([[ham + A(.5, d, -.6) for d in (1.2, .2, -.9)], [low_(q(230.6, 196.), a, o) for a in (.86, .70, .54)], [low_(q(229.2, 194.), a, o) for a in (1., .84, .68)]], q(.9, 1.2), out=(1, .5, 0), nu=11, nv=22, fl=.55, edge=.5, ten=(.08, 0)))
+    muscle('palatopharyngeus', S([[A(pal[2][1] * .96, pal[2][0][1] + d, pal[2][0][0] + e) for d, e in ((.4, 3), (.2, .5), (-.1, -2))], [low_(z, a, .10) + A(.55, 0, 0) for z, a in ((q(233.6, 201), .36), (q(231.6, 198.4), .26), (q(229.8, 196), .12))], [low_(z, a, .10) + A(.55, 0, 0) for z, a in ((q(230.0, 195), .52), (q(229., 194.2), .34), (q(228.6, 193.6), .16))]], q(.8, 1.1), out='la', nu=11, nv=20, fl=.6, edge=.5))
+    muscle('stylopharyngeus_caudalis', Z([mix(j2, j3, .60) + A(-.5, -.3, .3), mix(mix(j2, j3, .42), low_(q(229.5, 194.6), .60, o), .5), low_(q(229.4, 194.4), .56, o + .15)], q(1.0, 1.35), asp=.5, up='cr', tend=(.06, .06), r0=.5, r1=.6, k=12, n=26, peak=.5))
+    tub = M['for_oval']; oa = A(*q((10.2, 88.6, 231.4), (9.6, 161.0, 192.6))); ob = A(*q((9.6, 87.4, 228.6), (10.4, 159.4, 188.6)))
+    muscle('tensor_veli_palatini', Z([oa, mix(oa, ham, .55) + A(.5, .3, .2), ham + A(.75, -.3, -.1), ham + A(.1, -1.6, .2), A(pal[1][1] * .55, pal[1][0][1] + .3, pal[1][0][0] - .5)], q(1.0, 1.3), asp=.5, up='la', tend=(.05, .38), r0=.5, r1=.4, k=12, n=34, peak=.32)); muscle('levator_veli_palatini', Z([ob, mix(ob, A(pal[2][1], pal[2][0][1], pal[2][0][0]), .5) + A(.8, .6, 0), A(pal[2][1] * .92, pal[2][0][1] + .9, pal[2][0][0] - 2), A(pal[3][1] * .42, pal[3][0][1] + .9, pal[3][0][0] + .6)], q(1.05, 1.4), asp=.55, up='la', tend=(.06, .0), r0=.5, r1=.4, k=12, n=32, peak=.45))
+    muscle('palatinus', Z([A(q(.65, .85), p[0][1] + (X['thick'] * .52 if i else .3), p[0][0] - (0 if i else .3)) for i, p in enumerate(pal)], q(.60, .8), asp=.5, up='do', tend=(.08, 0), r0=.5, r1=.4, k=10, n=30, peak=.5))
+    # ---- the salivary glands give way: the mandibular one lies behind the digastric, both let the stylohyoid pass ---------------------
+    by = C['by']; g = by['gl_mandibularis']; g['v'] = g['v'] + A(*X['gland']) * u; P = np.array(C['new'][[p['id'] for p in C['new']].index('stylohyoideus')]['v']) / u
+    for n in ('gl_mandibularis', 'gl_parotis'):
+        g = by[n]; v = g['v'] / u; line = P[P[:, 0] > 0]; d, i = cKDTree(line[:, 1:]).query(v[:, 1:]); r = q(2.4, 3.2); m = d < r; v[m, 0] = np.maximum(v[m, 0], line[i[m], 0] + q(.7, .9) * (1 - (d[m] / r)**2) - .6 * (d[m] / r)**2)
+        g['v'] = v * u; g['n'] = vnormals(g['v'], g['f'])
+    c, r = X['sub']; n = 60; k = 16; c = curve([A(*p) for p in c], n); r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(r)), r); r = ndi.gaussian_filter1d(r, 2, mode='nearest'); t = unit(np.gradient(c, axis=0)); a = unit(np.cross(t, [0, 1., 0])); b = np.cross(t, a); ph = np.linspace(0, 2 * np.pi, k, endpoint=False); w = np.linspace(0, 1, n)[:, None]; lobe = 1 + .09 * np.sin(38 * w + 2 * ph) + .06 * np.sin(61 * w - 3 * ph)
+    V = (c[:, None] + (r[:, None] * lobe * np.cos(ph))[..., None] * a[:, None] * .78 + (r[:, None] * lobe * np.sin(ph))[..., None] * b[:, None] * 1.12); I = np.arange(n * k).reshape(n, k); e, f, g, h = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel(); m = n * k; F = np.r_[np.c_[e, f, g], np.c_[e, g, h], np.c_[np.roll(I[0], -1), I[0], np.full(k, m)], np.c_[I[-1], np.roll(I[-1], -1), np.full(k, m + 1)]]; V = np.r_[V.reshape(-1, 3), c[:1], c[-1:]]; F = F if trimesh.Trimesh(V, F, process=False).volume > 0 else F[:, ::-1]
+    by['gl_sublingualis'].update(v=V * u, f=F, n=vnormals(V, F)); g = by['tonsilla_palatina']; g['v'] = g['v'] + A(*X['tonsil']) * u - (g['v'].min(0) + g['v'].max(0)) / 2

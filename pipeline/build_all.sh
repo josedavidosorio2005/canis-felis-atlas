@@ -18,6 +18,7 @@ paso endocast.py
 paso brain.py
 paso nervous_build.py deep_build.py
 paso "organs.py prep only"
+paso larynx.py                                             # the scan of the larynx, cut into cartilages, folds and hyoid bones
 paso ct_vessels.py heart.py                                # vessels of the belly, heart and great vessels, measured on the scans
 paso organs.py
 paso "lungs.py save"
