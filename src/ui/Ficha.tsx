@@ -32,7 +32,7 @@ export function PanelFicha() {
         <div class="nombre-parte" aria-live="polite">
           <h2>{f.n}</h2>
           <p class="latin" lang="la">{f.la}</p>
-          <p class="clase"><i style={{ '--c': color }} />{capa === 'musculo' && CARTILAGO.test(s.id) ? 'Cartílago' : SING[capa]}, {f.r}{par ? (s.lado === 'i' ? ', lado izquierdo' : ', lado derecho') : ''}</p>
+          <p class="clase"><i style={{ '--c': color }} />{capa === 'musculo' && CARTILAGO.test(s.id) ? 'Cartílago' : s.id === 'linea_alba' ? 'Aponeurosis' : SING[capa]}, {f.r}{par ? (s.lado === 'i' ? ', lado izquierdo' : ', lado derecho') : ''}</p>
         </div>
         <div class="botones">
           <button onClick={() => centrar(s.id, s.lado, margenDe(s.id))}><I.Centrar /><span>Acercar</span></button>

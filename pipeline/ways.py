@@ -5,6 +5,7 @@ from axial import Room, A, unit, smooth, refine, lighter, vnormals
 from deep import curve
 from limbs import Shaft
 from paws import Paw
+from concurrent.futures import ProcessPoolExecutor
 from scipy import ndimage as ndi, sparse
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
@@ -46,31 +47,34 @@ class Fields:
         return out
 
 def read(text):
-    """'id r0 r1 [< trunk] [> trunk] : station | station ...'; a station is x y z, or a letter of a frame with t, lateral, cranial; at its end s: under the skin, i: inside of a muscle. '~ id lat cra': along another cord, a little beside it; '=': as it was"""
+    """'id r0 r1 [< trunk] [> trunk] : station | station ...'; a station is x y z, or a letter of a frame with t, lateral, cranial; at its end s: under the skin, i: inside of a muscle, f: stays right there. '~ id lat cra [from to]': along another cord, a little beside it; '= k [from to]': as it was (its path k, or a part of it). fine: with places twice as close"""
     out = []
     for l in text.strip().splitlines():
         if not l.strip() or l.strip()[0] == '#': continue
-        a, b = l.split(':', 1); a = a.split(); q = dict(id=a[0], r=(float(a[1]), float(a[2])), start=None, end=None, st=[t.split() for t in b.split('|')])
+        a, b = l.split(':', 1); a = a.split(); q = dict(id=a[0], r=(float(a[1]), float(a[2])), start=None, end=None, step=.5 if 'fine' in a else 1., st=[t.split() for t in b.split('|')])
         for k, w in (('<', 'start'), ('>', 'end')):
             if k in a: q[w] = a[a.index(k) + 1]
         out.append(q)
     return out
-def cord(id, X, r, step=1., s=None, i=None, **more):
+def cord(id, X, r, step=1., s=None, i=None, f=None, **more):
     """a cord through some places: evenly spaced points, radii, and where it lies under the skin or inside of a muscle"""
-    X = np.asarray(X, float); n = max(7, int(np.linalg.norm(np.diff(X, axis=0), axis=1).sum() / step) + 1); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1)**.6 + 1e-9)]; q = np.linspace(0, d[-1], n); P = curve(X, n); e = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; k = np.linspace(0, e[-1], n); P = np.stack([np.interp(k, e, P[:, j]) for j in range(3)], 1); q = np.interp(k, e, q); f = lambda y: np.interp(q, d, np.asarray(y, float)) if y is not None else np.zeros(n); return dict(id=id, P=P, r=np.linspace(*r, n), s=smooth(f(s) * 1.6 - .3), m=1 - smooth(f(i) * 1.6 - .3), start=None, end=None) | more
-def place(table, S, old, step=1.):
+    X = np.asarray(X, float); n = max(7, int(np.linalg.norm(np.diff(X, axis=0), axis=1).sum() / step) + 1); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1)**.6 + 1e-9)]; q = np.linspace(0, d[-1], n); P = curve(X, n); e = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; k = np.linspace(0, e[-1], n); P = np.stack([np.interp(k, e, P[:, j]) for j in range(3)], 1); q = np.interp(k, e, q); g = lambda y: smooth((np.interp(q, d, np.asarray(y, float)) if y is not None else np.zeros(n)) * 1.6 - .3); return dict(id=id, P=P, r=np.linspace(*r, n), s=g(s), m=1 - g(i), free=1 - g(f), start=None, end=None) | more
+def place(table, S, old):
     """the cords of a table as they are led by their stations. S: {letter: Shaft}; old: the cords as they were"""
     out = []; first = {}
     for q in read(table):
-        X, s, i = [], [], []
+        X, s, i, f = [], [], [], []
         for t in q['st']:
-            k = t[-1] if t[-1] in 'si' and len(t) > 1 else ''; t = t[:-1] if k else t
-            if t[0] == '=': g = old[q['id']][int(t[1]) if len(t) > 1 else 0]; g = np.asarray(g[0], float); g = g[:: max(1, len(g) // 14)]
+            k = t[-1] if t[-1] in 'sif' and len(t) > 1 else ''; t = t[:-1] if k else t
+            if t[0] == '=':
+                g = np.asarray(old[q['id']][int(t[1]) if len(t) > 1 else 0][0], float)
+                if len(t) > 3: a, b = (int(round(float(e) * (len(g) - 1))) for e in t[2:4]); g = g[a:b + 1]; k = 'f'
+                g = g[np.unique(np.linspace(0, len(g) - 1, min(len(g), 24 if k else 14)).astype(int))]
             elif t[0] == '~': c = first[t[1]]['P']; a, b = float(t[2]), float(t[3]); d = unit(np.gradient(c, axis=0)); x = unit(A(1, 0, 0) - d * d[:, :1]); y = np.cross(d, x); y = y * np.sign(y[:, 2:3] - y[:, 1:2] * .3 + 1e-9); g = c + a * x + b * y; j = slice(*(int(round(float(e) * len(c))) for e in t[4:6])) if len(t) > 5 else slice(None); g = g[j]; g = g[::-1] if q['id'][0] == 'v' else g; g = g[::4]
             elif t[0] in S: g = S[t[0]].at(*map(float, t[1:4]))[None]
             else: g = A(*map(float, t[:3]))[None]
-            X += list(g); s += [float(k == 's')] * len(g); i += [float(k == 'i')] * len(g)
-        c = cord(q['id'], X, q['r'], step, s, i, start=q['start'], end=q['end']); first.setdefault(q['id'], c); out.append(c)
+            X += list(g); s += [float(k == 's')] * len(g); i += [float(k == 'i')] * len(g); f += [float(k == 'f')] * len(g)
+        c = cord(q['id'], X, q['r'], q['step'], s, i, f, start=q['start'], end=q['end']); first.setdefault(q['id'], c); out.append(c)
     return out
 def tie(cords, fade=7):
     """a branch comes out of its trunk (a vein: joins it) at the nearest place, on a slant"""
@@ -83,7 +87,7 @@ def tie(cords, fade=7):
 def relax(F, cords, rounds=160, gap=.08, hold=.03):
     """they leave bones and muscles by the shortest way (or lie down on the outermost muscle), keep off each other, and stay smooth and near to where they were led"""
     n = [len(c['P']) for c in cords]; o = np.r_[0, np.cumsum(n)]; cat = lambda k: np.concatenate([np.broadcast_to(c[k], len(c['P'])) for c in cords]); P, r, m, s = np.concatenate([c['P'] for c in cords]), cat('r'), cat('m'), cat('s'); own = np.repeat(np.arange(len(n)), n); P0 = P.copy(); ends = np.concatenate([np.minimum(np.arange(k), np.arange(k)[::-1]) for k in n])
-    w = np.concatenate([np.minimum(smooth(np.arange(k) / 5) if c['start'] is None else 1, smooth(np.arange(k)[::-1] / 5) if c['end'] is None and c.get('fixed') else 1) * np.ones(k) for k, c in zip(n, cords)])[:, None]; w0 = w[:, 0]
+    w = np.concatenate([np.minimum(smooth(np.arange(k) / 5) if c['start'] is None else 1, smooth(np.arange(k)[::-1] / 5) if c['end'] is None and c.get('fixed') else 1) * np.ones(k) * c.get('free', 1.) for k, c in zip(n, cords)])[:, None]; w0 = w[:, 0]
     for c, a, b in zip(cords, o[:-1], o[1:]): c['P'] = P[a:b]
     for k in range(rounds):
         cool = 1 - .6 * k / rounds; T = np.concatenate([unit(np.gradient(P[a:b], axis=0)) for a, b in zip(o[:-1], o[1:])]); i, j = cKDTree(P).query_pairs(2 * r.max() + gap, output_type='ndarray').T; q = (own[i] != own[j]) & (np.minimum(ends[i], ends[j]) > 5); i, j = i[q], j[q]; d = P[j] - P[i]; t = T[i] * np.sign((T[i] * T[j]).sum(1, keepdims=True)) + T[j]; along = np.abs((T[i] * T[j]).sum(1)) > .75; t = unit(t); g = d - (d * t).sum(1, keepdims=True) * t; q = along & (np.abs((d * t).sum(1)) < .8); d = np.where(q[:, None], g + 1e-3 * np.cross(t, [.3, .5, .8]), d); L = np.linalg.norm(d, axis=1); e = np.where(along & ~q, 0, (r[i] + r[j] + gap - L).clip(0)); g = .5 * (e / (L + 1e-6))[:, None] * d; M, c = np.zeros_like(P), np.full(len(P), 1e-6); np.add.at(M, i, -g); np.add.at(M, j, g); np.add.at(c, i, e > 0); np.add.at(c, j, e > 0); P += (M / np.maximum(c, 1)[:, None]) * w * .8
@@ -93,6 +97,11 @@ def relax(F, cords, rounds=160, gap=.08, hold=.03):
         if q.any(): g = np.zeros_like(P); g[q] = unit(F.grad(F.bone, P[q])); P += w * (need * .9)[:, None] * g
         P += w * hold * (P0 - P); tie(cords)
     for c, a, b in zip(cords, o[:-1], o[1:]): c['P'] = P[a:b].copy(); c['moved'] = np.linalg.norm(P[a:b] - P0[a:b], axis=1)
+    return cords
+def slim(F, cords, least=.42):
+    """where a bony canal is narrower than a cord, the cord gets as thin as the canal (never below a share of itself)"""
+    for c in cords:
+        w = np.clip(F.bone(c['P']) - .03, least * c['r'], c['r']) / c['r']; w[:3] = w[-3:] = 1; w = ndi.minimum_filter1d(w, 3); c['r'] = c['r'] * np.minimum(ndi.gaussian_filter1d(w, 1.5, mode='nearest'), w + .15)
     return cords
 def inside(F, cords, most=.6):
     """where a cord still lies inside of a muscle or bone: [(id, share of its length, part, depth)]"""
@@ -131,16 +140,51 @@ def room(Q, cords, u, least=.58, L=.55, gap=.1, more=1.12, say=()):
 SOLE = [(.1, -6.8), (.3, -6.4), (.55, -5.6), (.8, -4.2), (.93, -3.6)]; BACK = [(.14, 2.7), (.35, 2.5), (.6, 2.1), (.82, 1.6), (.93, 1.2)]; GROOVE = [(.12, 1.), (.35, .7), (.6, .6), (.82, .8), (.93, 1.)]; DEEP = [(.12, -3.4), (.35, -3.6), (.6, -3.4), (.8, -3.6)]
 WEB = dict(hind=[
     ('n_plantaris_medialis', 'n_plantaris_medialis', (2, 3, 4), (.3, .24), SOLE, [], -.7, 0), ('n_plantaris_lateralis', 'n_plantaris_lateralis', (2, 3, 4), (.2, .14), DEEP, [], None, 0), ('aa_plantares', 'aa_plantares', (2, 3, 4), (.3, .24), SOLE, [], -.55, 0), ('aa_plantares', 'a_dorsalis_pedis', (2, 3, 4), (.3, .22), DEEP, [], None, 0),
-    ('n_fibularis_superficialis', 'n_fibularis_superficialis', (2, 3, 4), (.32, .24), BACK, [], .55, 1), ('a_dorsalis_pedis', 'a_dorsalis_pedis', (2, 3, 4), (.32, .22), GROOVE, [], .4, 0), ('v_saphena_lateralis', 'v_saphena_lateralis', (3, 4), (.32, .5), BACK, [], None, 1), ('v_saphena_medialis', 'v_saphena_medialis', (2,), (.32, .5), BACK, [], None, 1)])
-EDGE = dict(hind=[('n_plantaris_medialis', 2, -1, (.24, .13), -.6), ('n_plantaris_lateralis', 5, 1, (.28, .14), -.6), ('n_fibularis_superficialis', 5, 1, (.26, .13), .5)])
+    ('n_fibularis_superficialis', 'n_fibularis_superficialis', (2, 3, 4), (.32, .24), BACK, [], .55, 1), ('a_dorsalis_pedis', 'a_dorsalis_pedis', (2, 3, 4), (.32, .22), GROOVE, [], .4, 0), ('v_saphena_lateralis', 'v_saphena_lateralis', (3, 4), (.32, .5), BACK, [], None, 1), ('v_saphena_medialis', 'v_saphena_medialis', (2,), (.32, .5), BACK, [], None, 1)],
+  fore=[
+    ('n_medianus', 'n_medianus', (2, 3), (.3, .24), SOLE, [], -.7, 0), ('n_ulnaris', 'n_ulnaris', (4,), (.3, .24), SOLE, [], -.7, 0), ('n_ulnaris', 'n_ulnaris', (2, 3, 4), (.2, .14), DEEP, [], None, 0), ('a_mediana', 'a_mediana', (2, 3, 4), (.3, .24), SOLE, [], -.55, 0), ('a_radialis', 'a_radialis', (2, 3, 4), (.28, .2), DEEP, [], None, 0),
+    ('n_radialis_superficialis', 'n_radialis_superficialis', (2, 3, 4), (.32, .24), BACK, [], .55, 1), ('a_brachialis_superficialis', 'a_brachialis_superficialis', (2, 3, 4), (.27, .2), BACK, [], .4, 1), ('v_cephalica_accessoria', 'v_cephalica_accessoria', (2, 3, 4), (.32, .5), BACK, [], None, 1)])
+EDGE = dict(hind=[('n_plantaris_medialis', 2, -1, (.24, .13), -.6), ('n_plantaris_lateralis', 5, 1, (.28, .14), -.6), ('n_fibularis_superficialis', 5, 1, (.26, .13), .5)],
+            fore=[('n_medianus', 2, -1, (.24, .13), -.6), ('n_ulnaris', 5, 1, (.28, .14), -.6), ('n_ulnaris.1', 5, 1, (.2, .12), .4)])
 def web(by, S, limb, C):
     """the branches of the paw, as cords that belong to those of the table"""
     hand = limb == 'fore'; p = Paw(by, S['R' if hand else 'T'], 'manus' if hand else 'pedis'); m, a, b = p.pre[:3]; k = p.s_ if hasattr(p, 's_') else 1.; out = []; bone = lambda i, t: p.ax[f'{m}{i}'][0] + t * (p.ax[f'{m}{i}'][1] - p.ax[f'{m}{i}'][0]); mid = lambda i, t, h: (bone(i, t) + bone(i + 1, t)) / 2 + h * unit(p.ax[f'{m}{i}'][2] + p.ax[f'{m}{i + 1}'][2])
-    main = {}; [main.setdefault(c['id'], c) for c in C]
+    main = {}; [main.setdefault(k, c) for c in C for k in (c['id'], f"{c['id']}.{sum(o['id'] == c['id'] for o in C[:next(j for j, o in enumerate(C) if o is c)])}")]
     def digit(id, i, side, r, own, do, first, s): X = [*first] + [p.at((f'{x}{i}', t, do, side * .85, .22, .06))[:3] for x, t in ((a, .16), (a, .5), (a, .88), (b, .25), (b, .6), (b, .95)) if f'{x}{i}' in p.ax]; out.append(cord(id, X, r, .8, [float(s)] * len(X), start=own))
     for id, trunk, spaces, r, way, first, do, s in WEB[limb]:
         for i in spaces:
             X = [mid(i, t, h) for t, h in way]; X = X[::-1] if id[0] == 'v' else X; o = main.get(trunk); c = cord(id, X, r, .8, [float(s)] * len(X), **({'end': o} if id[0] == 'v' else {'start': o})); out.append(c)
             if do is not None: [digit(id, j, e, (r[1] * .8, r[1] * .5), c, do, [mid(i, .86, way[-1][1])], s) for j, e in ((i, 1), (i + 1, -1))]
-    for id, i, side, r, do in EDGE[limb]: digit(id, i, side, r, main.get(id), do, [p.at((f'{m}{i}', t, do, side, .3, .1))[:3] for t in (.15, .5, .85)], 1)
+    for id, i, side, r, do in EDGE[limb]: digit(id.split('.')[0], i, side, r, main.get(id), do, [p.at((f'{m}{i}', t, do, side, .3, .1))[:3] for t in ((.86,) if '.' in id else (.15, .5, .85))], 1)
     return out
+
+# ---- the whole: both limbs at once
+FRAME = dict(hind=dict(F='femur', T='tibia', N='mt3'), fore=dict(S='scapula', H='humerus', R='radius', W='mc3')); KEEP = {'n_femoralis': (0, 1, 2), 'n_obturatorius': (0, 1, 2), 'v_iliaca_communis': (1,)}      # what stays of the cords as they were: the roots of two nerves and the vein of the right side
+LAID, JOB = set(), {}
+def boxes(by, limb, cat):
+    """the grids around a limb: the body coarse, the paw fine, and very fine the hole in the cat's humerus through which the brachial artery and the median nerve pass"""
+    soft = [q for q in by.values() if q['sys'] != 'hueso' and not q['id'].startswith(LIGA) and not (q['sys'] == 'musculo' and q['capa'] < 1)]; hard = [q for q in by.values() if q['sys'] == 'hueso']; e = lambda n, k: by[n]['v'][:, k]
+    if limb == 'hind': B = [([-8, e('tibia', 1).min() - 8, -200], [52, 108 if cat else 136, -40 if cat else -52], .5), ([12, e('mt3', 1).min() - 26, e('mt3', 2).min() - 24], [46, e('talus', 1).max() + 16, e('mt3', 2).max() + 36], .25)]
+    else: B = [([-2, e('radius', 1).min() - 6, 50], [62, e('scapula', 1).max() + 4, 170 if cat else 150], .5), ([8, e('mc3', 1).min() - 26, e('mc3', 2).min() - 24], [60, e('radius', 1).min() + 18, e('mc3', 2).max() + 36], .25)] + [([15, -19, 104], [31, -1, 121], .16)] * cat
+    return Fields([Box(soft, hard, *b) for b in B])
+def cords(limb):
+    """all cords of a limb in their places, and where they still lie inside of something"""
+    import importlib
+    by, old, sp = JOB['by'], JOB['old'], JOB['sp']; F = boxes(by, limb, sp == 'gato'); S = {k: Shaft(by[n]) for k, n in FRAME[limb].items()}; C = place(importlib.import_module(f'ways_{limb}').WAY[sp], S, old); C += web(by, S, limb, C); relax(F, C); slim(F, C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, 1.)
+def lay(Q, NV, VS, mm, sp, limbs=('hind', 'fore')):
+    """puts the new cords of the limbs in the place of the old ones and lets the muscles make room for them"""
+    from rest import flow
+    u = mm if mm < 1 else 1.8; JOB.update(sp=sp, by={q['id']: dict(id=q['id'], sys=q['sys'], capa=q['capa'], side=q['side'], v=q['v'] / u, f=q['f']) for q in Q if q['sys'] in ('hueso', 'musculo') or q['id'] in ('colon', 'rectum')}, old={n: [(np.asarray(P, float) / u, np.asarray(r) / u) for P, r in L] for G in (NV, VS) for n, L in G.items()})
+    with ProcessPoolExecutor(2) as ex: R = list(ex.map(cords, limbs))
+    C = [c for c_, _ in R for c in c_]; G = {}; [G.setdefault(c['id'], []).append((c['P'], c['r'])) for c in C]; round_ = flow(G, 1 - 1e-9); k = {}
+    for c in C: j = k[c['id']] = k.get(c['id'], -1) + 1; c['P'] = G[c['id']][j][0]
+    made = room(Q, C, u); LAID.update(G)
+    for n, L in G.items():
+        T = NV if n in NV or n[:2] in ('n_', 'nn') or n[:6] == 'plexus' else VS; new = [(P * u, r * u) for P, r in L]
+        for k in KEEP.get(n, ()):
+            P, r = T[n][k]; P = np.array(P, float); x = np.linspace(0, 1, len(P))
+            if n[0] == 'v': P += np.outer(1 - smooth(x / .6), L[0][0][0] * u * [-1, 1, 1] - P[0])
+            else: P += np.outer(smooth((x - .4) / .6), L[0][0][0] * u - P[-1])
+            new.insert(k, (P, r))
+        T[n] = new
+    return dict(cords=len(C), rounded=len(round_), grooves=len(made), deepest=max(made.values()), inside=[b[:4] for _, B in R for b in B])

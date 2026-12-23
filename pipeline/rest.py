@@ -221,13 +221,14 @@ TRUNK = {
 BOTH = [('v_mediana_cubiti', 'v_cephalica', 0)]                                # bridges between two trunks: their other end
 FAR = ('v_saphena_lateralis', 'v_profunda_femoris', 'v_mediana_cubiti', 'truncus_pudendoepigastricus', 'a_uterina', 'v_epigastrica_caudalis_superficialis')
 def graft(Q, NV, VS, mm):
-    """every branch reaches the middle of its trunk with a short curve; without it some would start in mid air"""
+    """every branch reaches the middle of its trunk with a short curve; without it some would start in mid air. Those laid by ways.py already do"""
+    from ways import LAID
     mm = mm if mm < 1 else 1.8; by = {q['id']: q['v'] for q in Q}; done = {}; mir = np.array([-1., 1, 1])
     def dense(Y, r):
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Y, axis=0), axis=1))]; q = np.linspace(0, s[-1], max(2, int(s[-1] / (.3 * mm)))); return np.stack([np.interp(q, s, Y[:, k]) for k in range(3)], 1), np.interp(q, s, np.broadcast_to(r, len(Y)))
     for G in (NV, VS):
         for n, names, e in [(n, t, -1 if n[:2] in ('v_', 'vv') else 0) for n, t in TRUNK.items()] + BOTH:
-            if n not in G: continue
+            if n not in G or n in LAID: continue
             for j in range(len(G[n])):
                 Y, r = np.asarray(G[n][j][0], float), np.broadcast_to(G[n][j][1], len(G[n][j][0])).astype(float); P, R = [], []
                 for m in names.split():

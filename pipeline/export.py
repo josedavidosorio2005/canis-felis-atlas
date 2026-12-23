@@ -200,9 +200,15 @@ def build(sp):
     from fore import fore; print(sp, 'muscles of the fore limb, volume before and after', fore(Q, mm, sp, att=own), round(time.time() - t0, 1), 's')
     new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
     new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more | own; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
+    from belly import belly; alba, ends_ = belly(Q, mm, sp, True); Q.append(alba); hold[alba['id']] = ends_
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
+    # ---- nerves and vessels where they really run: on the muscles, through the bones, in the gaps between the muscles ---------
+    from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
+    VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm)
+    from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
+    from ways import lay; print(sp, 'cords of the limbs', lay(Q, NV, VS, mm, sp), round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
@@ -217,9 +223,7 @@ def build(sp):
     same = [q for q in Q if q.get('fijo')]; V = np.concatenate([q['v'] for q in same]); x = np.concatenate([q['ao'] for q in same]); _, i = np.unique(np.round(V / (.01 * mm)).astype(np.int64), axis=0, return_inverse=True); i = i.reshape(-1); x = (np.bincount(i, x) / np.bincount(i))[i]; o = 0     # one shade on each side of a seam
     for q in same: q['ao'] = x[o:o + len(q['v'])]; o += len(q['v'])
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
-    from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
-    VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm); fat(Q, CT, mm)
-    from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
+    fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
     from rest import flow; print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm), flow(VS, mm), 'and joined again', graft(Q, NV, VS, mm))
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))

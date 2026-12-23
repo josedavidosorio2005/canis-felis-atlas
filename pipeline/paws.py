@@ -49,6 +49,12 @@ def untangle(p, cords, rounds=90, gap=.06):
 def root(o, c, n=6):
     """a branch comes out of the middle of the cord it belongs to"""
     e = np.clip(np.arange(n) / (n - 1), 0, 1)[:, None]; j = cKDTree(o['P']).query(c['P'][:n])[1]; c['P'][:n] += (1 - e)**2 * (o['P'][j] - c['P'][:n]); m = min(n, len(c['r'])); c['r'][:m] = np.minimum(c['r'][:m], o['r'][j][:m] * .9)
+def forks(L):
+    """the branches come out of their cord, and what is left of the cord between them runs out thin"""
+    for o in L:
+        w = [c for c in L if c['id'] == o['id'] and c is not o and c['branch'] and not isinstance(c['branch'], str)]
+        if not w or o is not next(c for c in L if c['id'] == o['id'] and c is not w[0]): continue
+        [root(o, c) for c in w]; e = np.r_[0, np.cumsum(np.linalg.norm(np.diff(o['P'], axis=0), axis=1))]; o['r'] = o['r'] * (.25 + .75 * smooth((e[-1] - e) / 2.2))
 def ribbon(p, c, k=7):
     """the mesh of a cord, flattened against the bone it lies on"""
     P, r = c['P'], c['r']; t = unit(np.gradient(P, axis=0)); d, q = p.tree.query(P, k=12); N = P - p.P[q].mean(1); N = ndi.gaussian_filter1d(unit(N), 2., axis=0, mode='nearest'); N = unit(N - (N * t).sum(1, keepdims=True) * t); B = np.cross(t, N); h = np.linspace(0, 2 * np.pi, k, endpoint=False); a = np.sqrt(c['asp'] if c['branch'] else 1 + (c['asp'] - 1) * smooth((np.arange(len(P)) - 1.5) / 5)) * np.ones(len(P)); a = a[:, None, None]; n = np.cos(h)[None, :, None] * N[:, None] / a + np.sin(h)[None, :, None] * B[:, None] * a; m = len(P); v = np.r_[(P[:, None] + r[:, None, None] * n).reshape(-1, 3), P[:1] - .4 * r[0] * t[:1], P[-1:] + .4 * r[-1] * t[-1:]]
@@ -87,7 +93,7 @@ def hand(by, sp, S):
         q = [(1.0, (e[0] + .4 * x, -1.), back, .5, 3.9), (1.045, (e[0] + .9 * x, -1.), back, .55, 3.8), (f'mc{i}', .22, -1, 0, .56, 3.4), (f'mc{i}', .5, -1, 0, .56, 3.5), (f'mc{i}', .7, -1, 0, .5, 3.1), (f'mc{i}', .8, -1, 0, .28, 2.6)]; add(n, q, 1.5, True)
         for k in (-1, 1): add(n, [(f'mc{i}', .62, -1, .04 * k, .36, 3.4), (f'mc{i}', .74, -1, .1 * k, .4, 2.8), (f'mc{i}', .88, -1, .26 * k, .4, 1.9), (f'mc{i}', 1.02, -1, .42 * k, .38, .9), (f'fp{i}', .4, -1, .85 * k, .36, .2), (f'fp{i}', .85, -.7, .9 * k, .34, .1), (f'fm{i}', .1, -.6, .8 * k, .34), (f'fm{i}', .2, -.6, .7 * k, .32, -.25)], 1.3, 'slip')
     from palm import manus; manus(p, sp, add)
-    untangle(p, L); [root(next(o for o in L if o['id'] == c['id'] and o is not c), c) for c in L if c['branch'] and not isinstance(c['branch'], str)]; p.small = [c for c in L if c['branch'] == 'belly']; return p, {n: (t, [c for c in L if c['id'] == n]) for n, t in T.items()}
+    untangle(p, L); forks(L); p.small = [c for c in L if c['branch'] == 'belly']; return p, {n: (t, [c for c in L if c['id'] == n]) for n, t in T.items()}
 # extensor of the first two digits between the end of its belly and the wrist: t, lat, cra, girth
 ANTE_ = dict(perro=[(.605, 6.8, -.3, .62), (.68, 6.1, 1.3, .5), (.76, 4.8, 2.9, .44), (.84, 2.7, 3.3, .4)], gato=[(.605, 4.1, -1.6, .62), (.68, 4., .1, .5), (.76, 3.5, 2.1, .44), (.84, 2.1, 2.6, .4)])
 
@@ -127,4 +133,4 @@ def foot(by, sp, S):
         n = 'flexor_digitorum_superficialis_pedis'; a, b = C['s']; add(n, [('T', -5, (a + .4 * x, -3.), back_, .5, 3.3), ('T', 0, (b + 1.1 * x, -3.), back_, .54, 3.7), (f'mt{i}', .22, -1, 0, .54, 3.4), (f'mt{i}', .5, -1, 0, .54, 3.4), (f'mt{i}', .7, -1, 0, .48, 3.), (f'mt{i}', .8, -1, 0, .28, 2.5)], 1.5, True)
         for k in (-1, 1): add(n, [(f'mt{i}', .62, -1, .04 * k, .35, 3.2), (f'mt{i}', .74, -1, .1 * k, .38, 2.7), (f'mt{i}', .88, -1, .26 * k, .38, 1.8), (f'mt{i}', 1.02, -1, .42 * k, .36, .9), (f'hp{i}', .4, -1, .85 * k, .34, .2), (f'hp{i}', .85, -.7, .9 * k, .32, .1), (f'hm{i}', .1, -.6, .8 * k, .32), (f'hm{i}', .2, -.6, .7 * k, .3, -.25)], 1.3, 'slip')
     from palm import pedis; pedis(p, sp, add)
-    untangle(p, L); [root(next(o for o in L if o['id'] == c['id'] and o is not c), c) for c in L if c['branch'] and not isinstance(c['branch'], str)]; p.small = [c for c in L if c['branch'] == 'belly']; return p, {n: (t, [c for c in L if c['id'] == n]) for n, t in T.items()}
+    untangle(p, L); forks(L); p.small = [c for c in L if c['branch'] == 'belly']; return p, {n: (t, [c for c in L if c['id'] == n]) for n, t in T.items()}

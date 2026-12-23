@@ -13,13 +13,13 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 | | Perro | Gato |
 |---|---|---|
 | Huesos, dientes y cartílagos | 193 | 189 |
-| Músculos, ligamentos y discos | 219 | 220 |
-| Nervios y ganglios | 86 | 86 |
-| Arterias y venas | 109 | 109 |
+| Músculos, ligamentos y discos | 220 | 221 |
+| Nervios y ganglios | 90 | 90 |
+| Arterias y venas | 122 | 122 |
 | Órganos, glándulas y piel | 78 | 77 |
 | Partes del encéfalo | 12 | 12 |
 
-- **706 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **724 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
