@@ -163,7 +163,7 @@ def build(sp):
     from spine import spine; SP, _ = spine(B, mm); teat = S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
     pad = S['tori_digitales'][0]; zf = pad[:, 2] > pad[:, 2].mean(); a, h = pad[zf], pad[~zf]; pa, ph = a[np.argsort(a[:, 1])[:20]].mean(0), h[np.argsort(h[:, 1])[:20]].mean(0); ang = np.degrees(np.arctan2(pa[1] - ph[1], pa[2] - ph[2])); R_ = rot([1, 0, 0], ang); g = min((pa @ R_.T)[1], (ph @ R_.T)[1]); mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
-    from throat import throat, OLD; skip = (DOGONLY if cat else CATONLY) | set(OLD); mus = {}; O = {n: q for n, q in O.items() if n not in OLD}         # the throat is made as one set, further down
+    from throat import throat, OLD; from face import face, OLD as FACE; skip = (DOGONLY if cat else CATONLY) | set(OLD) | set(FACE); mus = {}; O = {n: q for n, q in O.items() if n not in OLD}         # throat and face are made as sets, further down
     for n, (v, f) in list(M.items()) + list(er.items()):
         if n != 'erector_spinae' and n not in skip: mus[n] = (v, f, None, None, None, None)
     for n, d in D.items():
@@ -196,6 +196,7 @@ def build(sp):
     from jaw import jaw; print(sp, 'muscles of the jaw moved (mm)', jaw(Q, mm, sp, ring))
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial)); print(sp, 'masseter again', jaw(Q, mm, sp, ring, True))
     new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
+    new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')

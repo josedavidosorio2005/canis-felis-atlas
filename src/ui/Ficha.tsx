@@ -7,6 +7,7 @@ import { ACCIDENTES, accidentesDe, FICHAS, grupoDe, GRUPOS, musculosDe, nacenEn,
 import { leccion } from '../estudio/guia';
 import { estaMarcada, marcarParte, notas } from '../estudio/memoria';
 import { decir, hayVoz } from '../estudio/voz';
+import { CARTILAGO } from '../visor/colores';
 import { avisar, conFicha, extendida, movil } from './estado';
 import * as I from './iconos';
 
@@ -31,7 +32,7 @@ export function PanelFicha() {
         <div class="nombre-parte" aria-live="polite">
           <h2>{f.n}</h2>
           <p class="latin" lang="la">{f.la}</p>
-          <p class="clase"><i style={{ '--c': color }} />{SING[capa]}, {f.r}{par ? (s.lado === 'i' ? ', lado izquierdo' : ', lado derecho') : ''}</p>
+          <p class="clase"><i style={{ '--c': color }} />{capa === 'musculo' && CARTILAGO.test(s.id) ? 'Cartílago' : SING[capa]}, {f.r}{par ? (s.lado === 'i' ? ', lado izquierdo' : ', lado derecho') : ''}</p>
         </div>
         <div class="botones">
           <button onClick={() => centrar(s.id, s.lado, margenDe(s.id))}><I.Centrar /><span>Acercar</span></button>

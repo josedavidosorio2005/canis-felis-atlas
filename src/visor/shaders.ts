@@ -196,8 +196,8 @@ void main(){
     vec4 hf = hebrasG(q, f, 5.6, clamp(pix * 1.8, .0052, .0125)), hg = hebrasG(q + 3.1, f, 1.9, clamp(pix * 5., .0155, .034)); float fino = hf.x, grueso = hg.x; if (uLado > .5) f.x = -f.x;
     float t = clamp(vA.x + (fino - .5) * .9 * step(.02, vA.x) * step(vA.x, .98), 0., 1.); t = smoothstep(.25, .75, t); float h = fino * .75 + grueso * .5; fil = fino;
     vec3 rojo = alb * (.84 + .32 * az); vec3 a = mix(rojo * .55, rojo * 1.32 + vec3(.022, .016, .014), smoothstep(.36, .66, h * .8)); a = mix(a, vec3(.60, .38, .32), smoothstep(.58, .74, fino) * .26); 
-    vec3 ten = vec3(.70, .64, .53) * (.74 + .5 * fino); alb = mix(a, ten, t); alb = mix(alb, vec3(.70, .50, .40), (1. - vA.y) * (1. - vA.y) * .10);
-    N = bulto(N, hf.yzw * 4.2 + hg.yzw * .95, mix(.030, .016, t) * smoothstep(.0095, .0022, pix) * clamp(pix / .0032, .24, 1.)); rug = mix(.40, .30, t) + .12 * grueso; f0 = .045; sss = vec3(.5 * (1. - t)); moj = 1.05; }
+    bool gris = vTipo > 1.5; vec3 ten = (vTipo > .5 ? vCol.rgb : vec3(.70, .64, .53)) * (gris ? .92 + .12 * fino : .74 + .5 * fino); alb = mix(a, ten, t); // ligaments and discs have their own colour; cartilage is smooth alb = mix(alb, vec3(.70, .50, .40), (1. - vA.y) * (1. - vA.y) * .10);
+    N = bulto(N, hf.yzw * 4.2 + hg.yzw * .95, mix(.030, gris ? .004 : .016, t) * smoothstep(.0095, .0022, pix) * clamp(pix / .0032, .24, 1.)); rug = mix(.40, gris ? .24 : .30, t) + .12 * grueso; f0 = .045; sss = vec3(.5 * (1. - t)); moj = 1.05; }
   #endif
   #ifdef ORGANO
   { vec4 o1 = ruidoG(p * 1.6), o2 = ruidoG(p * 6.1 + .7); float n1 = o1.x, n2 = o2.x, tipo = vTipo; 

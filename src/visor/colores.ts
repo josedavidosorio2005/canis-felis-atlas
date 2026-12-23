@@ -13,11 +13,13 @@ const ORGANOS: Record<string, [string, number, number?]> = {
 };
 /** arteries red and veins blue, by what they carry away or bring back; the pulmonary ones the other way round, by the blood inside */
 const vaso = (id: string) => (id === 'ductus_thoracicus' ? '#e3e2bd' : /^(v?v_|vena_cava|vena_portae$|sinus_durae|plexus_vert)/.test(id) ? (/^(vena_portae|v_lienalis|v_mesenterica_)/.test(id) ? '#5a4fa6' : id.startsWith('vena_cava') ? '#3c5a9e' : '#3560b4') : /^(truncus_pulmonalis|aa_pulmonales)$/.test(id) ? '#4d6fae' : id === 'venae_pulmonales' ? '#b5463c' : id.startsWith('aorta') ? '#c0322a' : '#cf2a20');
+/** cartilages of the ear: they lie among its muscles, but look like what they are */
+export const CARTILAGO = /^(cartilago_au|cartilago_an|scutulum)/;
 export function colorDe(id: string, s: Sistema, k = 0): { c: Color; rug: number; tipo: number } {
   let hex = '#e9dcc0', rug = 0.6, tipo = 0;
   if (s === 'hueso') { if (/^d[ul]_/.test(id)) { hex = '#f3ecd9'; tipo = 1; } else if (/^cc\d/.test(id)) { hex = '#d9d8c8'; tipo = 2; } }
   else if (s === 'musculo') {
-    if (id.startsWith('lig_')) { hex = '#e8e0cc'; tipo = 1; } else if (/^(meniscus|disci)/.test(id)) { hex = '#d6e0da'; tipo = 1; } else if (id.startsWith('nuclei')) { hex = '#9cc7bd'; tipo = 1; } else hex = k === 0 ? '#b27a68' : k === 1 ? '#9c4034' : k === 2 ? '#903a30' : '#82342c';
+    if (id.startsWith('lig_')) { hex = '#e8e0cc'; tipo = 1; } else if (/^(meniscus|disci)/.test(id)) { hex = '#d6e0da'; tipo = 1; } else if (CARTILAGO.test(id)) { hex = '#ccd8d8'; tipo = 2; } else if (id.startsWith('nuclei')) { hex = '#9cc7bd'; tipo = 1; } else hex = k === 0 ? '#b27a68' : k === 1 ? '#9c4034' : k === 2 ? '#903a30' : '#82342c';
   } else if (s === 'organo') {
     if (id.startsWith('pulmo_')) { hex = '#d99a97'; rug = 0.4; tipo = 1; } else if (id.startsWith('ln_')) { hex = '#b9a06f'; rug = 0.4; } else if (id.startsWith('gl_') && !ORGANOS[id]) { hex = '#d3a184'; rug = 0.42; tipo = 5; } else { const o = ORGANOS[id]; if (o) [hex, rug, tipo] = [o[0], o[1], o[2] ?? 0]; }
   } else if (s === 'encefalo') hex = /^(lobus|bulbus)/.test(id) ? '#dcaea0' : id === 'cerebellum' ? '#d5a294' : id === 'hypophysis' ? '#d98f62' : '#e2c3ac';

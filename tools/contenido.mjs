@@ -33,7 +33,8 @@ for (const [g, ids, n, la, r, tipo, desc, art, cl, df] of leer('huesos'))
   }
 for (const [g, id, n, la, r, , o, i, v, a, cl, df, ho, hi, ne] of leer('musculos')) {
   const l = (t) => (t ?? '').split(' ').filter((x) => x && x[0] !== '~'); // ~ only guides the model: the muscle ends in soft tissue there
-  alta(id, { n, la, g, r, c: [['Origen', o], ['Inserción', i], ['Inervación', v], ['Acción', a]], cl, df, o: l(ho), i: l(hi), v: l(ne) });
+  const cartilago = /^(cartilago_|scutulum)/.test(id); // of the ear: they go with its muscles
+  alta(id, { n, la, g, r, c: cartilago ? [['Situación', o], ['Forma y relaciones', i], ['Función', a]] : [['Origen', o], ['Inserción', i], ['Inervación', v], ['Acción', a]], cl, df, o: l(ho), i: l(hi), v: l(ne) });
 }
 for (const [g, id, n, la, r, o, t, m, s, cl, df] of leer('nervios')) alta(id, { n, la, g, r, c: [['Origen', o], ['Recorrido', t], ['Motor', m], ['Sensitivo', s]], cl, df });
 for (const [g, id, n, la, r, tipo, o, t, te, cl, df] of leer('vasos')) alta(id, { n, la, g, r, c: [[tipo === 'vena' ? 'Desemboca en' : 'Nace de', o], ['Recorrido', t], [tipo === 'vena' ? 'Recoge la sangre de' : tipo === 'linfático' ? 'Recoge la linfa de' : 'Irriga', te]], cl, df });

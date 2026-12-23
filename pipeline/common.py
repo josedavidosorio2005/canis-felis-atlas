@@ -74,3 +74,9 @@ def lab_dump(parts, name):
         v = np.asarray(v).astype('<f4'); f = np.asarray(f).astype('<u4'); a = v.tobytes(); b = f.tobytes()
         idx.append(dict(name=n, vo=o, vn=len(v), fo=o + len(a), fn=len(f))); o += len(a) + len(b); blob += [a, b]
     open(W(f'lab/{name}.bin'), 'wb').write(b''.join(blob)); json.dump(idx, open(W(f'lab/{name}.json'), 'w'))
+def plate(top, bot, closed=False):
+    """a grid with two faces (nu x nv x 3) as one closed mesh"""
+    nu, nv = top.shape[:2]; V = np.r_[top.reshape(-1, 3), bot.reshape(-1, 3)]; m = nu * nv; I = np.arange(m).reshape(nu, nv); J = np.c_[I, I[:, :1]] if closed else I; a, b, c, d = J[:-1, :-1].ravel(), J[1:, :-1].ravel(), J[1:, 1:].ravel(), J[:-1, 1:].ravel(); f = np.r_[np.c_[a, b, c], np.c_[a, c, d]]; F_ = [f, f[:, ::-1] + m]
+    e = [J[0], J[-1][::-1]] if closed else [np.r_[I[0], I[1:, -1], I[-1, -2::-1], I[-2:0:-1, 0], I[0, 0]]]
+    for r in e: x, y = r[:-1], r[1:]; F_ += [np.c_[x, y, y + m], np.c_[x, y + m, x + m]]
+    F_ = np.concatenate(F_); vol = np.einsum('ij,ij->i', V[F_[:, 0]], np.cross(V[F_[:, 1]], V[F_[:, 2]])).sum(); return V, F_ if vol > 0 else F_[:, ::-1]
