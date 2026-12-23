@@ -4,6 +4,7 @@ Every bone gets a point map (cat template -> dog); the union of all maps drives 
 from concurrent.futures import ProcessPoolExecutor
 from common import *
 from register import field_apply, register, centreline
+from articulate import articulate
 
 class TPS:
     """3-D thin plate spline (kernel r) with affine part"""
@@ -46,6 +47,8 @@ def build(verbose=True):
     rng = np.random.default_rng(0); maps = {}
     for n, r in R.items():
         k = fps(r['S'], 700); maps[n] = [r['S'][k], r['Y'][k]]
+    joint = articulate(B, R, D, verbose)      # the loose bones of the limbs, set joint by joint
+    for n, fn in joint.items(): D[n] = (fn(D[n][0]), D[n][1]); maps[n][1] = fn(maps[n][1])
     # centre the midline bones, close the pelvic symphysis
     for n in ('c1', 'c7', 'l1', 'cranium', 'mandibula'):
         v = D[n][0]; dx = (v[:, 0].max() + v[:, 0].min()) / 2; D[n][0][:, 0] -= dx; maps[n][1][:, 0] -= dx
@@ -99,7 +102,7 @@ def build(verbose=True):
         T[n] = lambda x, J=J, Jd=Jd, M=Rm @ A: (x - J) @ M.T + Jd; put(n, T[n])
     def reg_pt(n, p):
         """map a point near bone n with its registration"""
-        i = cKDTree(B[n][0]).query(p)[1]; q = field_apply(R[n], p[None])[0]
+        q = joint[n](field_apply(R[n], p[None]))[0]
         if n in ('coxae', 'femur', 'tibia', 'fibula'): q = q + HS
         return q
     P = PARAM

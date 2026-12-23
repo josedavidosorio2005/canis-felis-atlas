@@ -95,6 +95,13 @@ def landmarks(n, V, F):
     if n == 'scapula':
         w = V[V[:, 1] < V[:, 1].min() + .35 * np.ptp(V[:, 1])]; return np.array([w[np.argmax(w[:, 0])], V[np.argmin(V[:, 1])], V[np.argmax(V[:, 1])], V[np.argmin(V[:, 2])], V[np.argmax(V[:, 2])]])
 
+# Radius and ulna are so slender that the fit alone may turn them about their length (it did, by 70 and 40 degrees): places read on both scans hold them. Cat in 1/140, dog in 1.8 mm; x lateral, y up, z cranial
+READ = dict(radius=([(39.3, -26.5, 109), (32.3, -28.2, 108.2), (36, -26, 111.1), (35.5, -26.5, 105.8), (36, -25.4, 108.5), (18.2, -116.3, 124), (29.6, -115, 124.6), (23, -111, 132.2), (24, -113, 124)],       # head: lateral, medial, cranial, caudal, middle; styloid process, lateral corner, cranial and caudal border of the lower end
+                    [(43.7, 4.3, 91.8), (34, 5, 90.5), (39.5, 4.5, 92.9), (39, 4.5, 87), (38.5, 5.1, 89.5), (38.5, -78.7, 97.8), (49.6, -73.5, 98.5), (45, -72.5, 102.6), (43, -75.5, 94.7)]),
+            ulna=([(28.7, -9, 95.5), (26, -6.5, 107), (32, -6.5, 107), (30, -16.3, 108.5), (23.8, -28, 105.5), (35, -29.5, 106.5), (30, -28, 111), (28, -116.3, 122.3), (25.5, -110, 124), (30.7, -111, 121), (28, -110, 118.5)],      # olecranon: caudal, medial and lateral tubercles; anconeal process; medial and lateral coronoid processes, front of the notch; styloid process, facet for the radius, lateral and caudal side
+                  [(35.5, 18.5, 70.7), (32.7, 22.3, 79.3), (37.2, 22.9, 79.8), (36.5, 16.3, 86.8), (31.6, 5.3, 84.5), (41.3, 7.5, 84.3), (35.5, 6.4, 88), (40.2, -77.6, 92.2), (39.3, -72.4, 92.6), (41.8, -73, 92), (40.5, -74.5, 90.2)]))
+def read(n): return [np.array(p, float) * k for p, k in zip(READ[n], (1 / 140, 1.8))]
+
 if __name__ == '__main__':
     os.environ['OMP_NUM_THREADS'] = '1'
     from cat_labels import BONES
@@ -103,7 +110,7 @@ if __name__ == '__main__':
         cv, cf = cat[n]['v'], cat[n]['f']
         if n == 'coxae':  # one piece in the cat: keep the left half
             m = cv[cf].mean(1)[:, 0] > 0.004; cv, cf = submesh(cv, cf, m)
-        a, b = landmarks(n, cv, cf), landmarks(n, v, f)
+        a, b = read(n) if n in READ else (landmarks(n, cv, cf), landmarks(n, v, f))
         jobs.append((n, cv, cf, v, f, [0, 15, 30, 45, 60, -15, -30, -45] if n in ('cranium', 'mandibula') else ([-10, 0, 10, 20] if n in ('c1', 'c7', 'l1') else None),
                      None if a is None else (a, b), n == 'c1'))
     with ProcessPoolExecutor(4) as ex: R = {r['name']: r for r in ex.map(job, jobs)}

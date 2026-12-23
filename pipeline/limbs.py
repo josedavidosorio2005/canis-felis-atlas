@@ -45,19 +45,25 @@ def border(L, X, n, R, lo, hi):
         l, k = ndi.label(ndi.binary_closing(m, iterations=2)); j = np.flatnonzero(l == 1 + np.bincount(l[l > 0] - 1).argmax()); a, b = j[0], j[-1]; Y.append(R.ax[1][i]); H.append((X[i, a], R.ax[2][a])); F.append((X[i, b], R.ax[2][b]))
     g = lambda q: ndi.gaussian_filter1d(ndi.median_filter(np.array(q, float), (7, 1), mode='nearest'), 3., axis=0, mode='nearest'); F, H = g(F), g(H); return [lambda t, q=q: np.stack([np.interp(t, Y, q[:, 0]), np.interp(t, Y, q[:, 1])], -1) for q in (F, H)]
 
+def trimmed(m, h, close_=False, r=2.4):
+    """outline of a sheet seen from the side, without slivers (and without notches): distance to it, negative inside"""
+    r = int(round(r / h)); D = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r; m = np.pad(m, r); m = ndi.binary_closing(m, D) if close_ else m; m = ndi.binary_opening(m, D)[r:-r, r:-r]; return ((ndi.distance_transform_edt(~m) - ndi.distance_transform_edt(m)) * h).astype(np.float32)
 def thigh(R, sp, say=False):
     """the rules of the thigh: they change the distance of some muscles before the shares"""
     dog = sp == 'perro'; by, d = R.by, R.d; bone = {n: sample(by[n]['v'], by[n]['f'], 60000, 1)[0] for n in ('femur', 'tibia', 'fibula', 'coxae')}; leg = np.concatenate([bone[n][(bone[n][:, 1] < cut) if n != 'femur' else slice(None)] for n, cut in (('femur', 0), ('tibia', 14 if dog else -4), ('fibula', 12 if dog else -6))]); lat, med = lip(leg, (.6, -.8)), lip(leg, (-.6, -.8))
     # which muscle is seen from the side, and where
     top = np.full((len(R.ids), R.n[1], R.n[2]), -1e3, np.float32)
-    for i, n in enumerate(R.ids): k, f = d[n]; m = f < 0; j = m.shape[0] - 1 - m[::-1].argmax(0); top[i][k[1:]] = np.where(m.any(0), R.ax[0][k[0]][j], -1e3)
+    for i, n in enumerate(R.ids):
+        if n not in GUEST: k, f = d[n]; m = f < 0; j = m.shape[0] - 1 - m[::-1].argmax(0); top[i][k[1:]] = np.where(m.any(0), R.ax[0][k[0]][j], -1e3)      # what belongs to the leg does not come out through the biceps
     L, X = top.argmax(0), top.max(0); L = np.where(X > -900, L, -1); b = R.ids.index('biceps_femoris'); front, hind = border(L, X, b, R, -30, 122); X = ndi.median_filter(X, 5)
     # biceps femoris: from its front border down to the outer lip of the femur, then along the septum with the sciatic nerve to its hind border; on the leg only a thin sheet
     k, f = d['biceps_femoris']; x, y, z = R.grid(k); yy = R.ax[1][k[1]]; zz = R.ax[2][k[2]]; F, P, H = front(yy), lat(np.maximum(yy, 22 if dog else 6)), hind(yy); T = np.interp(yy, *([[-22, -10, 4, 16, 26, 34, 42, 55, 70], [1.4, 1.8, 2.2, 2.6, 3.6, 6, 10, 13, 99]] if dog else [[-42, -28, -14, -2, 8, 26, 38, 50], [1.4, 1.9, 2.4, 2.8, 5, 11, 13, 99]]))
     T = T[:, None] - (T[:, None] - 1.1).clip(0) * smooth(((24 if dog else 6) - yy) / 8)[:, None] * (1 - smooth((F[:, 1:] - zz[None]) / 13)); g = np.empty_like(f); deep = np.empty(f.shape[1:])                                # before the leg it is an aponeurosis
     for i in range(len(yy)):
         q = np.array([H[i], P[i], F[i]]); q = q[np.argsort(q[:, 1])]; e = np.interp(zz, q[:, 1], q[:, 0]); e = ndi.gaussian_filter1d(e, 2.5 / R.h, mode='nearest') - (2.2 if dog else 3.2) * np.sin(np.pi * np.clip((zz - H[i][1]) / (P[i][1] - H[i][1] + 1e-6), 0, 1)); c = 1 / np.sqrt(1 + np.gradient(e, R.h)**2); o = X[k[1]][i][k[2]]; g[:, i] = np.maximum((e[None] - x[:, i]) * c, (o - x[:, i]) - T[i]); deep[i] = np.maximum(e, o - T[i])
-    d['biceps_femoris'] = k, np.maximum(f, g); R.free = [(k, f)]
+    R.free = [(k, f)]; f = np.maximum(f, g); o = X[k[1:]]; j = (R.G[k] < 0) & (x > o[None] - 6); top_ = np.where(j.any(0), R.ax[0][k[0]][j.shape[0] - 1 - j[::-1].argmax(0)], -99.); up = np.where(L[k[1:]] == b, (top_ + 1.5 - o).clip(0, 2.5), 0); up = np.maximum(ndi.gaussian_filter(ndi.maximum_filter(up, 5), 2.5), up)
+    f = np.where((up > .03) & (o > -900), np.minimum(f, np.maximum(x - (o + up)[None], (o - 1)[None] - x)), f).astype(np.float32); X = X.copy(); X[k[1:]] += up; say and print('   biceps lifted over the bone', up.max().round(2))
+    m = (f < 0).any(0); c = trimmed(m, R.h, True); o = X[k[1:]]; d['biceps_femoris'] = k, np.where((c < 0) & ~m & (o > -900), np.minimum(f, np.maximum(x - o[None], (o - 1.2)[None] - x)), np.maximum(f, c[None])).astype(np.float32)      # no slivers nor notches along its borders
     sheet_ = np.full(R.n[1:], 99., np.float32); sheet_[k[1:]] = X[k[1:]] - T; sheet_ = np.where(L == b, sheet_, 99.) + 6 * np.maximum(1.2 - ndi.distance_transform_edt(L == b) * R.h, 0)
     for n in GUEST:                                                          # what lies on the leg stays under this sheet
         if n in d: k_, f_ = d[n]; d[n] = k_, np.maximum(f_, (R.ax[0][k_[0]][:, None, None] - sheet_[k_[1:]][None] + .1).astype(np.float32))
@@ -80,7 +86,7 @@ def thigh(R, sp, say=False):
 w = lambda *p: ('w',) + p
 def fan(n, start, first, last): return [list(start) + [tuple(np.array(a) + (np.array(b) - np.array(a)) * i / (n - 1)) for a, b in zip(first, last)] for i in range(n)]
 CRUS = dict(perro=dict(
-    tibialis_cranialis=(-9, .86, [], (0, 0)),
+    tibialis_cranialis=(-9, .8, [], (0, 0)),
     extensor_digitorum_longus=(9, .56, [[w(36.8, 21, -122.5, .7), (.0, 5.6, .9, .8), (.05, 4.2, 1.6, .95), (.12, 4., 1.5, 1.3), (.2, 4.3, 1.6, 1.7), (.31, 4.4, 1.3, 2.), (.45, 4.2, 1.6, 1.6), (.6, 3.2, 3.2, 1.)]], (.14, .16)),
     extensor_hallucis_longus=(9, .58, [[(.3, 4, -2.6, .7), (.45, 3.8, -.8, .8), (.62, 3., 3.2, .5)]], (.05, .2)),
     fibularis_longus=(9, .52, [[(.02, 8.6, -2.8, 1.), (.1, 7, -4, 2.), (.2, 6.8, -4, 2.2), (.32, 6.2, -2.9, 1.9), (.44, 5.2, -1.2, 1.2), (.56, 4.5, .1, .7)]], (.06, .2)),
@@ -93,7 +99,7 @@ CRUS = dict(perro=dict(
     flexor_digitorum_superficialis_pedis=(.42, .93, [[w(38.4, 33.5, -128.6, 1.), w(36.8, 29.3, -133, 1.3), (.02, 2.6, -14.5, 1.7), (.1, .8, -15, 2.2), (.2, -1.5, -14.6, 2.6), (.3, -3.6, -13, 2.8), (.42, -4.8, -11.2, 2.6)]], (.05, 0)),
     gastrocnemius=(-9, 9, [[w(38.6, 35, -126.8, 1.2), w(39.4, 30.5, -130.8, 2.8), w(39.6, 26.5, -137.5, 4.2), (.0, 7, -13.5, 4.8), (.08, 7.2, -14, 4.8), (.2, 6.2, -14.2, 5.), (.32, 5, -12.8, 4.4), (.46, 3.6, -10.8, 3.6), (.6, 2.2, -11, 3.)], [w(26.4, 34, -128.4, 1.2), w(25.8, 29.5, -132.8, 2.5), w(26.4, 25.5, -139, 3.4), (.0, -4.8, -13.5, 3.8), (.08, -4.6, -15.6, 3.9), (.2, -5, -16.8, 4.), (.32, -3.6, -15, 3.4), (.46, -1, -12.8, 2.8), (.6, .6, -11.6, 2.2)]], (.05, 0))),
   gato=dict(
-    tibialis_cranialis=(-9, .86, [], (0, 0)),
+    tibialis_cranialis=(-9, .8, [], (0, 0)),
     extensor_digitorum_longus=(.5, .8, [[w(41.3, -5.5, -89.6, .8), w(42.2, -10, -92.4, .8), (.0, 8.7, 2.6, 1.), (.06, 6., 2.4, 1.4), (.14, 6., 1.8, 2.2), (.26, 6.8, .9, 2.7), (.38, 6.3, .4, 2.6), (.5, 5.6, 1.4, 2.3)]], (.12, 0)),
     extensor_hallucis_longus=(9, .52, [[(.32, 6, -4.2, .6), (.44, 5, -3.2, .75), (.55, 4.4, .6, .6)]], (.05, .15)),
     fibularis_longus=(.3, .6, [[(.02, 11.2, -2.6, 1.1), (.1, 11, -4.2, 2.3), (.2, 10.4, -5.8, 3.), (.32, 9.4, -5.2, 2.9)]], (.06, 0)),
@@ -109,8 +115,8 @@ CRUS = dict(perro=dict(
 # the semitendinosus below the knee: a flat tendon under the gracilis to the middle side of the tibial crest
 STRAP = dict(perro=[(.05, -5, -22.6, 3.), (.12, -6.2, -20.4, 2.2), (.165, -7.6, -16, 1.2), (.205, -7.2, -11, .85), (.245, -5.4, -6, .75), (.29, -4.2, -1.5, .75), (.33, -3.3, 1.5, .65)], gato=[(.27, -6, -37, 5.), (.32, -8.6, -29.5, 3.), (.35, -10.6, -22, 1.6), (.37, -9.8, -14, 1.1), (.385, -7, -7.5, .95), (.39, -5.2, -2, .9), (.395, -3.8, 2.5, .8)])
 # strands to the heel, as a part of the muscles they come from
-HEEL = dict(perro=dict(semitendinosus=[[(.3, -6.4, -9.6, .8), (.46, -7, -8.2, .7), (.62, -5.8, -8.2, .65), (.78, -3.2, -9.6, .65), (.93, .6, -13.4, .7)]], biceps_femoris=[[(.4, 7.4, -9.4, .8), (.52, 6.2, -7.8, .7), (.66, 4.6, -8.2, .65), (.8, 3.4, -10.2, .65), (.93, 2.8, -13.6, .7)]]),
-            gato=dict(semitendinosus=[[(.34, -9.2, -12.6, .9), (.48, -9, -10.8, .75), (.64, -6.6, -10, .7), (.82, -3.8, -11.6, .7), (.98, -.6, -16.6, .7)]], biceps_femoris=[[(.5, 13.6, -12, .9), (.62, 11.6, -8.4, .75), (.76, 8.2, -9, .7), (.88, 5.6, -11.6, .7), (.99, 2.4, -17, .7)]]))
+HEEL = dict(perro=dict(semitendinosus=[[(.165, -7.2, -17.5, .8), (.22, -7.4, -14.2, .9), (.3, -7, -10.8, .85), (.46, -7, -8.4, .7), (.62, -5.8, -8.2, .65), (.78, -3.2, -9.6, .65), (.93, .6, -13.4, .7)]], biceps_femoris=[[(.4, 7.4, -9.4, .8), (.52, 6.2, -7.8, .7), (.66, 4.6, -8.2, .65), (.8, 3.4, -10.2, .65), (.93, 2.8, -13.6, .7)]]),
+            gato=dict(semitendinosus=[[(.34, -9.8, -24.5, .9), (.39, -10.2, -19, 1.), (.45, -9.8, -14.6, .9), (.53, -8.8, -11.4, .75), (.64, -6.6, -10, .7), (.82, -3.8, -11.6, .7), (.98, -.6, -16.6, .7)]], biceps_femoris=[[(.5, 13.6, -12, .9), (.62, 11.6, -8.4, .75), (.76, 8.2, -9, .7), (.88, 5.6, -11.6, .7), (.99, 2.4, -17, .7)]]))
 GROW.update(tibialis_cranialis=(1., 0), extensor_digitorum_longus=(.8, 2.5), extensor_hallucis_longus=(.3, 4.), fibularis_longus=(.7, 2.), fibularis_brevis=(.6, 2.5), extensor_digitorum_lateralis_pedis=(.5, 3.), popliteus=(.7, 2.5), flexor_digitorum_lateralis_pedis=(1.2, 1.5), flexor_digitorum_medialis_pedis=(.6, 2.5), tibialis_caudalis=(.3, 3.5), flexor_digitorum_superficialis_pedis=(.8, 2.), soleus=(.8, 1.5), gastrocnemius=(1.6, 0))
 # the small deep muscles behind the hip: fans on both faces of the obturator foramen, whose tendons meet in the trochanteric fossa; x, y, z, girth, and the shares of tendon at both ends
 def dense(rows, n):
@@ -136,10 +142,40 @@ def hip(sp, coxae):
         quadratus_femoris=(dense([[(23.6, 64.6, -177.4, 1.8), (26.2, 61, -168, 2.8), (29.6, 56.8, -157, 2.5), (31.2, 54.6, -148.6, 1.5)], [(20.6, 62, -176, 1.8), (23.6, 58.4, -166.4, 2.8), (27.6, 54.2, -155.6, 2.5), (29.4, 52.4, -145.8, 1.5)]], 5), .06, .08),
         pectineus=([[(10.5, 55, -143.2, .9), (12, 48, -137.5, 2.4), (14.5, 39.5, -130, 2.9), (18.5, 30, -122.5, 2.4), (24, 20.5, -114, 1.3), (27.2, 13, -105.8, .6)]], .06, .3),
         gluteus_profundus=(dense([[side(92, -113, .8), side(86.6, -121, 1.7), (24.4, 79.6, -130.6, 2.1), (29, 73, -137.2, 1.7), (34.5, 66, -139.8, 1.)], [side(90, -121, .8), side(84.6, -128, 1.7), (25.4, 79, -135, 2.1), (30, 73.6, -139, 1.7), (35, 67.4, -140.4, 1.)], [side(86.4, -129, .8), side(81.4, -134, 1.6), (26, 78.6, -138.6, 2.), (30.6, 74, -141, 1.6), (35.4, 68.8, -141.4, 1.)], [side(80.4, -137.5, .8), side(78.6, -140, 1.5), (26.2, 78, -142, 1.8), (31, 74.2, -143, 1.4), (35.6, 69.8, -142.8, 1.)], [side(76, -146, .8), side(75.8, -146.4, 1.4), (26.4, 76.8, -145.4, 1.6), (31.2, 74, -145, 1.3), (35.8, 70.4, -144.4, 1.)]], 12), .04, .22))
-def beside(S, table):
-    """the bundles of a table in the frame of a bone -> bodies"""
-    P = lambda q: A(*q[1:]) if q[0] == 'w' else np.r_[S.at(*q[:3]), q[3]]
-    return {n: Bundle([(np.array([P(q) for q in l]), *t[3])for l in t[2]]) for n, t in table.items() if t[2]}
+def cord(S, q, t, near=None):
+    """where a muscle crosses a level of the bone: place beside it and girth of the piece next to a point"""
+    s = trimesh.Trimesh(q['v'], q['f'], process=False).section(plane_origin=S.at(t, 0, 0), plane_normal=S.T); o = []
+    for g in (s.discrete if s is not None else []): g = np.asarray(g) - S.at(t, 0, 0); g = np.stack([g @ S.X, g @ S.C], 1); o.append(np.r_[(g.min(0) + g.max(0)) / 2, np.sqrt(abs(np.sum(g[:-1, 0] * g[1:, 1] - g[1:, 0] * g[:-1, 1])) / 2 / np.pi)])
+    return min(o, key=lambda a: np.hypot(*(a[:2] - near)) if near is not None else -a[2]) if o else None
+def beside(S, table, by):
+    """the bundles of a table in the frame of a bone -> bodies. The first one runs into the tendon that is kept, with its girth"""
+    P = lambda q: A(*q[1:]) if q[0] == 'w' else np.r_[S.at(*q[:3]), q[3]]; out = {}
+    for n, t in table.items():
+        L = [list(l) for l in t[2]]
+        if t[1] < 2 and n in by:
+            if not L: L = [[(a, *cord(S, by[n], a)[:2], .8 * cord(S, by[n], a)[2]) for a in (t[1] - .16, t[1] - .11)]]      # the end of a belly is too thin for the net
+            near = np.array(L[0][-1][1:3]); c = [cord(S, by[n], a, near) for a in (t[1] - .015, t[1] + .03)]
+            if all(a is not None for a in c): L[0] = [q for q in L[0] if q[0] == 'w' or q[0] < t[1] - .05] + [(t[1] + e, *a[:2], max(a[2], .64)) for e, a in zip((-.015, .03), c)]
+        if L: out[n] = Bundle([(np.array([P(q) for q in l]), *t[3]) for l in L])
+    return out
+# old tendons that are only a crumpled strip: a cord takes their place, along the same course, down to this level
+CORD = dict(perro=dict(extensor_digitorum_longus=1., extensor_hallucis_longus=1., fibularis_longus=1., extensor_digitorum_lateralis_pedis=1., tibialis_caudalis=.97, flexor_digitorum_lateralis_pedis=.97), gato=dict(tibialis_cranialis=1., extensor_hallucis_longus=1., tibialis_caudalis=.97, flexor_digitorum_lateralis_pedis=.97))
+def tube(P, r, k=10):
+    """a cord along a line, closed at both ends"""
+    t = unit(np.gradient(P, axis=0)); a = unit(A(1, 0, 0) - t[:, :1] * t); b = np.cross(t, a); h = np.linspace(0, 2 * np.pi, k, endpoint=False); n = np.cos(h)[None, :, None] * a[:, None] + np.sin(h)[None, :, None] * b[:, None]; m = len(P); v = np.r_[(P[:, None] + r[:, None, None] * n).reshape(-1, 3), P[:1] - .5 * r[0] * t[:1], P[-1:] + .5 * r[-1] * t[-1:]]
+    i = np.arange(m * k).reshape(m, k); j = np.roll(i, -1, 1); q = [np.c_[i[:-1].ravel(), j[:-1].ravel(), j[1:].ravel()], np.c_[i[:-1].ravel(), j[1:].ravel(), i[1:].ravel()], np.c_[j[0], i[0], np.full(k, m * k)], np.c_[i[-1], j[-1], np.full(k, m * k + 1)]]; f = np.concatenate(q); f = f if trimesh.Trimesh(v, f, process=False).volume > 0 else f[:, ::-1]
+    return dict(v=v, f=f, n=np.r_[n.reshape(-1, 3), -t[:1], t[-1:]], fib=np.r_[np.repeat(t, k, 0), t[:1], t[-1:]], ten=np.ones(len(v)))
+def course(R, S, q, t0, t1, near):
+    """the course of an old tendon between two levels of a bone, lifted off the bone, as a cord"""
+    c, ts = [], np.arange(t0, t1 + .011, .03)
+    for a in ts: e = cord(S, q, a, near); c.append(e if e is not None and np.hypot(*(e[:2] - near)) < 2.5 else np.r_[near, .4]); near = c[-1][:2]
+    c = ndi.gaussian_filter1d(np.array(c), .8, axis=0, mode='nearest'); t = np.linspace(t0, ts[-1], 3 * len(ts)); P = S.at(t, np.interp(t, ts, c[:, 0]), np.interp(t, ts, c[:, 1])); r = np.interp(t, ts, c[:, 2]).clip(.4, 1.5); g = R.bone
+    for _ in range(4):
+        x = ((P - R.lo) / R.h).T; ok = ((x > 1) & (x < np.array(R.n)[:, None] - 3)).all(0); d = np.where(ok, ndi.map_coordinates(g, x, order=1, mode='nearest'), 9.); D = np.stack([ndi.map_coordinates(g, x + np.eye(3)[:, [i]], order=1, mode='nearest') - ndi.map_coordinates(g, x - np.eye(3)[:, [i]], order=1, mode='nearest') for i in range(3)], 1); P = P + ndi.gaussian_filter1d((r + .1 - d).clip(0)[:, None] * unit(D + 1e-9), 1., axis=0, mode='nearest')
+    return tube(P, r)
+def sift(q, least=12):
+    """without loose crumbs"""
+    f = q['f']; l = components(q['v'], f); a, c = np.unique(l, return_counts=True); f = f[np.isin(l, a[c >= least])]; i, g = np.unique(f, return_inverse=True); return {k: q[k][i] for k in ('v', 'n', 'fib', 'ten')} | dict(f=g.reshape(-1, 3).astype(np.int64))
 def leg(R, sp, say=False):
     """the tibial muscle lies beside the crest, not over it; a furrow parts the two heads of the gastrocnemius, which leaves its place to all that lies before it"""
     S = R.S; k, f = R.d['tibialis_cranialis']; t, a, c = S.where(np.stack(R.grid(k), -1)); L = np.interp(t, [-.05, .04, .14, .26, .36, .5, .6], [3.4, 2.9, 1.7, .6, -.8, -3, -9]); R.d['tibialis_cranialis'] = k, np.maximum(np.maximum(f, (L - a).astype(np.float32)), -2.5)
@@ -165,8 +201,8 @@ def limbs(Q, mm, sp, T, h=.5, say=False, do=('groin', 'thigh', 'leg')):
     """the muscles of the hind limb and of the fore limb get their new bodies in place"""
     import time; t0 = time.time(); u = mm if mm < 1 else 1.8; clock = lambda *a: say and print('  ', *a, round(time.time() - t0, 1), 's')
     for q in Q: q['v'] = np.asarray(q['v'], float) / u
-    by = {q['id']: q for q in Q}; out = {}; S = Shaft(by['tibia']); C = CRUS[sp]; B = beside(S, C); trim = {n: (lambda p, a=t[0]: (a - S.where(p)[0]) * S.L) for n, t in C.items()}; drop = {n for n, t in C.items() if t[0] > 2}
-    q = np.array(STRAP[sp]); strap = Bundle([(np.c_[S.at(q[:, 0] + e * np.r_[.3, .6, np.ones(len(q) - 2)], q[:, 1], q[:, 2]), q[:, 3]], 0, .75) for e in (-.034, -.012, .012, .034)])
+    by = {q['id']: q for q in Q}; out = {}; S = Shaft(by['tibia']); C = CRUS[sp]; B = beside(S, C, by); trim = {n: (lambda p, a=t[0]: (a - S.where(p)[0]) * S.L) for n, t in C.items()}; drop = {n for n, t in C.items() if t[0] > 2}
+    q = np.array(STRAP[sp]); strap = Bundle([(np.c_[S.at(q[:, 0] + e * np.r_[.3, .6, np.ones(len(q) - 2)], q[:, 1], q[:, 2]), q[:, 3]], 0, .75) for e in np.linspace(-.034, .034, 9)])
     P = np.concatenate([by[n]['v'][S.where(by[n]['v'])[0] < .4] for n in THIGH_ if n in by and n not in GUEST])
     H = {n: Bundle([(np.array(l, float), a, b) for l in r]) for n, (r, a, b) in hip(sp, by['coxae']).items()}
     if 'groin' in do: groin(by, sp, say)
@@ -174,7 +210,7 @@ def limbs(Q, mm, sp, T, h=.5, say=False, do=('groin', 'thigh', 'leg')):
     if 'leg' in do:
         P = np.concatenate([by[n]['v'] for n in C if n in by] + [b.P for b in B.values()]); P = P[S.where(P)[0] < 1.06]; R = Limb(by, C, .36, P); R.S = S
         for n, l in HEEL[sp].items(): R.ids.append(n + '+'); B[n + '+'] = Bundle([(np.array([np.r_[S.at(*q[:3]), q[3]] for q in l_]), 1., 1.) for l_ in l]); GROW[n + '+'] = (.15, 5.)
-        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t[1]) for n, t in C.items() if t[1] < 2}, walls=THIGH_)
+        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t[1], CORD[sp].get(n)) for n, t in C.items() if t[1] < 2}, walls=THIGH_)
     for q in Q: q['v'] = q['v'] * u
     return out
 SOFT = ('cutaneus', 'platysma', 'cutis', 'gl_mammaria', 'lig_', 'nuclei', 'disci', 'meniscus')
@@ -182,7 +218,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
     """lines: bundles of some muscles; trim, drop: where, or that, their old bodies do not count; tail: from which level the old tendon is kept; guests take their share of the room, but keep their old body"""
     lo, hi = R.lo - 1, R.lo + R.n * R.h + 1; inside = lambda q: ((q['v'] > lo) & (q['v'] < hi)).all(1).any(); own = set(R.ids)
     bone = [q for q in by.values() if (q['sys'] == 'hueso' or q['id'].startswith('meniscus')) and inside(q)]; wall_ = [q for q in by.values() if q['sys'] == 'musculo' and q['id'] not in own and (q['id'] in STAY or q['id'] in walls) and inside(q)]
-    G = R.field(bone, 1.2) - .06
+    G = R.field(bone, 1.2) - .06; R.bone = G.copy()
     for q in wall_: k, f = R.part([q], 3.); G[k] = np.minimum(G[k], f - .12)
     clock('bones and walls', R.n, len(wall_))
     for n in R.ids: R.d[n] = R.part([by[n]] if n not in drop and n in by else [], max(3., GROW[n][0] + 1.5), lines.get(n), trim.get(n))
@@ -196,7 +232,8 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
     for i, n in enumerate(R.ids):
         if n in guests: continue
         k, f = R.d[n]; s = Z[n]; g = np.minimum(np.minimum((np.where(who[k] == i, s2[k], s1[k]) - s) / 2 - .05, B[k]), GROW[n][0] - f); L = lines.get(n); q = by.get(n)
-        if n in tail: S, t1 = tail[n]; t = S.where(np.stack(R.grid(k), -1))[0]; g = np.minimum(g, ((t1 + .025 - t) * S.L).astype(np.float32))
+        if n in tail: S, t1, t2 = tail[n]; t = S.where(np.stack(R.grid(k), -1))[0]; g = np.minimum(np.minimum(g, ((t1 + .025 - t) * S.L).astype(np.float32)), (GROW[n][0] * (1 - smooth((t - t1 + .12) / .1)) - f).astype(np.float32)) - .14 * smooth((t - t1) / .02).astype(np.float32)      # it ends inside the tendon
+        if n in FLAT: g = np.minimum(g, -trimmed((g > 0).any(0), R.h)[None])
         g = ndi.gaussian_filter(np.clip(np.pad(g, 2, constant_values=-1.2), -1.2, 2.), .8)
         if g.max() <= 0: print('   nothing left of', n); continue
         V, F, *_ = measure.marching_cubes(g, 0., spacing=(R.h,) * 3); V = V + R.lo + (np.array([a.start for a in k]) - 2) * R.h; F = F[:, ::-1] if trimesh.Trimesh(V, F, process=False).volume < 0 else F; l = components(V, F); a, c = np.unique(l, return_counts=True); V, F = submesh(V, F, np.isin(l, a[c > .25 * c.max()])); v, f_, N = close(V, F, max(700 if q else 260, int(1.15 * len(q['f'])) if q else 0) + (500 if L else 0))
@@ -207,9 +244,11 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
         for _ in range(4): fib = .5 * unit(fib) + .5 * (A_ @ unit(fib)); ten = .5 * ten + .5 * (A_ @ ten)
         fib = unit(fib - (fib * N).sum(1, keepdims=True) * N); new = dict(v=v, f=f_, n=N, fib=fib, ten=np.clip(ten, 0, 1)); m = by[n.rstrip('+')]; before = float(abs(trimesh.Trimesh(*[shut(m)[k_] for k_ in 'vf'], process=False).volume))
         if n in tail or n[-1] == '+':                                        # the old tendon, or the muscle the strand belongs to, is joined to it
-            o = past(m, (S.where(m['v'])[0] - t1) * S.L) if n in tail else m
-            if len(o['f']): new = {k_: np.concatenate([new[k_], o[k_]]) for k_ in ('v', 'n', 'fib', 'ten')} | dict(f=np.r_[new['f'], o['f'] + len(new['v'])])
+            for o in ([past(m, (S.where(m['v'])[0] - (t2 or t1)) * S.L)] + ([course(R, S, m, t1 - .015, t2, np.array(S.where(L.i[0][:3])[1:]))] if t2 else [])) if n in tail else [m]:
+                if len(o['f']): new = {k_: np.concatenate([new[k_], o[k_]]) for k_ in ('v', 'n', 'fib', 'ten')} | dict(f=np.r_[new['f'], o['f'] + len(new['v'])])
+        new = sift(new)
         m.update(new); [m.pop(k_, None) for k_ in ('ao', 'flag')]; out[n] = (round(before), round(float(abs(trimesh.Trimesh(v, f_, process=False).volume))))
     clock('surfaces')
 # neighbours that do not change here: the shares end at them
+FLAT = ('biceps_femoris', 'gluteus_superficialis', 'tensor_fasciae_latae')                 # broad ones that end without fringes
 STAY = ('iliopsoas', 'psoas_minor', 'quadratus_lumborum', 'longissimus', 'multifidus', 'iliocostalis', 'coccygeus', 'levator_ani', 'sphincter_ani_externus', 'sacrocaudales')
