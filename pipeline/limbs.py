@@ -228,7 +228,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
     for n in R.ids: R.d[n] = R.part([by[n]] if n not in drop and n in by else [], max(3., GROW[n][0] + 1.5), lines.get(n), trim.get(n))
     clock('bodies'); R.free = []; old = [R.part([by[n]], 1.) for n in drop if n in own and n not in guests]; R.G = G; rules(R, sp, say); D = np.full(R.n, 9., np.float32)
     for k, f in [R.d[n] for n in R.ids] + R.free + old: D[k] = np.minimum(D[k], f)                 # what a muscle gave up stays part of the room
-    M = (D < 0) | (G < 0); r = 3.; K = ndi.distance_transform_edt(ndi.distance_transform_edt(~M) * R.h <= r) * R.h > r; B = np.maximum(-D, np.minimum(ndi.distance_transform_edt(K).astype(np.float32) * R.h - 1.3, 3.)); B = np.minimum(np.minimum(B, G), R.ax[0].astype(np.float32)[:, None, None] - .12); clock('room'); del M, K
+    r = 3.; e = int(r / R.h) + 2; M = np.pad((D < 0) | (G < 0), ((0, e), (e, e), (e, e))); K = (ndi.distance_transform_edt(ndi.distance_transform_edt(~M) * R.h <= r) * R.h > r)[:-e, e:-e, e:-e]; B = np.maximum(-D, np.minimum(ndi.distance_transform_edt(K).astype(np.float32) * R.h - 1.3, 3.)); B = np.minimum(np.minimum(B, G), R.ax[0].astype(np.float32)[:, None, None] - .12); clock('room'); del M, K
     s1, s2, who = np.full(R.n, 9., np.float32), np.full(R.n, 9., np.float32), np.full(R.n, -1, np.int8); deep = smooth(B / 2.2).astype(np.float32); Z = {}
     for i, n in enumerate(R.ids):
         k, f = R.d[n]; e, lead = GROW[n]; s = f - lead * (1 if n in lines else deep[k]) * smooth(1.4 - f / (e + .6)) + 6 * np.maximum(f - e, 0); Z[n] = s; a = s1[k]; b = s < a; s2[k] = np.where(b, a, np.minimum(s2[k], s)); s1[k] = np.where(b, s, a); who[k] = np.where(b, i, who[k])
@@ -237,6 +237,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
         if n in guests: continue
         k, f = R.d[n]; s = Z[n]; g = np.minimum(np.minimum((np.where(who[k] == i, s2[k], s1[k]) - s) / 2 - .05, B[k]), GROW[n][0] - f); L = lines.get(n); q = by.get(n)
         if n in tail: S, t1, t2 = tail[n]; t = S.where(np.stack(R.grid(k), -1))[0]; g = np.minimum(np.minimum(g, ((t1 + .025 - t) * S.L).astype(np.float32)), (GROW[n][0] * (1 - smooth((t - t1 + .12) / .1)) - f).astype(np.float32)) - .14 * smooth((t - t1) / .02).astype(np.float32)      # it ends inside the tendon
+        m = g > 0; m = ndi.binary_fill_holes(m) & ~m & (G[k] > .25) & ((who[k] == i) | (B[k] <= 0) | (s1[k] > 3)); g[m] = np.maximum(g[m], .4)      # no empty pockets inside
         if n in FLAT: g = np.minimum(g, -trimmed((g > 0).any(0), R.h)[None])
         g = ndi.gaussian_filter(np.clip(np.pad(g, 2, constant_values=-1.2), -1.2, 2.), .8)
         if g.max() <= 0: print('   nothing left of', n); continue
@@ -254,5 +255,5 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
         m.update(new); [m.pop(k_, None) for k_ in ('ao', 'flag')]; out[n] = (round(before), round(float(abs(trimesh.Trimesh(v, f_, process=False).volume))))
     clock('surfaces')
 # neighbours that do not change here: the shares end at them
-FLAT = ('biceps_femoris', 'gluteus_superficialis', 'tensor_fasciae_latae')                 # broad ones that end without fringes
+FLAT = ('biceps_femoris', 'gluteus_superficialis', 'tensor_fasciae_latae', 'infraspinatus', 'tensor_fasciae_antebrachii')                 # broad ones that end without fringes
 STAY = ('iliopsoas', 'psoas_minor', 'quadratus_lumborum', 'longissimus', 'multifidus', 'iliocostalis', 'coccygeus', 'levator_ani', 'sphincter_ani_externus', 'sacrocaudales')
