@@ -12,14 +12,14 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 
 | | Perro | Gato |
 |---|---|---|
-| Huesos, dientes y cartílagos | 174 | 169 |
-| Músculos y ligamentos | 153 | 154 |
+| Huesos, dientes y cartílagos | 193 | 189 |
+| Músculos, ligamentos y discos | 194 | 195 |
 | Nervios y ganglios | 86 | 86 |
-| Arterias y venas | 94 | 94 |
-| Órganos, glándulas y piel | 61 | 60 |
+| Arterias y venas | 109 | 109 |
+| Órganos, glándulas y piel | 78 | 77 |
 | Partes del encéfalo | 12 | 12 |
 
-- **586 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **681 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
@@ -33,10 +33,13 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
   - Un escaneo solo registra la superficie. La cara interna de los huesos, las raíces y los alvéolos de los dientes, los senos frontales, el etmoides, las conchas nasales, el vómer y la porción petrosa son modelos didácticos ajustados a esa cavidad.
   - Se enderezó el hocico del perro, se cerraron o abrieron pequeñas zonas dañadas y se alisaron las inscripciones del ejemplar del gato. Sus incisivos superiores se perdieron y son modelados.
 - **Resto del esqueleto del perro.** Escápula, pelvis, huesos largos, atlas, C7, L1 y cuatro costillas son escaneos de huesos reales. El sacro y las vértebras T2 a T9 y L2 a L7 se ajustaron desde escaneos de coyote, y las demás costillas desde las reales. Manos, pies, esternón, cola y el resto de vértebras se adaptaron del esqueleto del gato.
+- **Huesos pequeños.** La rótula de las dos especies, la tróclea del fémur del gato, los sesamoideos, el primer carpiano, la clavícula del gato y los huesecillos del oído no estaban en los escaneos: son modelos didácticos.
 - **Resto del esqueleto y músculos superficiales del gato.** Modelo esculpido a mano, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto. El cuádriceps venía como una sola masa: sus cuatro cabezas se separaron con código.
+- **Cara, ojo y oreja.** Los músculos de la mímica, los de la oreja y sus cartílagos, los del ojo, el masetero y la glándula parótida son láminas modeladas con código entre la piel y lo que hay debajo. Su forma sigue descripciones publicadas, no un escaneo.
+- **Garganta.** La laringe y el hioides proceden de la tomografía de un perro, y la cadena del hioides se colocó a mano. Los aritenoides, las cuerdas vocales, la faringe, el paladar blando, la lengua y sus músculos son modelos didácticos ajustados a esa laringe.
 - **Músculos profundos, ligamentos, discos y nervios.** Se construyeron con código a partir de los puntos óseos y los recorridos que describe la literatura.
 - **Vasos.** La aorta, las cavas, la porta, las arterias y venas del pulmón y las ramas de las vísceras del abdomen siguen tomografías con contraste. Las coronarias siguen los surcos del corazón escaneado. Los demás vasos se trazaron sobre los puntos óseos, igual que los nervios.
-- **Órganos.** Las vísceras del abdomen proceden de la tomografía de un gato, con el intestino grueso y el páncreas reconstruidos porque la exploración los mostraba incompletos. El corazón, la laringe y el hioides proceden de perros. Los demás órganos, el encéfalo y la piel son modelos didácticos.
+- **Órganos.** Las vísceras del abdomen proceden de la tomografía de un gato, con el intestino grueso y el páncreas reconstruidos porque la exploración los mostraba incompletos. El corazón procede de un perro. Los demás órganos, el encéfalo y la piel son modelos didácticos.
 - **La radiografía** es una simulación, no una imagen diagnóstica.
 
 Es material de apoyo. Contrasta los datos con tu libro de texto y con tu docente: la anatomía varía entre razas e individuos.
@@ -68,11 +71,11 @@ npm run dev
 | `src/visor/` | Visor 3D con three.js: materiales, holograma, radiografía, cortes y selección |
 | `src/estudio/` | Estado, capas, lecciones, práctica y rótulos |
 | `src/ui/` | Interfaz con Preact |
-| `public/modelos/` | Modelos comprimidos, unos 3 MB por especie |
+| `public/modelos/` | Modelos comprimidos, unos 5 MB por especie |
 | `pipeline/` | Código en Python que construye los modelos desde sus fuentes |
 | `tools/` | Compresión de modelos, textos a JSON, comprobaciones y copia sin archivos binarios |
 
-Para corregir un dato, edita el archivo de `content/` y ejecuta `npm run contenido`. `npm run comprobar` avisa si algo no cuadra entre modelos, fichas y lecciones.
+Para corregir un dato, edita el archivo de `content/` y ejecuta `npm run contenido`. `npm run comprobar` avisa si algo no cuadra entre modelos, fichas y lecciones, y `node tools/cuentas.mjs` pone al día los números de este archivo.
 
 Para reconstruir los modelos desde cero, ejecuta `pipeline/build_all.sh`. Descarga las fuentes y necesita Python; las bibliotecas están en la cabecera del archivo.
 
