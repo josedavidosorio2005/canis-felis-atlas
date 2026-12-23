@@ -45,10 +45,12 @@ const inverso = (k: 'o' | 'i' | 'v') => {
   return m;
 };
 const ORIGEN = inverso('o'), INSERCION = inverso('i'), INERVA = inverso('v');
+const V3 = ['n_massetericus', 'nn_temporales_profundi', 'nn_pterygoidei', 'n_mylohyoideus'];
 /** branches count for the nerve they come from */
 const RAMAS: Record<string, string[]> = {
   n_radialis: ['n_radialis_superficialis', 'n_radialis_profundus'], n_ischiadicus: ['n_tibialis', 'n_fibularis_communis', 'n_fibularis_superficialis', 'n_fibularis_profundus'], n_fibularis_communis: ['n_fibularis_superficialis', 'n_fibularis_profundus'],
-  n_facialis: ['n_facialis_buccalis_dorsalis', 'n_facialis_buccalis_ventralis', 'n_auriculopalpebralis', 'n_auricularis_caudalis'], n_mandibularis: ['nn_masticatorii'], n_trigeminus: ['n_mandibularis', 'nn_masticatorii'], n_vagus: ['n_laryngeus_cranialis', 'n_laryngeus_recurrens'], n_pudendus: ['n_rectalis_caudalis'],
+  n_facialis: ['n_facialis_buccalis_dorsalis', 'n_facialis_buccalis_ventralis', 'n_auriculopalpebralis', 'n_auricularis_caudalis'], n_mandibularis: V3, n_trigeminus: ['n_mandibularis', ...V3], n_alveolaris_inferior: ['n_mylohyoideus'], n_glossopharyngeus: ['rr_pharyngei'], n_vagus: ['n_laryngeus_cranialis', 'n_laryngeus_recurrens', 'rr_pharyngei'],
+  nn_cervicales: ['ansa_cervicalis', 'n_dorsalis_scapulae'], n_hypoglossus: ['ansa_cervicalis'], n_pudendus: ['n_rectalis_caudalis', 'nn_perineales'],
 };
 export const musculosDe = (nervio: string) => [...new Set([nervio, ...(RAMAS[nervio] ?? [])].flatMap((n) => INERVA.get(n) ?? []))];
 const deTodos = (m: Map<string, string[]>, id: string) => [...new Set(abrir([id]).flatMap((x) => m.get(x) ?? []))];
