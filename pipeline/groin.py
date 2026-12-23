@@ -54,3 +54,18 @@ def groin(by, sp, say=False):
     for n in WALL:
         q = by[n]; q['n'] = vnormals(q['v'], q['f']); q['fib'] = unit(q['fib'] - (q['fib'] * q['n']).sum(1, keepdims=True) * q['n']); q.pop('ao', None)
     say and print('   groin: rectus and obliques led to the pubis')
+
+# below the symphysis the two thighs of the sculpture touch each other. top: lower face of the symphysis by level (there they stay together); far: how far each one moves aside; low: from this height down it moves less and less; wide: how deep into the thigh one feels it
+ASIDE = dict(perro=dict(top=[(-126, 92.5), (-131, 93), (-137, 94), (-143, 95.4), (-149, 98.4), (-153, 101)], far=4.5, low=(80, 28), wide=12.), gato=dict(top=[(-140, 53.6), (-158, 53.6), (-168, 54.6), (-176, 58.2), (-182, 60.5)], far=3.5, low=(41, 30), wide=11.))
+STILL = ('rectus_abdominis', 'obliquus_externus', 'obliquus_internus', 'transversus_abdominis', 'cutaneus_trunci', 'iliopsoas', 'obturator_internus', 'levator_ani', 'coccygeus', 'sphincter_ani_externus', 'linea_alba')
+def spread(Q, mm, sp, say=False):
+    """the thighs move aside below the symphysis: between them lie the penis, the cords of the testes and the last mammary glands"""
+    u = mm if mm < 1 else 1.8; K = ASIDE[sp]; t = np.array(K['top'], float); n = []
+    for q in Q:
+        if q['sys'] != 'musculo' or q['id'] in STILL: continue
+        v = q['v'] / u; m = (v[:, 0] > -.5) & (v[:, 0] < K['wide']) & (v[:, 2] < -110) & (v[:, 2] > t[-1, 0] - 14) & (v[:, 1] < t[:, 1].max())
+        if not m.any(): continue
+        p = v[m]; d = K['far'] * smooth((np.interp(-p[:, 2], -t[:, 0], t[:, 1]) - p[:, 1]) / 5) * (1 - smooth((K['low'][0] - p[:, 1]) / K['low'][1])) * (1 - smooth(p[:, 0].clip(0) / K['wide']))
+        if d.max() < .05: continue
+        v = v.copy(); v[m, 0] += d; q['v'] = v * u; q['n'] = vnormals(q['v'], q['f']); q.pop('ao', None); n.append((q['id'], round(d.max(), 1)))
+    say and print('   thighs moved aside', n)
