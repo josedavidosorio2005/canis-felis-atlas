@@ -2,6 +2,7 @@
 then every point of the room between those sheets and the bones goes to one muscle only. Numbers: mm of cat, or 1.8 mm of dog; places as x, y, z, girth."""
 from limbs import *
 from paws import hand, ribbon
+from palm import pouch, adopt
 
 ARM = ('supraspinatus', 'infraspinatus', 'subscapularis', 'teres_major', 'teres_minor', 'coracobrachialis', 'deltoideus_scapularis', 'deltoideus_acromialis', 'triceps_longum', 'triceps_laterale', 'triceps_mediale', 'triceps_accessorium', 'anconeus', 'tensor_fasciae_antebrachii', 'brachialis', 'biceps_brachii', 'pectoralis_descendens', 'pectoralis_transversus', 'pectoralis_profundus', 'pectoantebrachialis')
 OVER_ = ('brachiocephalicus', 'omotransversarius', 'trapezius', 'latissimus_dorsi', 'serratus_thoracis', 'serratus_cervicis', 'rhomboideus', 'sternocephalicus', 'scalenus', 'intercostales_externi', 'intercostales_interni', 'obliquus_externus', 'rectus_abdominis', 'rectus_thoracis', 'sternohyoideus', 'sternothyroideus')
@@ -203,10 +204,10 @@ def upper(by, sp, h, do, clock, out, say=False):
         R.more = {n: b for n, b in lines.items() if n != 'biceps_brachii'}
         trim = {n: (lambda p: p[..., 0] - cut) for n in front} | dict(biceps_brachii=lambda p: np.minimum(hi - p[..., 1], p[..., 1] - lo), pectoralis_profundus=lambda p: p[..., 0] - cut - 1.5, tensor_fasciae_antebrachii=lambda p: np.maximum(np.abs(p[..., 2] - np.interp(p[..., 1], fy, fz)) - fw, fy[0] + 2 - p[..., 1]))
         if low: trim['pectoralis_descendens'] = lambda p: np.maximum(p[..., 0] - cut, low[0] + (low[1] - low[0]) * p[..., 0] / CREST[sp]['x'] - p[..., 1])
-        R.trim = trim; share(R, arm, sp, by, clock, out, say, lines, trim, drop, walls=OVER_)
-def lower(by, sp, clock, out, say=False):
+        R.trim = trim; share(R, arm, sp, by, clock, out, say, lines, trim, drop, walls=OVER_ + ('articularis_humeri',))
+def lower(Q, by, sp, clock, out, say=False, att=None, u=1.):
     """the muscles of the forearm, each with its tendons down to the paw"""
-    S = Shaft(by['radius']); p, T = hand(by, sp, S); C = {n: t for n, t in FORE_[sp].items() if n in by}; q = by['carp_acc']['v']; t, a, c = S.where(q); tip = np.r_[q[c < np.quantile(c, .12)].mean(0), .85]; lines, tail = {}, {}; clock('tendons of the paw')
+    S = Shaft(by['radius']); p, T = hand(by, sp, S); small = adopt(Q, by, p, p.small, att, u, ('interossei_manus', 'abductor_digiti5')); C = {n: t for n, t in FORE_[sp].items() if n in by}; q = by['carp_acc']['v']; t, a, c = S.where(q); tip = np.r_[q[c < np.quantile(c, .12)].mean(0), .85]; lines, tail = {}, {}; clock('tendons of the paw')
     def seat(n, p_, r):
         """the nearest place on a bone"""
         v = by[n]['v']; j = np.linalg.norm(v - p_, axis=1).argsort()[:4]; c = v[j].mean(0); return c + unit(p_ - c) * .5 * r
@@ -224,14 +225,15 @@ def lower(by, sp, clock, out, say=False):
     P = np.concatenate([by[n]['v'] for n in C] + [b.P for b in lines.values()]); P = P[S.where(P)[0] < 1.]; R = Limb(by, C, .38, np.r_[P, tip[None, :3] - 1, tip[None, :3] + 1]); R.S = S; R.ends = {n: t1 for n, (t1, _) in T.items() if n in C}; R.ways = [np.array([np.r_[S.at(*e[:3]), e[3]] for e in l]) for l in WAYS[sp]]
     for n, (t1, cords) in T.items():
         for c in cords: m = S.where(c['P'])[0] > t1 + .06; m &= S.where(c['P'])[0] < 1.05; R.ways += [np.c_[c['P'][m], c['r'][m] + .1]] if m.sum() > 2 else []
-    share(R, lambda R, sp, say: ways(R), sp, by, clock, out, say, lines, drop=tuple(C), tail=tail, walls=ARM + OVER_ + ('interossei_manus', 'abductor_digiti5'))
-def fore(Q, mm, sp, h=.5, say=False, do=('sheets', 'arm', 'forearm')):
+    share(R, lambda R, sp, say: ways(R), sp, by, clock, out, say, lines, drop=tuple(C), tail=tail, walls=ARM + OVER_ + small)
+def fore(Q, mm, sp, h=.5, say=False, do=('sheets', 'arm', 'forearm'), att=None):
     """the muscles of the fore limb get their new bodies in place"""
     import time; t0 = time.time(); u = mm if mm < 1 else 1.8; clock = lambda *a: say and print('  ', *a, round(time.time() - t0, 1), 's'); out = {}
     for q in Q: q['v'] = np.asarray(q['v'], float) / u
     by = {q['id']: q for q in Q}
+    if 'arm' in do: pouch(Q, by, sp, 'articularis_humeri', ('humerus', 'scapula'), att, u)
     if 'sheets' in do or 'arm' in do: upper(by, sp, h, do, clock, out, say)
-    if 'forearm' in do: lower(by, sp, clock, out, say)
+    if 'forearm' in do: lower(Q, by, sp, clock, out, say, att, u)
     for q in Q: q['v'] = q['v'] * u
     return out
 def curve4(l, n=9):

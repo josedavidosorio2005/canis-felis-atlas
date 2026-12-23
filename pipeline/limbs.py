@@ -199,20 +199,22 @@ def leg(R, sp, say=False):
     for n in R.ids:
         if n[-1] != '+': k, f = R.d[n]; R.d[n] = k, np.maximum(f, (np.maximum(lo[k[1:]] - x[k[0]], x[k[0]] - hi[k[1:]]).clip(-9, 9) + GROW[n][0]).astype(np.float32))
     ways(R)
-def limbs(Q, mm, sp, T, h=.5, say=False, do=('groin', 'thigh', 'leg')):
-    """the muscles of the hind limb and of the fore limb get their new bodies in place"""
+def limbs(Q, mm, sp, T, h=.5, say=False, do=('groin', 'thigh', 'leg'), att=None):
+    """the muscles of the hind limb get their new bodies in place; att: takes the places where new muscles take hold"""
     import time; t0 = time.time(); u = mm if mm < 1 else 1.8; clock = lambda *a: say and print('  ', *a, round(time.time() - t0, 1), 's')
     for q in Q: q['v'] = np.asarray(q['v'], float) / u
     by = {q['id']: q for q in Q}; out = {}; S = Shaft(by['tibia']); C = CRUS[sp]; from paws import foot, ribbon; p, cords = foot(by, sp, S); B = beside(S, C, by, cords); trim = {n: (lambda p, a=t[0]: (a - S.where(p)[0]) * S.L) for n, t in C.items()}; drop = {n for n, t in C.items() if t[0] > 2}
     q = np.array(STRAP[sp]); strap = Bundle([(np.c_[S.at(q[:, 0] + e * np.r_[.3, .6, np.ones(len(q) - 2)], q[:, 1], q[:, 2]), q[:, 3]], 0, .75) for e in np.linspace(-.034, .034, 9)])
     P = np.concatenate([by[n]['v'][S.where(by[n]['v'])[0] < .4] for n in THIGH_ if n in by and n not in GUEST])
     H = {n: Bundle([(np.array(l, float), a, b) for l in r]) for n, (r, a, b) in hip(sp, by['coxae']).items()}
+    from palm import pouch, adopt
     if 'groin' in do: groin(by, sp, say)
-    if 'thigh' in do: R = Limb(by, THIGH_, h, P); R.pect = np.array(hip(sp, by['coxae'])['pectineus'][0][0], float); share(R, thigh, sp, by, clock, out, say, {n: B[n] for n in GUEST if n in B} | H | dict(semitendinosus=strap, semimembranosus=Bundle([(np.array(l, float), 0, .22) for l in HAM[sp][3]])), {n: trim[n] for n in GUEST if n in C} | dict(semimembranosus=lambda p: 1.6 * ((p[..., 1:] - A(*HAM[sp][0])) @ A(*HAM[sp][1])), semitendinosus=(lambda p: (S.where(p)[0] - .12) * S.L) if sp == 'perro' else lambda p: (lambda t, a, c: np.minimum((t - .12) * S.L, c + 28))(*S.where(p))), drop | set(H), walls=WALL, guests=GUEST)
+    if 'thigh' in do: pouch(Q, by, sp, 'articularis_genus', ('femur',), att, u); R = Limb(by, THIGH_, h, P); R.pect = np.array(hip(sp, by['coxae'])['pectineus'][0][0], float); share(R, thigh, sp, by, clock, out, say, {n: B[n] for n in GUEST if n in B} | H | dict(semitendinosus=strap, semimembranosus=Bundle([(np.array(l, float), 0, .22) for l in HAM[sp][3]])), {n: trim[n] for n in GUEST if n in C} | dict(semimembranosus=lambda p: 1.6 * ((p[..., 1:] - A(*HAM[sp][0])) @ A(*HAM[sp][1])), semitendinosus=(lambda p: (S.where(p)[0] - .12) * S.L) if sp == 'perro' else lambda p: (lambda t, a, c: np.minimum((t - .12) * S.L, c + 28))(*S.where(p))), drop | set(H), walls=WALL + ('articularis_genus',), guests=GUEST)
     if 'leg' in do:
+        small = adopt(Q, by, p, p.small, att, u, ('interossei_pedis', 'extensor_digitorum_brevis'))
         P = np.concatenate([by[n]['v'] for n in C if n in by] + [b.P for b in B.values()]); P = P[S.where(P)[0] < 1.06]; R = Limb(by, C, .36, P); R.S = S; R.ends = {n: t1 for n, (t1, _) in cords.items() if n in C}; R.ways = [np.c_[c['P'][m], c['r'][m] + .1] for t1, L in cords.values() for c in L for t in [S.where(c['P'])[0]] for m in [(t > t1 + .06) & (t < 1.1)] if m.sum() > 2]
         for n, l in HEEL[sp].items(): R.ids.append(n + '+'); B[n + '+'] = Bundle([(np.array([np.r_[S.at(*q[:3]), q[3]] for q in l_]), 1., 1.) for l_ in l]); GROW[n + '+'] = (.15, 5.)
-        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t1, [ribbon(p, c) for c in L]) for n, (t1, L) in cords.items() if n in C}, walls=THIGH_)
+        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t1, [ribbon(p, c) for c in L]) for n, (t1, L) in cords.items() if n in C}, walls=THIGH_ + small)
     for q in Q: q['v'] = q['v'] * u
     return out
 SOFT = ('cutaneus', 'platysma', 'cutis', 'gl_mammaria', 'lig_', 'nuclei', 'disci', 'meniscus')
