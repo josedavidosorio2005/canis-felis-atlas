@@ -13,12 +13,12 @@ from embreex.mesh_construction import TriangleMesh
 class Box:
     """a box of the body as a grid: how deep a place lies in the muscle around it (negative in the open: how far the next face is) and how far the next bone is (negative inside of it)"""
     def __init__(s, soft, hard, lo, hi, h):
-        G = Room(lo, hi, h); s.h, s.lo, s.n = h, G.lo, G.n; s.hi = G.lo + h * (G.n - 1); L = np.zeros(G.n, np.int16); s.names = [q['id'] for q in soft]
+        G = Room(lo, hi, h); s.h, s.lo, s.n = h, G.lo, G.n; s.hi = G.lo + h * (G.n - 1); L = np.zeros(G.n, np.int16); s.names = list(dict.fromkeys(q.get('as', q['id']) for q in soft))
         def put(q, k):
             v = np.r_[q['v'], q['v'] * [-1, 1, 1]] if q['side'] == 'P' and lo[0] < 0 else q['v']; i = np.maximum(np.floor((v.min(0) - G.lo) / h).astype(int) - 1, 0); j = np.minimum(np.ceil((v.max(0) - G.lo) / h).astype(int) + 2, G.n)
             if (j - i < 2).any(): return
             R = Room.__new__(Room); R.h, R.lo, R.n = h, G.lo + h * i, j - i; R.ax = [R.lo[a] + h * np.arange(R.n[a]) for a in range(3)]; m = R.solid([q]); L[tuple(slice(a, b) for a, b in zip(i, j))][m] = k
-        for k, q in enumerate(soft): put(q, k + 1)
+        for q in soft: put(q, s.names.index(q.get('as', q['id'])) + 1)
         for q in hard: put(q, -1)
         B = L < 0; s.bone = (ndi.distance_transform_edt(~B) - ndi.distance_transform_edt(B)).astype(np.float32) * h if B.any() else np.full(G.n, 99, np.float32)
         e = np.zeros(G.n, bool)
@@ -81,7 +81,7 @@ def tie(cords, fade=7):
     for c in cords:
         for k, e in (('start', 1), ('end', -1)):
             if not c[k]: continue
-            t = c[k] if isinstance(c[k], dict) else next((o for o in cords if o['id'] == c[k] and o is not c and not (o['id'] == c['id'] and (o['start'] == c['id'] or o['end'] == c['id']))), None)
+            t = c[k] if isinstance(c[k], dict) else next((o for own in (0, 1) for o in cords if o['id'] == c[k] and o is not c and (own or o['id'] not in (o['start'], o['end']))), None)
             if t is None: continue
             P = c['P'][::e]; n = min(fade, len(P) - 1); j = int(np.linalg.norm(t['P'] - P[min(4, n)], axis=1).argmin()); k_ = len(t['P']) - 1; j = (k_ if j > k_ - 3 else max(j - 3, 0)) if e > 0 else (0 if j < 3 else min(j + 3, k_)); w = (1 - np.arange(n) / n)**2; P[:n] += w[:, None] * (t['P'][j] - P[0]); r = c['r'][::e]; r[:n] = np.minimum(r[:n], t['r'][j] * .92)
 def relax(F, cords, rounds=160, gap=.08, hold=.03):
@@ -167,20 +167,28 @@ def web(by, S, limb, C):
 # ---- the whole: both limbs at once
 FRAME = dict(hind=dict(F='femur', T='tibia', N='mt3'), fore=dict(S='scapula', H='humerus', R='radius', W='mc3')); KEEP = {'n_femoralis': (0, 1, 2), 'n_obturatorius': (0, 1, 2), 'v_iliaca_communis': (1,)}      # what stays of the cords as they were: the roots of two nerves and the vein of the right side
 LAID, JOB = set(), {}
+CAVITY = ('colon', 'rectum', 'vagina', 'uterus', 'vesica_urinaria', 'prostata', 'penis', 'urethra_masculina', 'urethra_feminina', 'sinus_paranalis')       # the organs of the pelvis: one body, around which its nerves and vessels run
+from croup import CAUDA                                                       # the cords of the tail, between its muscles
 def boxes(by, limb, cat):
     """the grids around a limb: the body coarse, the paw fine, and very fine the hole in the cat's humerus through which the brachial artery and the median nerve pass"""
     soft = [q for q in by.values() if q['sys'] != 'hueso' and not q['id'].startswith(LIGA) and not (q['sys'] == 'musculo' and q['capa'] < 1)]; hard = [q for q in by.values() if q['sys'] == 'hueso']; e = lambda n, k: by[n]['v'][:, k]
-    if limb == 'hind': B = [([-8, e('tibia', 1).min() - 8, -200], [52, 108 if cat else 136, -40 if cat else -52], .5), ([12, e('mt3', 1).min() - 26, e('mt3', 2).min() - 24], [46, e('talus', 1).max() + 16, e('mt3', 2).max() + 36], .25)]
+    if limb == 'cauda': P = np.concatenate([c[1] for c in CAUDA]); B = [(P.min(0) - [7, 7, 7], P.max(0) + [7, 7, 7], .4)]
+    elif limb == 'hind': B = [([-8, e('tibia', 1).min() - 8, -200], [52, 108 if cat else 136, -40 if cat else -52], .5), ([12, e('mt3', 1).min() - 26, e('mt3', 2).min() - 24], [46, e('talus', 1).max() + 16, e('mt3', 2).max() + 36], .25)]
     else: B = [([-2, e('radius', 1).min() - 6, 50], [62, e('scapula', 1).max() + 4, 170 if cat else 150], .5), ([8, e('mc3', 1).min() - 26, e('mc3', 2).min() - 24], [60, e('radius', 1).min() + 18, e('mc3', 2).max() + 36], .25)] + [([-2, e('scapula', 1).min() - 62, -72], [62, e('scapula', 1).max() + 4, 52], .7)] + [([15, -19, 104], [31, -1, 121], .16)] * cat
     return Fields([Box(soft, hard, *b) for b in B])
 def cords(limb):
     """all cords of a limb in their places, and where they still lie inside of something"""
     import importlib
-    by, old, sp = JOB['by'], JOB['old'], JOB['sp']; F = boxes(by, limb, sp == 'gato'); S = {k: Shaft(by[n]) for k, n in FRAME[limb].items()}; C = place(importlib.import_module(f'ways_{limb}').WAY[sp], S, old); C += web(by, S, limb, C); relax(F, C); slim(F, C); taper(C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, 1.)
-def lay(Q, NV, VS, mm, sp, limbs=('hind', 'fore')):
+    by, old, sp = JOB['by'], JOB['old'], JOB['sp']; F = boxes(by, limb, sp == 'gato')
+    if limb == 'cauda':
+        C = [cord(n, P, r, .8, start=None, end=None) for n, P, r, _ in CAUDA]
+        for c, (*_, j) in zip(C, CAUDA): c['end'] = None if j is None else C[j]
+    else: S = {k: Shaft(by[n]) for k, n in FRAME[limb].items()}; C = place(importlib.import_module(f'ways_{limb}').WAY[sp], S, old); C += web(by, S, limb, C)
+    relax(F, C); slim(F, C); taper(C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, 1.)
+def lay(Q, NV, VS, mm, sp, limbs=('hind', 'fore', 'cauda')):
     """puts the new cords of the limbs in the place of the old ones and lets the muscles make room for them"""
     from rest import flow
-    u = mm if mm < 1 else 1.8; JOB.update(sp=sp, by={q['id']: dict(id=q['id'], sys=q['sys'], capa=q['capa'], side=q['side'], v=q['v'] / u, f=q['f']) for q in Q if q['sys'] in ('hueso', 'musculo') or q['id'] in ('colon', 'rectum')}, old={n: [(np.asarray(P, float) / u, np.asarray(r) / u) for P, r in L] for G in (NV, VS) for n, L in G.items()})
+    u = mm if mm < 1 else 1.8; JOB.update(sp=sp, by={q['id']: dict(id=q['id'], sys=q['sys'], capa=q['capa'], side=q['side'], v=q['v'] / u, f=q['f'], **({'as': 'cavity'} if q['id'] in CAVITY else {})) for q in Q if q['sys'] in ('hueso', 'musculo') or q['id'] in CAVITY}, old={n: [(np.asarray(P, float) / u, np.asarray(r) / u) for P, r in L] for G in (NV, VS) for n, L in G.items()})
     with ProcessPoolExecutor(2) as ex: R = list(ex.map(cords, limbs))
     C = [c for c_, _ in R for c in c_]; G = {}; [G.setdefault(c['id'], []).append((c['P'], c['r'])) for c in C]; round_ = flow(G, 1 - 1e-9); k = {}
     for c in C: j = k[c['id']] = k.get(c['id'], -1) + 1; c['P'] = G[c['id']][j][0]

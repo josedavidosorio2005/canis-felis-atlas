@@ -13,13 +13,13 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 | | Perro | Gato |
 |---|---|---|
 | Huesos, dientes y cartílagos | 193 | 189 |
-| Músculos, ligamentos y discos | 220 | 221 |
-| Nervios y ganglios | 90 | 90 |
-| Arterias y venas | 122 | 122 |
+| Músculos, ligamentos y discos | 234 | 235 |
+| Nervios y ganglios | 93 | 93 |
+| Arterias y venas | 126 | 126 |
 | Órganos, glándulas y piel | 78 | 77 |
 | Partes del encéfalo | 12 | 12 |
 
-- **724 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **745 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
@@ -72,7 +72,7 @@ npm run dev
 | `src/visor/` | Visor 3D con three.js: materiales, holograma, radiografía, cortes y selección |
 | `src/estudio/` | Estado, capas, lecciones, práctica y rótulos |
 | `src/ui/` | Interfaz con Preact |
-| `public/modelos/` | Modelos comprimidos, unos 6 MB por especie |
+| `public/modelos/` | Modelos comprimidos, unos 7 MB por especie |
 | `pipeline/` | Código en Python que construye los modelos desde sus fuentes |
 | `tools/` | Compresión de modelos, textos a JSON, comprobaciones y copia sin archivos binarios |
 

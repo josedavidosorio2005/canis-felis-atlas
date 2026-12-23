@@ -155,7 +155,7 @@ def spec(b, eye):
     add('n_laryngeus_recurrens', .55, .35, TH(4, .24, .64), TH(4, .12, .52), TH(3, .1, .56), inl * [.45, 1, 1] + mm(0, -2, 0), *[NK(k, 4.8, -23) for k in (5.2, 4, 2.8, 1.8)], lar)
     add('n_laryngeus_cranialis', .45, .25, nod, H(.06, .6, 1.555), H(.035, .56, 1.565))
     add('truncus_sympathicus', .5, .6, H(.066, .66, 1.548), *[p + mm(-1.8, .8, 0) for p in vt], inl + mm(-1, 2, 0), NK(8.4, 8, -8), *[NK(k, 6.4, -7.5) for k in range(9, 20)], *[NK(k, 4.4, -11) for k in range(20, 27)], BX('sacrum', .6, .16, .6), BX('sacrum', .56, .3, .1))
-    add('nn_splanchnici', .55, .4, NK(18.2, 6.4, -7.5), NK(19.4, 7.5, -13), NK(20.2, 7, -21), NK(20.8, 3, -25)); add('nn_splanchnici', .45, .3, NK(22, 4.4, -11), NK(22.2, 5, -20), NK(22.6, 1.5, -26)); add('nn_splanchnici', .4, .3, NK(20.8, 3, -25), NK(21.8, 1.5, -26), NK(23, 1, -26), NK(24.6, 2, -26), BX('coxae', .16, .34, .5))
+    add('nn_splanchnici', .5, .4, NK(16.4, 6.2, -6.5), NK(17.4, 6.4, -8.6), NK(18.1, 5.4, -11), NK(18.4, 4.2, -12.2)); add('nn_splanchnici', .34, .26, NK(20.6, 4.7, -9.8), NK(20.9, 4.2, -11), NK(21.3, 3.4, -12)); add('nn_splanchnici', .34, .26, NK(22.7, 4.5, -9.8), NK(23.2, 3.8, -11), NK(23.8, 2.8, -12)); add('nn_splanchnici', .4, .32, NK(18.6, 3.9, -12.6), NK(20, 3.5, -12.4), NK(21.4, 3.4, -12.1), NK(22.8, 3.1, -12), NK(24.1, 2.4, -12.1))
     # ---- cranial nerves ---------------------------------------------------------------------------------------------------
     BR = b.brain; ST = BR.ST; Q = lambda x, d, z: BR.wor(np.array([x, d, z]) * BR.S)       # points on the stem / in normalised brain coordinates
     fis, opt, gan = H(.046, .655, 1.752), H(.030, .668, 1.772), H(.056, .678, 1.698); jug, hyp, sty = H(.070, .698, 1.562), H(.050, .708, 1.545), H(.128, .708, 1.588)
@@ -190,7 +190,7 @@ def spec(b, eye):
 GANGLIA = {  # id -> (function of b, radii in cat mm)
     'ggl_cervicale_craniale': (lambda b: b.H(.066, .66, 1.548), (1.3, 2.6, 1.3)), 'ggl_nodosum': (lambda b: b.H(.078, .655, 1.545) + b.mm(1.4, 0, 0), (1.1, 2.2, 1.1)),
     'ggl_trigeminale': (lambda b: b.H(.056, .678, 1.698), (2.2, 1.5, 2.8)), 'ggl_cervicale_medium': (lambda b: b.R(1, .72, -4, -2) * [.62, 1, 1] + b.mm(-1, 2, 0), (1.2, 1.7, 1.2)),
-    'ggl_stellatum': (lambda b: b.NK(8.4, 8, -8), (1.6, 1.8, 3.2)), 'ggl_coeliacum': (lambda b: b.NK(20.9, 2.4, -25), (1.6, 1.6, 3.0)),
+    'ggl_stellatum': (lambda b: b.NK(8.4, 8, -8), (1.6, 1.8, 3.2)), 'ggl_coeliacum': (lambda b: b.NK(18.45, 4., -12.5), (.9, 1.6, 3.2)), 'ggl_mesentericum_caudale': (lambda b: b.NK(24.2, 2.3, -12.2), (.6, .9, 1.7)),
 }
 
 def smooth_path(b, pts, shell, r, step):

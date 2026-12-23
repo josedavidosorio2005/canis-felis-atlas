@@ -8,6 +8,7 @@ WORK = os.path.abspath(os.environ.get('ATLAS_WORK', os.path.join(os.path.dirname
 os.makedirs(os.path.join(WORK, 'lab'), exist_ok=True)
 GLB = os.path.join(WORK, 'glb')
 def W(p): return os.path.join(WORK, p)
+SEX = ('retractor_penis', 'bulbospongiosus', 'ischiocavernosus', 'ischiourethralis', 'cremaster', 'constrictor_vestibuli', 'constrictor_vulvae')       # muscles that only one sex has: they leave no shadow on the others
 ANUS = dict(perro=(0, 106., -160.5), gato=(0, 82., -192.))                 # where the anal canal opens, under the root of the tail: mm of cat, or 1.8 mm of dog
 def save(obj, name): pickle.dump(obj, open(W(name), 'wb'), protocol=4)
 def load(name): return pickle.load(open(W(name), 'rb'))

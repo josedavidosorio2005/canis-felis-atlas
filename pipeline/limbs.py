@@ -85,6 +85,8 @@ def thigh(R, sp, say=False):
     no = np.maximum((34 if dog else 13) + .5 * (q[:, 1][None, :, None] - 6 - z).clip(0) - y, np.minimum(z + (131.5 if dog else 146.), y - (91.8 if dog else 53.4))); no = np.maximum(no, (q[:, 1] - np.interp(yy, *([[34, 42, 52, 62, 72], [3, 5.5, 9, 13, 40]] if dog else [[13, 20, 28, 36, 44], [6, 9, 13, 18, 40]])))[None, :, None] - z); d['adductor'] = k, (np.maximum(np.maximum(f, e), no) + 11 * smooth(no / 1.6)).astype(np.float32)
     # semimembranosus: near the knee it leaves the hollow behind the femur free and goes on only along the middle side, with its two ends
     k, f = d['semimembranosus']; x, y, z = R.grid(k); o, a, l = HAM[sp][:3]; e = x - np.interp((y - o[0]) * a[0] + (z - o[1]) * a[1], *l); w = smooth(((y - o[0]) * a[0] + (z - o[1]) * a[1] + 3) / 6); f = np.where(f < .3, f - 3.5 * w, f + 8 * w * smooth((f - .3) / .6)); d['semimembranosus'] = k, (np.maximum(f, e) + 6 * smooth(e / 1.6)).astype(np.float32)
+    # gluteofemoralis of the cat: nothing of it reaches below the coccygeus into the hollow beside the rectum
+    if not dog: k, f = d['gluteofemoralis']; x, y, z = R.grid(k); e = np.minimum(np.minimum(np.interp(y, [74, 78], [15.4, 14.]) - x, 81.4 - y), np.minimum(z + 173.6, -160 - z)); d['gluteofemoralis'] = k, (f + 6 * smooth(e / .8)).astype(np.float32)
 # ---- the leg -------------------------------------------------------------------------------------------------------------------------------
 # id: the old body counts from this level of the tibia on (9 = not at all); from the second one its tendon is kept as it is; bundles as (level, lateral, cranial, girth) beside the middle of the tibia, or as x, y, z, girth after a 'w'; shares of tendon at both ends
 w = lambda *p: ('w',) + p

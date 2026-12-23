@@ -10,6 +10,7 @@ K = [-1.2, 0, 2, 5, 9, 17]                                                # the 
 EDGE = np.array([[5, 5, 4, 4, 4, 4], [31, 31, 33, 35, 35, 35], [79, 81, 79, 75, 72, 72], [99, 99, 101, 105, 108, 108], [156, 122, 102, 105, 108, 108], [170, 152, 147, 148, 148, 148], [176, 176, 176, 176, 176, 176]], float)
 PART = dict(sacrocaudalis_dorsalis_medialis=(0, -.8, 16.3, 0), sacrocaudalis_dorsalis_lateralis=(1, -.85, 15.9, .8), intertransversarii_caudae=(2, -.35, 14.5, .25), sacrocaudalis_ventralis_lateralis=(4, -.55, 15.9, .8), sacrocaudalis_ventralis_medialis=(5, -.4, 16.3, 0))      # which gap, from where to where, how much of the tail end is tendon
 OLD = 'sacrocaudales'
+CAUDA = []                                                                   # (id, path, radii, number of the cord it runs into): the nerves of the tail, filled by tail(), led by ways.py
 def joints(by, u):
     J = []
     for a, b in zip(N, N[1:]): p, q = (sample(by[n]['v'], by[n]['f'], 14000, 1)[0] / u for n in (a, b)); d, i = cKDTree(p).query(q); k = np.argsort(d)[:160]; J.append((q[k].mean(0) + p[i[k]].mean(0)) / 2 * [0, 1, 1])
@@ -37,6 +38,10 @@ def tail(Q, mm, sp, T, say=False):
         v, f = tube_(R[:, ::-1]); d = unit(np.gradient(R[:, ::-1], axis=0)).reshape(-1, 3); nn = vnormals(v, f); t = np.repeat(np.maximum(tendon * smooth((k - 4.) / 6), .75 * (1 - smooth((L - L[0]) / 7))), 14); Q.append(dict(sys='musculo', id=n, v=v * u, f=f, n=nn, side='P', capa=int(T[n][3]) if n in T else 1, zona=T[n][2] if n in T else 'cola', fib=unit(d - (d * nn).sum(1, keepdims=True) * nn), ten=t))
         S = lambda ks: [[*(ax.at(A(c), read(near, A(c), A(np.interp(c, k, am[:, 0]))), A(np.interp(c, k, am[:, 0])))[0] * u), 1.3 * u] for c in ks]; att[n] = [S((k0 + .15, k0 + .5)), S((4.5, 8.5, 12.5))]
         if say: print(sp, n, len(f), 'volume', round(trimesh.Trimesh(v, f, process=False).volume), 'closed', trimesh.Trimesh(v, f, process=False).is_watertight)
+    # the two trunks of the caudal nerves, above and below the transverse processes, and the nerves that feed them behind the first seven vertebrae
+    k = np.linspace(.75, 14.4, 60); crease = lambda k, i, j, h=.35: (lambda a: ax.at(k, read(near, k, a) + h, a))(.5 * np.interp(k, K, EDGE[i]) + .5 * np.interp(k, K, EDGE[j])); CAUDA[:] = [('nn_caudales', crease(k, 2, 2), (.5, .16), None), ('nn_caudales', crease(k, 3, 4), (.5, .16), None)]
+    for i in range(1, 8):
+        out_ = ax.at(A(i + .02), read(near, A(i + .02), A(66.)) - .3, A(66.)); CAUDA.extend(('nn_caudales', np.concatenate([out_, crease(A(i + .3, i + .62), *e)]), (.34 - .02 * i, .26 - .015 * i), j) for j, e in enumerate(((2, 2), (3, 4))))
     new = [q for q in Q if q['id'] in PART]; way(by, ('multifidus', 'longissimus', 'gluteus_superficialis', 'gluteus_medius', 'gluteofemoralis'), [(q['v'] / u, q['f']) for q in new], u, say=say and sp)
     return att
 class Hard:
