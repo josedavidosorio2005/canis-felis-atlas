@@ -17,7 +17,7 @@ def heads(v, BD, B, mm):
 # (z, y) in mm of the lower front border of the biceps in the sculpture
 EDGE = dict(gato=[(-88, 12), (-93, 7), (-98, 0), (-104, -11), (-111, -22), (-121, -33), (-138, -47)], perro=[(-201, 65), (-214, 61), (-229, 50), (-240, 30), (-248, 8), (-264, -17), (-284, -41)])
 # the dog has no gluteofemoralis: its biceps also starts on the sacrotuberous ligament and closes the space behind the gluteals. (z, y): border now -> where it belongs
-HIP = [(-258, 204, -246, 211), (-249, 189, -238, 196), (-245, 170, -235, 177), (-240, 150, -227, 160), (-233, 140, -216, 151), (-216, 134, -204, 146), (-205, 134, -197, 138), (-192, 124, -190, 126), (-188, 108, -188, 108)]
+HIP = [(-258, 204, -246, 211), (-249, 189, -238, 196), (-245, 170, -233, 178), (-240, 150, -224, 161), (-233, 140, -214, 146), (-216, 134, -205, 131), (-205, 134, -198, 118), (-192, 124, -193, 105), (-188, 108, -189, 96)]
 def stretch(v, e, g, gx):
     """thin-plate deformation in the side view that carries the border e to g; the rest of the muscle stays. gx: x of the outer face at the new border, nan where it keeps the old one"""
     q = v[:, [2, 1]]; t = cKDTree(q); L = np.linalg.norm(np.diff(e, axis=0), axis=1).sum(); x0 = np.array([np.median(v[t.query(p, k=6)[1], 0]) for p in e]); d = np.c_[np.where(np.isfinite(gx), gx - x0, 0), g[:, 1] - e[:, 1], g[:, 0] - e[:, 0]]

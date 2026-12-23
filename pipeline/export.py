@@ -6,6 +6,7 @@ from scipy import sparse
 from concurrent.futures import ProcessPoolExecutor
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
+from layers import SHAPED, CLEAR, away, cover, exposed, heal, follow
 OUT = W('web'); TAB = os.path.join(os.path.dirname(__file__), '..', 'content', 'musculos.txt')
 CATONLY = {'pectoantebrachialis', 'gluteofemoralis', 'soleus'}; DOGONLY = {'lig_nuchae', 'lig_sacrotuberale'}
 def budget(sys_, n, nf):
@@ -77,23 +78,24 @@ def muscle_fields(a):
 def ring(n, f):
     """averages over the neighbours of each vertex"""
     E = np.r_[f[:, :2], f[:, 1:], f[:, [2, 0]]]; A = sparse.coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(n, n)).tocsr(); return sparse.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+def radial(v): o = v - np.c_[np.zeros(len(v)), np.interp(v[:, 2], SH['axis'][:, 0], SH['axis'][:, 1]), v[:, 2]]; return o / (np.linalg.norm(o, axis=1, keepdims=True) + 1e-12)                      # away from the axis of the trunk
 def outwards(q, A):
     """which way is out for each vertex: the broad normal of the outer face. The rim takes the direction of the face it closes, so that it never flares sideways"""
     v, n = q['v'], np.asarray(q['n'], float); L = SH['limb'].get(q.get('zona'))
     if q['sys'] != 'musculo':                                                # the skin is all outer face
         for _ in range(3): n = A @ n * .7 + n * .3
         return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12), np.ones(len(v))
-    if L is None: o = v - np.c_[np.zeros(len(v)), np.interp(v[:, 2], SH['axis'][:, 0], SH['axis'][:, 1]), v[:, 2]]
+    if L is None: o = radial(v)
     else:
         a, d = L[:-1], np.diff(L, axis=0); t = np.clip(((v[:, None] - a) * d).sum(2) / (d * d).sum(1), 0, 1); p = a + t[..., None] * d; e = np.linalg.norm(v[:, None] - p, axis=2); o = v - p[np.arange(len(v)), e.argmin(1)]
     o /= np.linalg.norm(o, axis=1, keepdims=True) + 1e-12; w = np.clip((o * n).sum(1), 0, 1); U0 = n * (w * w)[:, None]; U = U0.copy()
     for _ in range(16): U = U0 * .35 + A @ U
-    l = np.linalg.norm(U, axis=1, keepdims=True); return np.where(l > 1e-5, U / (l + 1e-12), o), w
+    l = np.linalg.norm(U, axis=1, keepdims=True); return np.where(l > 1e-5, U / (l + 1e-12), o), w * q['open'] if 'open' in q else w
 def outside(q, mm, scene, tn, far):
     """a covering sheet that lies partly buried in what it covers comes out of it"""
-    v, f = q['v'], q['f']; A = ring(len(v), f); u, w = outwards(q, A); d = np.zeros(len(v)); i = np.flatnonzero(w > .3)
+    v, f = q['v'], q['f']; A = ring(len(v), f); u, w = outwards(q, A); d = np.zeros(len(v)); i = np.flatnonzero(w > .3); clear = CLEAR.get(q['id'], 0) * (mm if mm < 1 else 1.8)
     for _ in range(4):
-        r = scene.run((v[i] + u[i] * (d[i, None] + .02 * mm)).astype(np.float32), u[i].astype(np.float32), output=1); hit = (r['primID'] >= 0) & (r['tfar'] + d[i] < far * mm); k = np.where(hit, r['primID'], 0); inside = hit & ((tn[k] * u[i]).sum(1) > .05)
+        r = scene.run((v[i] + u[i] * (d[i, None] - clear + .02 * mm)).astype(np.float32), u[i].astype(np.float32), output=1); hit = (r['primID'] >= 0) & (r['tfar'] + d[i] < far * mm); k = np.where(hit, r['primID'], 0); inside = hit & ((tn[k] * u[i]).sum(1) > .05)
         if not inside.any(): break
         d[i[inside]] += r['tfar'][inside] + .25 * mm
     if not d.any(): return 0
@@ -101,37 +103,43 @@ def outside(q, mm, scene, tn, far):
     for _ in range(12): d = np.maximum(d0, A @ d)
     for _ in range(3): d = np.maximum(d * .5 + (A @ d) * .5, d0 * .8)
     q['v'] = v + u * d[:, None]; q['n'] = vnormals(q['v'], f); return int((d0 > 0).sum())
+limb = lambda q: q.get('zona') in SH['limb'] or q['id'] in SHAPED                                             # its borders are those of the sculpture
 def skin(q): return q['f'][(q['flag'][q['f']] < .25).all(1)] if 'flag' in q else q['f']                      # outer faces of a hollow bone
 def lift(Q, mm):
-    mir = np.array([-1., 1, 1]); tot = {}
+    mir = np.array([-1., 1, 1]); tot = {}; print('sheets turned round again', heal(Q, mm if mm < 1 else 1.8, ring, lambda q, A: away(q, A, outwards, radial))); print('faces towards the inside of a limb', exposed(Q, mm if mm < 1 else 1.8, ring, outwards, limb))
     for c in (2, 1, 0, -1):
         under = [q for q in Q if q['sys'] == 'hueso' or (q['sys'] == 'musculo' and q['capa'] > c) or (c < 0 and q['sys'] == 'organo' and q['id'][:3] in ('gl_', 'ln_'))]; tr = np.concatenate([q['v'][skin(q)] for q in under] + [(q['v'][skin(q)] * mir)[:, ::-1] for q in under if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
         for q in Q:
             if (c >= 0 and q['sys'] == 'musculo' and q['capa'] == c and not q['id'].startswith('lig_')) or (c < 0 and q['id'] == 'cutis'):
-                k = outside(q, mm, sc, tn, (6 if c > 1 else 9 if c > 0 else 12) * (1 if mm < 1 else 1.5));
+                k = cover(q, mm if mm < 1 else 1.8, sc, tn, ring, outwards) if limb(q) else outside(q, mm, sc, tn, (6 if c > 1 else 9 if c > 0 else 12) * (1 if mm < 1 else 1.5));
                 if k: tot[q['id']] = k
     # within one layer: which sheet lies over which
-    for a, low in (('pectoralis_transversus', ('pectoralis_profundus',)), ('pectoralis_descendens', ('pectoralis_transversus', 'pectoralis_profundus', 'biceps_brachii')), ('pectoantebrachialis', ('pectoralis_descendens', 'pectoralis_transversus')), ('brachiocephalicus', ('pectoralis_descendens', 'pectoralis_transversus', 'pectoantebrachialis')), ('biceps_femoris', ('gastrocnemius', 'soleus', 'flexor_digitorum_superficialis_pedis', 'fibularis_longus', 'tibialis_cranialis', 'extensor_digitorum_longus', 'extensor_digitorum_lateralis_pedis', 'vastus_lateralis'))):
+    for a, low in (('latissimus_dorsi', ('obliquus_externus',)), ('pectoralis_transversus', ('pectoralis_profundus',)), ('pectoralis_descendens', ('pectoralis_transversus', 'pectoralis_profundus', 'biceps_brachii')), ('pectoantebrachialis', ('pectoralis_descendens', 'pectoralis_transversus')), ('brachiocephalicus', ('pectoralis_descendens', 'pectoralis_transversus', 'pectoantebrachialis')), ('biceps_femoris', ('gastrocnemius', 'soleus', 'flexor_digitorum_superficialis_pedis', 'fibularis_longus', 'tibialis_cranialis', 'extensor_digitorum_longus', 'extensor_digitorum_lateralis_pedis'))):
         q = next((q for q in Q if q['id'] == a), None); under = [x for x in Q if x['id'] in low]
         if q is None or not under: continue
         for _ in range(2):
-            tr = np.concatenate([x['v'][x['f']] for x in under] + [(x['v'][x['f']] * mir)[:, ::-1] for x in under]); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32)); k = outside(q, mm, sc, tn, 9 * (1 if mm < 1 else 1.6)); tot[a + '+'] = tot.get(a + '+', 0) + k
+            tr = np.concatenate([x['v'][x['f']] for x in under] + [(x['v'][x['f']] * mir)[:, ::-1] for x in under]); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32)); k = cover(q, mm if mm < 1 else 1.8, sc, tn, ring, outwards, rim=9 if a[:6] == 'biceps' else 1.3, aim=np.array([1., 0, 0]) if a[:6] == 'biceps' else None) if limb(q) else outside(q, mm, sc, tn, 9 * (1 if mm < 1 else 1.6)); tot[a + '+'] = tot.get(a + '+', 0) + k
     print('lifted', dict(sorted(tot.items(), key=lambda x: -x[1])[:8]), len(tot), {k: v for k, v in tot.items() if k[-1] == '+'})
 def tuck(Q, mm):
     """what a covering muscle still lets through between its vertices goes back under it: vertices of the deeper muscles just above the outer face of a sheet move below it"""
     from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh
     mir = np.array([-1., 1, 1]); tot = {}; far = 3.2 * (mm if mm < 1 else 1.8)
-    for lid, low, k_ in ((('brachiocephalicus',), ('pectoralis_descendens', 'pectoralis_transversus', 'pectoralis_profundus', 'pectoantebrachialis', 'deltoideus', 'triceps_laterale'), 2.2), (('latissimus_dorsi',), ('obliquus_externus', 'serratus_thoracis', 'iliocostalis', 'longissimus', 'serratus_dorsalis_caudalis', 'obliquus_internus'), 1.6), (('trapezius',), ('latissimus_dorsi',), 1), (None, 1, 1), (None, 2, .8)):
+    for lid, low, k_ in ((('brachiocephalicus',), ('pectoralis_descendens', 'pectoralis_transversus', 'pectoralis_profundus', 'pectoantebrachialis', 'deltoideus', 'triceps_laterale'), 2.2), (('latissimus_dorsi',), ('obliquus_externus', 'serratus_thoracis', 'iliocostalis', 'longissimus', 'serratus_dorsalis_caudalis', 'obliquus_internus'), 1.6), (('trapezius',), ('latissimus_dorsi',), 1), (('obliquus_externus', 'latissimus_dorsi', 'serratus_thoracis'), ('intercostales_externi',), 2.), (('obliquus_externus',), ('rectus_abdominis',), 1.5), (('biceps_femoris',), ('gastrocnemius', 'soleus', 'flexor_digitorum_superficialis_pedis'), .8), (None, 1, 1), (None, 2, .8)):
         top = [q for q in Q if q['sys'] == 'musculo' and (q['id'] in lid if lid else q['capa'] == low) and not q['id'].startswith(LIGA)]
-        if not top: continue
-        tr = np.concatenate([q['v'][q['f']] for q in top] + [(q['v'][q['f']] * mir)[:, ::-1] for q in top if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
+        if not top or (low == ('rectus_abdominis',) and mm >= 1): continue
+        g = lambda q: q['v'][q['f'][q['open'][q['f']].all(1)] if 'open' in q else q['f']]; tr = np.concatenate([g(q) for q in top] + [(g(q) * mir)[:, ::-1] for q in top if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
         for q in Q:
-            if q['sys'] != 'musculo' or (q['id'] not in low if lid else q['capa'] <= low) or q['id'].startswith((*LIGA, 'intercostales')): continue
-            v, f = q['v'], q['f']; A = ring(len(v), f); u, w = outwards(q, A); r = sc.run((v + u * .02 * mm).astype(np.float32), (-u).astype(np.float32), output=1); k = np.where(r['primID'] >= 0, r['primID'], 0); hit = (w > .2) & (r['primID'] >= 0) & (r['tfar'] < far * k_) & ((tn[k] * u).sum(1) > .35)
+            if q['sys'] != 'musculo' or (q['id'] not in low if lid else q['capa'] <= low) or q['id'].startswith(LIGA) or (not lid and q['id'].startswith('intercostales')): continue
+            v, f = q['v'], q['f']; A = ring(len(v), f); u, w = outwards(q, A); lim = .4 * far if not lid and limb(q) else far * k_
+            if lid == ('obliquus_externus',): u = radial(v); w = np.clip((u * np.asarray(q['n'], float)).sum(1), 0, 1)
+            mid = lambda x: np.concatenate([x, x[f].mean(1)] + [x[f[:, [a, b]]].mean(1) for a, b in ((0, 1), (1, 2), (2, 0))]); P, U, W = mid(v), mid(u), mid(w); U /= np.linalg.norm(U, axis=1, keepdims=True) + 1e-12; r = sc.run((P + U * .02 * mm).astype(np.float32), (-U).astype(np.float32), output=1); k = np.where(r['primID'] >= 0, r['primID'], 0); hit = (W > .2) & (r['primID'] >= 0) & (r['tfar'] < lim) & ((tn[k] * U).sum(1) > .35)      # its vertices, the middle of its faces and of its edges
             if hit.sum() < 1: continue
-            d = np.where(hit, r['tfar'] + .30 * mm * (1 if mm < 1 else 1.8), 0); d0 = d.copy()
+            x = np.where(hit, r['tfar'] + .30 * mm * (1 if mm < 1 else 1.8), 0); m, F = len(v), len(f); d = x[:m].copy(); np.maximum.at(d, f.ravel(), np.repeat(np.max([x[m + F * j:m + F * (j + 1)] for j in range(4)], axis=0), 3)); d *= w > .1; d0 = d.copy()
             for _ in range(8): d = np.maximum(d0, A @ d)
-            q['v'] = v - u * d[:, None]; q['n'] = vnormals(q['v'], f); tot[q['id']] = tot.get(q['id'], 0) + int(hit.sum())
+            v1 = v - u * d[:, None]; q['v'] = follow(q, v1, d, np.asarray(q['n'], float), w, mm if mm < 1 else 1.8); q['n'] = vnormals(q['v'], f); tot[q['id']] = tot.get(q['id'], 0) + int(hit.sum())
+    bone = [q for q in Q if q['sys'] == 'hueso']; tr = np.concatenate([q['v'][skin(q)] for q in bone]); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
+    for q in Q:
+        if q['id'] == 'extensor_digitorum_lateralis': tot['(elbow)'] = cover(q, mm if mm < 1 else 1.8, sc, tn, ring, outwards, rim=2.2, wide=3)                      # the head of the radius lies under it
     print('tucked', dict(sorted(tot.items(), key=lambda x: -x[1])[:8]), len(tot))
 SH = {}
 PAIR = ('coxae', 'auricula', 'tori_digitales', 'bulbus_oculi', 'gl_mandibularis', 'gl_parotis', 'gl_thyroidea', 'gl_sublingualis', 'gl_zygomatica', 'gl_lacrimalis', 'gl_palpebrae_tertiae', 'tonsilla_palatina', 'gl_mammaria', 'papilla_mammaria')
@@ -157,7 +165,8 @@ def build(sp):
     from knee import knee
     for n, d in knee(B, mm).items(): mus[n] = (d['v'], d['f'], d['fib'], d['ten'], d['o'], d['i'])
     for n, d in SP.items(): mus[n] = (d['v'], d['f'], d['fib'], d['ten'], d['o'], d['i'])
-    from body import Body; from calf import calf; BD = Body(B, mm); calf(mus, BD, B, mm, sp)
+    from body import Body; from calf import calf; from thigh import quadriceps, chest; BD = Body(B, mm); calf(mus, BD, B, mm, sp); mus.update(quadriceps(mus, BD, B, mm, sp))
+    if not cat: mus.update(chest(mus, M['pectoantebrachialis'], mm if mm < 1 else 1.8))
     miss = [n for n in mus if n not in T]; print(sp, 'level', round(ang, 2), 'muscles', len(mus), 'without text', miss)
     from skull_fit import Fit, replaced, old_name; HD = Fit(sp, NV, eye); BR = HD.h.brain; SH['BO'] = Bones(B, mm); names = lambda n, i, all_: list(dict.fromkeys(old_name(x.lstrip('~')) for x in T[n][i].split() if x != 'os_hyoideum' and (all_ or x[0] != '~'))); jobs = [(n, *q, names(n, 10, 1), names(n, 11, 1), names(n, 10, 0), names(n, 11, 0)) for n, q in mus.items()]; jobs.sort(key=lambda j: -len(j[2]))
     with ProcessPoolExecutor(4) as ex: F_ = {r[0]: r[1:] for r in ex.map(muscle_fields, jobs)}
@@ -177,7 +186,7 @@ def build(sp):
     Q += HD.pieces()
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
-    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm)
+    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
