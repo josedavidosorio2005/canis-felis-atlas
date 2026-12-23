@@ -249,7 +249,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
         for _ in range(4): fib = .5 * unit(fib) + .5 * (A_ @ unit(fib)); ten = .5 * ten + .5 * (A_ @ ten)
         fib = unit(fib - (fib * N).sum(1, keepdims=True) * N); new = dict(v=v, f=f_, n=N, fib=fib, ten=np.clip(ten, 0, 1)); m = by[n.rstrip('+')]; before = float(abs(trimesh.Trimesh(*[shut(m)[k_] for k_ in 'vf'], process=False).volume))
         if n in tail or n[-1] == '+':                                        # the old tendon, or the muscle the strand belongs to, is joined to it
-            for o in ([past(m, (S.where(m['v'])[0] - (t2 or t1)) * S.L)] + ([course(R, S, m, t1 - .015, t2, np.array(S.where(L.i[0][:3])[1:]))] if t2 else [])) if n in tail else [m]:
+            for o in (t2 if isinstance(t2, list) else [past(m, (S.where(m['v'])[0] - (t2 or t1)) * S.L)] + ([course(R, S, m, t1 - .015, t2, np.array(S.where(L.i[0][:3])[1:]))] if t2 else [])) if n in tail else [m]:
                 if len(o['f']): new = {k_: np.concatenate([new[k_], o[k_]]) for k_ in ('v', 'n', 'fib', 'ten')} | dict(f=np.r_[new['f'], o['f'] + len(new['v'])])
         new = sift(new)
         m.update(new); [m.pop(k_, None) for k_ in ('ao', 'flag')]; out[n] = (round(before), round(float(abs(trimesh.Trimesh(v, f_, process=False).volume))))
