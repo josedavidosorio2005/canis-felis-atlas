@@ -34,6 +34,10 @@ def braincase(sp, h):
 def within(sc, o, q, room):
     """points q seen from o stop at the inner faces of the bones; room: how far beyond them they may go"""
     d = q - o; r = np.linalg.norm(d, axis=1) + 1e-9; R = shoot(sc, o, d / r[:, None]) + room; return o + d * np.where(np.isfinite(R) & (r > R), R / r, 1)[:, None]
+def room_around(sc, c, W, X, room):
+    """how far each point X (seen from c, axes W) may go before it meets the bones: the lowest nearby value, smoothed, so that the roughness of those bones is not copied"""
+    D = trimesh.creation.icosphere(subdivisions=4).vertices; t = cKDTree(D); R = np.nan_to_num(shoot(sc, np.repeat(c[None], len(D), 0), D @ W), nan=1e3) + room; R = np.minimum(R, 2 * np.abs(X).max()); near = t.query_ball_point(D, np.radians(9)); L = np.array([R[n].min() for n in near]); near = t.query_ball_point(D, np.radians(13)); L = np.array([np.average(L[n], weights=np.exp(-((D[n] - D[i])**2).sum(1) / .014)) for i, n in enumerate(near)])
+    r = np.linalg.norm(X, axis=-1); d, k = t.query((X / (r[..., None] + 1e-9)).reshape(-1, 3), k=3); w = 1 / (d + 1e-3); return r - ((L[k] * w).sum(1) / w.sum(1)).reshape(r.shape)
 def petrous(sp, h):
     """three-sided body that closes the bulla dorsally; medial face with the acoustic meatus and the fossa of the flocculus"""
     P = PETROUS[sp]; e = P['h'] / 8.2; c, x = np.array(P['c'], float), nz(np.array(P['apex'], float) - P['c']); Ln = np.linalg.norm(np.array(P['apex'], float) - P['c']) + 1.5 * e; y = nz(np.array([0, 1., 0]) - x[1] * x); z = np.cross(x, y); z = z * np.sign(z[2])           # x towards the apex, y dorsal, z lateral
@@ -44,7 +48,8 @@ def petrous(sp, h):
     # face towards the drum: the promontory, the window of the vestibule above it, where the stirrup stands, and the window of the cochlea behind it
     lump = lambda c_, r: (np.sqrt(((u - c_[0]) / r[0])**2 + ((v - c_[1]) / r[1])**2 + ((w - c_[2]) / r[2])**2) - 1) * min(r); f = smin(f, lump((.12 * Ln, -.5 * H, .66 * B), (.34 * Ln, .30 * H, .37 * B)), .9 * e); f = smax(f, -lump(P['oval'], (1.4 * e, .85 * e, .75 * e)), .25 * e); f = dig(f, (-.27 * Ln, -.52 * H, .82 * B), 1.05 * e, .3)
     r_ = np.random.default_rng(5); K = r_.normal(size=(14, 3)); K *= (r_.uniform(.5, 1.5, 14) / np.linalg.norm(K, axis=1) / e)[:, None]; f = f + .03 * e * sum(np.cos(X @ k + p) for k, p in zip(K, r_.uniform(0, 2 * np.pi, 14)))              # the bone is a little uneven
-    v_, t, _, _ = marching_cubes(f, 0., spacing=(s, s, s)); v_ = v_ + [g[0][0], g[1][0], g[2][0]]; v_, t = largest(*weld(v_, t)); m = trimesh.Trimesh(v_, t, process=False); trimesh.smoothing.filter_taubin(m, iterations=8); v_ = np.array(m.vertices); k = np.abs(v_).max(); a, b = fsim.simplify((v_ / k).astype(np.float32), t.astype(np.int32), target_count=3600, agg=3); v_ = a.astype(float) * k; t = b.astype(np.int64); q = within(scene(braincase(sp, h)), np.repeat(c[None], len(v_), 0), c + v_[:, :1] * x + v_[:, 1:2] * y + v_[:, 2:] * z, -.35 * e)
+    f = smax(f, room_around(scene(braincase(sp, h)), c, np.stack([x, y, z]), X, -.35 * e), .7 * e)                       # it stops at the bones around it
+    v_, t, _, _ = marching_cubes(f, 0., spacing=(s, s, s)); v_ = v_ + [g[0][0], g[1][0], g[2][0]]; v_, t = largest(*weld(v_, t)); m = trimesh.Trimesh(v_, t, process=False); trimesh.smoothing.filter_taubin(m, iterations=8); v_ = np.array(m.vertices); k = np.abs(v_).max(); a, b = fsim.simplify((v_ / k).astype(np.float32), t.astype(np.int32), target_count=3600, agg=3); v_ = a.astype(float) * k; t = b.astype(np.int64); q = c + v_[:, :1] * x + v_[:, 1:2] * y + v_[:, 2:] * z
     if np.einsum('ij,ij->i', q[t[:, 0]] - c, np.cross(q[t[:, 1]] - c, q[t[:, 2]] - c)).sum() > 0: t = t[:, ::-1]                 # left-handed coordinates: outwards in those of the animal
     w_ = to_world(sp, q, h.R); return dict(v=w_, f=t, n=vnormals(w_, t), flag=np.ones(len(w_), int), shade=np.ones(len(w_)))
 class Fitted(Brain):

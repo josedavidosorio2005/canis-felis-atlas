@@ -128,7 +128,7 @@ HIND = {'muslo', 'pierna', 'rodilla', 'pie', 'grupa'}; FORE = {'brazo', 'antebra
 LATERAL = set('biceps_femoris vastus_lateralis gluteofemoralis gluteus_medius gluteus_superficialis tensor_fasciae_latae triceps_laterale deltoideus_acromialis deltoideus_scapularis infraspinatus fibularis_longus fibularis_brevis extensor_digitorum_lateralis extensor_digitorum_lateralis_pedis extensor_carpi_ulnaris'.split())
 MEDIAL = set('gracilis adductor vastus_medialis semimembranosus pectineus tensor_fasciae_antebrachii triceps_mediale flexor_carpi_radialis pronator_teres subscapularis teres_major pectoralis_descendens pectoralis_transversus pectoralis_profundus pectoantebrachialis coracobrachialis'.split())
 # how far a sheet of the trunk stays from what it covers, so that there is room for its own thickness
-CLEAR = dict(obliquus_internus=1.1, obliquus_externus=1.2, serratus_thoracis=1.5, latissimus_dorsi=1.1, rectus_abdominis=1., trapezius=.8, rhomboideus=.6)
+CLEAR = dict(obliquus_internus=1.1, obliquus_externus=1.2, serratus_thoracis=1.5, latissimus_dorsi=1.1, rectus_abdominis=1., trapezius=.8, rhomboideus=.6, cutaneus_trunci=.45)
 def exposed(Q, u_, ring, outwards, limb, deep=6.):
     """a muscle on the outside of a limb also has a face towards its inside, and other muscles lie on that one: only what is near the outline of its own layer and the deeper ones counts as an outer face"""
     far = 60 * u_; n = {}

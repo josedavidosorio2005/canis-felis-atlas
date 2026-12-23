@@ -107,14 +107,17 @@ def outside(q, mm, scene, tn, far):
     q['v'] = v + u * d[:, None]; q['n'] = vnormals(q['v'], f); return int((d0 > 0).sum())
 limb = lambda q: q.get('zona') in SH['limb'] or q['id'] in SHAPED                                             # its borders are those of the sculpture
 def skin(q): return q['f'][(q['flag'][q['f']] < .25).all(1)] if 'flag' in q else q['f']                      # outer faces of a hollow bone
-def lift(Q, mm):
-    mir = np.array([-1., 1, 1]); tot = {}; print('sheets turned round again', heal(Q, mm if mm < 1 else 1.8, ring, lambda q, A: away(q, A, outwards, radial))); print('faces towards the inside of a limb', exposed(Q, mm if mm < 1 else 1.8, ring, outwards, limb))
-    for c in (2, 1, 0, -1):
+def lift(Q, mm, layers=(2, 1, 0, -1)):
+    """every layer lies over the ones below it. The last two, the cutaneous muscles and the skin, are laid again at the end, when the sheets under them have taken their shape"""
+    mir = np.array([-1., 1, 1]); tot = {}
+    if layers[0] > 0: print('sheets turned round again', heal(Q, mm if mm < 1 else 1.8, ring, lambda q, A: away(q, A, outwards, radial))); print('faces towards the inside of a limb', exposed(Q, mm if mm < 1 else 1.8, ring, outwards, limb))
+    for c in layers:
         under = [q for q in Q if q['sys'] == 'hueso' or (q['sys'] == 'musculo' and q['capa'] > c) or (c < 0 and q['sys'] == 'organo' and q['id'][:3] in ('gl_', 'ln_'))]; tr = np.concatenate([q['v'][skin(q)] for q in under] + [(q['v'][skin(q)] * mir)[:, ::-1] for q in under if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
         for q in Q:
             if (c >= 0 and q['sys'] == 'musculo' and q['capa'] == c and not q['id'].startswith('lig_')) or (c < 0 and q['id'] == 'cutis'):
                 k = cover(q, mm if mm < 1 else 1.8, sc, tn, ring, outwards) if limb(q) else outside(q, mm, sc, tn, (6 if c > 1 else 9 if c > 0 else 12) * (1 if mm < 1 else 1.5));
                 if k: tot[q['id']] = k
+    if layers[0] <= 0: return tot
     # within one layer: which sheet lies over which
     for a, low in (('latissimus_dorsi', ('obliquus_externus',)), ('pectoralis_transversus', ('pectoralis_profundus',)), ('pectoralis_descendens', ('pectoralis_transversus', 'pectoralis_profundus', 'biceps_brachii')), ('pectoantebrachialis', ('pectoralis_descendens', 'pectoralis_transversus')), ('brachiocephalicus', ('pectoralis_descendens', 'pectoralis_transversus', 'pectoantebrachialis')), ('biceps_femoris', ('gastrocnemius', 'soleus', 'flexor_digitorum_superficialis_pedis', 'fibularis_longus', 'tibialis_cranialis', 'extensor_digitorum_longus', 'extensor_digitorum_lateralis_pedis'))):
         q = next((q for q in Q if q['id'] == a), None); under = [x for x in Q if x['id'] in low]
@@ -191,6 +194,7 @@ def build(sp):
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial))
+    print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
