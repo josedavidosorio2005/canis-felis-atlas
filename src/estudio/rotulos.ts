@@ -12,7 +12,7 @@ export const visibles = signal(false);
 /** parts in series get one common name while many of them are in view. The bones of the head have their own once they fill enough of the picture (last number) */
 interface Serie { es: RegExp; n: string; todo?: string; cerca?: number }
 const SERIES: Serie[] = ([
-  [new RegExp(`^(${GRUPOS.cranium.join('|')})$`), FICHAS.cranium.n, 'cranium', 0.045], [/^d[ul]_/, 'Dientes', undefined, 0.03],
+  ...([['cranium', 0.045], ['os_hyoideum', 0.03], ['larynx', 0.04]] as [string, number][]).map(([g, cerca]) => [new RegExp(`^(${GRUPOS[g].join('|')})$`), FICHAS[g].n, g, cerca]), [/^d[ul]_/, 'Dientes', undefined, 0.03],
   [/^rib\d/, 'Costillas'], [/^cc\d/, 'Cartílagos costales'], [/^c[3-7]$/, 'Vértebras cervicales'], [/^t\d/, 'Vértebras torácicas'], [/^l\d/, 'Vértebras lumbares'], [/^cd\d/, 'Vértebras caudales'], [/^st\d/, 'Esternón'],
   [/^carp_/, 'Huesos del carpo'], [/^mc\d/, 'Metacarpianos'], [/^f[pmd]\d/, 'Falanges de la mano'], [/^tars_/, 'Huesos del tarso'], [/^mt\d/, 'Metatarsianos'], [/^h[pmd]\d/, 'Falanges del pie'],
   [/^pulmo_sin/, 'Pulmón izquierdo'], [/^pulmo_dex/, 'Pulmón derecho'],

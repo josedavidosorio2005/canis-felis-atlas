@@ -7,6 +7,8 @@ from larynx import CHAIN, X0
 from scipy.interpolate import RegularGridInterpolator; from scipy import ndimage as ndi
 unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 A = lambda *p: np.array(p, float)
+# muscles of this set that lie around it: in the exploded view they stay with it
+AROUND = ('cricothyroideus', 'cricoarytenoideus_dorsalis', 'cricoarytenoideus_lateralis', 'thyroarytenoideus', 'arytenoideus_transversus', 'hyoepiglotticus', 'genioglossus', 'hyoglossus', 'styloglossus', 'thyrohyoideus', 'ceratohyoideus', 'stylohyoideus', 'hyopharyngeus', 'thyropharyngeus', 'cricopharyngeus', 'pterygopharyngeus', 'palatopharyngeus', 'stylopharyngeus_caudalis', 'tensor_veli_palatini', 'levator_veli_palatini', 'palatinus', 'mylohyoideus', 'geniohyoideus')
 OLD = ('larynx', 'os_hyoideum', 'lingua', 'mylohyoideus', 'geniohyoideus', 'sternohyoideus', 'sternothyroideus')                                      # what this set replaces
 LARYNX = ('cartilago_epiglottica', 'cartilago_thyroidea', 'cartilago_arytenoidea', 'cartilago_cricoidea', 'plica_vocalis', 'plica_vestibularis'); HYOID = ('stylohyoideum', 'epihyoideum', 'ceratohyoideum', 'basihyoideum', 'thyrohyoideum')
 # ends: level at which the windpipe and the gullet meet the larynx and the pharynx; k: size of the larynx (one hundredth of the scan), pitch: degrees that its front end is raised, slim: girth of the hyoid bones, chain: length of the bone nearest the skull over that of the whole free chain
@@ -76,7 +78,7 @@ def throat(Q, mm, sp, T, marks):
     pal = X['palate']; back = [.0, .0, .0, -.2, -1.6]; rows = [[A(s * wd, y - .06 * wd * abs(s) + (0 if i else .3 * abs(s)), z + back[i] * abs(s)**1.5) for s in (-1, -.55, 0, .55, 1)] for i, ((z, y), wd) in enumerate(pal)]; v, f, *_ = sheet(rows, X['thick'], 1., out='do', nu=25, nv=30, belly=.6, fl=.72, edge=.35); put('organo', 'palatum_molle', v, f, 'M')
     H = Hood(X['hood']); t = np.linspace(0, 1, 12); a = np.r_[np.linspace(0, 1, 13), np.linspace(1, 0, 13)[1:]]; rows = []
     for s in t: r = H(np.full(25, s), a); r[13:, 0] *= -1; rows.append(list(r))
-    v, f, *_ = sheet(rows, .9 if not dog else 1.1, 1., nu=57, nv=52, fl=.9, edge=.25, out=None); put('organo', 'pharynx', v, f, 'M')
+    v, f, *_ = sheet(rows, .9 if not dog else 1.1, 1., nu=41, nv=36, fl=.9, edge=.25, out=None); put('organo', 'pharynx', v, f, 'M')
     move(dict(L=L, H=H, S=S, Z=Z, muscle=muscle, put=put, chain=chain, X=X, by=by, u=u, dog=dog, marks={n: np.asarray(p) / u for n, p in marks.items()}, new=new, O=O, inside=inside)); return new, att
 class Wall:
     """the outside of the windpipe and the larynx, seen from their axis: a = angle from ventral, z = level"""

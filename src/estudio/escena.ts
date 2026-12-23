@@ -104,8 +104,8 @@ function hondura(p: Parte, c: Capa): number {
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
   if (p.id === 'ductus_thoracicus') return 10;
   if (c === 'vaso') return HONDOS.test(p.id) ? 10 : 6;
-  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis)/.test(p.id)) return 10;
-  if (/^(ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
+  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_)/.test(p.id)) return 10;
+  if (/^(cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
   if (c === 'organo' || c === 'encefalo' || /^(medulla_spinalis|cauda_equina|n_olfactorius|ggl_trigeminale)$/.test(p.id)) return 8;
   return 6;
 }
@@ -151,6 +151,7 @@ function pintar() {
           s = 1;
         } else {
           if (velo && hondo >= 0) { const h = capa === 'hueso' && !deHueso ? 7 : hondura(p, capa); if (h < hondo) op = Math.min(op, VELO[h]); }
+          if (velo && !cordon && esCordon(capa)) op = Math.min(op, 0.3); // nerves and vessels cross over everything: before a muscle they step back
           if (marcados.size && !velo && !tenue) ten = g ? (g.ten ?? 0.22) : elegida ? (estilo === 'holo' ? 0.5 : 0.2) : 0;
           if (cordon && esCordon(capa)) ten = 0.8;
         }

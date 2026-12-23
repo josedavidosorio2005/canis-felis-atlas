@@ -24,8 +24,8 @@ export const nombre = (id: string) => FICHAS[id]?.n ?? id;
 export const latin = (id: string) => FICHAS[id]?.la ?? '';
 export const campo = (id: string, k: string) => FICHAS[id]?.c.find((c) => c[0] === k)?.[1];
 
-/** parts that can also be chosen as one: the skull and its bones, which are listed under it */
-export const GRUPOS: Record<string, string[]> = { cranium: Object.keys(FICHAS).filter((id) => id !== 'cranium' && FICHAS[id].g === FICHAS.cranium.g) };
+/** parts that can also be chosen as one: the skull, the hyoid bones and the larynx. Their parts are listed under them */
+export const GRUPOS: Record<string, string[]> = Object.fromEntries(['cranium', 'os_hyoideum', 'larynx'].map((g) => [g, Object.keys(FICHAS).filter((id) => id !== g && FICHAS[id].g === FICHAS[g].g)]));
 /** the same list with each group replaced by its parts */
 export const abrir = (l: Iterable<string>) => [...l].flatMap((id) => GRUPOS[id] ?? [id]);
 export const grupoDe = (id: string) => Object.keys(GRUPOS).find((g) => GRUPOS[g].includes(id));
@@ -48,7 +48,7 @@ const ORIGEN = inverso('o'), INSERCION = inverso('i'), INERVA = inverso('v');
 /** branches count for the nerve they come from */
 const RAMAS: Record<string, string[]> = {
   n_radialis: ['n_radialis_superficialis', 'n_radialis_profundus'], n_ischiadicus: ['n_tibialis', 'n_fibularis_communis', 'n_fibularis_superficialis', 'n_fibularis_profundus'], n_fibularis_communis: ['n_fibularis_superficialis', 'n_fibularis_profundus'],
-  n_facialis: ['n_facialis_buccalis_dorsalis', 'n_facialis_buccalis_ventralis', 'n_auriculopalpebralis', 'n_auricularis_caudalis'], n_mandibularis: ['nn_masticatorii'], n_trigeminus: ['n_mandibularis', 'nn_masticatorii'], n_pudendus: ['n_rectalis_caudalis'],
+  n_facialis: ['n_facialis_buccalis_dorsalis', 'n_facialis_buccalis_ventralis', 'n_auriculopalpebralis', 'n_auricularis_caudalis'], n_mandibularis: ['nn_masticatorii'], n_trigeminus: ['n_mandibularis', 'nn_masticatorii'], n_vagus: ['n_laryngeus_cranialis', 'n_laryngeus_recurrens'], n_pudendus: ['n_rectalis_caudalis'],
 };
 export const musculosDe = (nervio: string) => [...new Set([nervio, ...(RAMAS[nervio] ?? [])].flatMap((n) => INERVA.get(n) ?? []))];
 const deTodos = (m: Map<string, string[]>, id: string) => [...new Set(abrir([id]).flatMap((x) => m.get(x) ?? []))];

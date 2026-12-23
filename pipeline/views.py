@@ -5,6 +5,7 @@ import re
 from export import *
 from nervous_build import tube
 from skull_fit import SKULL
+from throat import HYOID, LARYNX
 AZ, POL, FOV = np.radians(np.arange(0, 360, 30)), (.6, 1.4, 2.3), 26
 MARGIN = dict(musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, organo=1.9, linfa=5, encefalo=1.8)
 # vessels inside the chest and the belly: organs cover them
@@ -18,25 +19,32 @@ def layer(n, s):
 def depth(n, c, capa):
     if c == 'musculo': return 1 + capa
     if c == 'ligamento': return 5
-    if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer') else 7
+    if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer', 'malleus', 'incus', 'stapes') else 7
     if n == 'ductus_thoracicus': return 10
     if c == 'vaso': return 10 if re.match(DEEP, n) else 6
-    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis', n): return 10
-    if re.match('ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
+    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_', n): return 10
+    if re.match('cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
     return 6
 # thin parts among bones and organs: share of them that must be free before something deeper is asked to give way
 THIN = dict(ligamento=.4, nervio=.64, vaso=.64, linfa=.55)
 SOLID = dict(hueso=('hueso',), ligamento=('ligamento',), musculo=('musculo', 'hueso'), encefalo=('encefalo',), nervio=('nervio',), vaso=('vaso',), organo=('organo', 'linfa'), linfa=('organo', 'linfa'))
-def views(parts, size):
+JOB = {}
+def portion(names): return views(*JOB['q'], names)
+def views(parts, size, names=None):
     """parts: id -> (system, vertices, faces, paired, muscle layer), in the coordinates of the app"""
+    if names is None:                                                         # shared out: every process builds the scenes that its parts need
+        JOB['q'] = (parts, size); L = sorted(parts, key=lambda n: (parts[n][0], n)); out = {}
+        with ProcessPoolExecutor(2) as ex:
+            for r in ex.map(portion, [L[:len(L) // 2], L[len(L) // 2:]]): out.update(r)
+        return {n: out[n] for n in parts}
     mir = np.array([-1., 1, 1]); P = {}
     for n, (s, v, f, paired, capa, *outer) in parts.items(): c = layer(n, s); P[n] = dict(c=c, h=depth(n, c, capa), v=v, f=f, g=outer[0] if outer else f, t=np.concatenate([v[f]] + ([(v[f] * mir)[:, ::-1]] if paired else [])))
     scenes = {}; over = lambda q: 7 if q['c'] == 'hueso' else q['h']             # for what is not a bone, the bones inside the skull are bones like any other
     def scene(c, h):
         """what stays solid around a part of layer c and depth h; without a layer, everything from that depth on"""
         k = (c, h)
-        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n != 'cranium' and (over(q) >= h if c is None else q['c'] in SOLID[c] and q['h'] >= h)]).astype(np.float32))
+        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n not in ('cranium', 'os_hyoideum', 'larynx') and (over(q) >= h if c is None else q['c'] in SOLID[c] and q['h'] >= h)]).astype(np.float32))
         return scenes[k]
     D = np.array([[np.sin(p) * np.sin(a), np.cos(p), np.sin(p) * np.cos(a)] for p in POL for a in AZ]); out = {}
     def seen(q, sc, own=None):
@@ -45,7 +53,8 @@ def views(parts, size):
             d = k - x; L = np.linalg.norm(d, axis=1, keepdims=True); d /= L; w = np.abs((n * d).sum(1)); o = (x + d * .0012 * size).astype(np.float32); hit = sc.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0] - .0024 * size; a[i] = w[~hit].sum(); bare = max(bare, w.sum())
             if own is not None: hit = own.run(o, d.astype(np.float32), query='DISTANCE') < L[:, 0]; free[i] = w[~hit].sum()
         return a, free if own is not None else bare
-    for n, q in P.items():
+    for n in names:
+        q = P[n]
         own = rtcs.EmbreeScene(); TriangleMesh(own, q['v'][q['f']].astype(np.float32))
         if q['c'] in THIN:
             best = None
@@ -60,6 +69,7 @@ def views(parts, size):
             if q['c'] == 'musculo':                                          # inside the pelvis, the chest or the orbit the bones hide it too
                 sc = rtcs.EmbreeScene(); TriangleMesh(sc, np.concatenate([z['t'] for z in P.values() if over(z) >= 8] + [q['t']]).astype(np.float32)); b, _ = seen(q, sc)
                 if max(b.max() / max(a.max(), 1e-9), b.mean() / max(a.mean(), 1e-9)) > 1.35: a, bury = b, '8'
+                if a.max() < .3 * full: a, bury = free, 'x'                      # inside the larynx or behind the viscera
         out[n] = f"{int(round(min(share, .99) * 100)):02d}{bury if isinstance(bury, str) else 'b' if bury else '-'}" + ''.join(str(int(round(9 * x / max(a.max(), 1e-9)))) for x in a)
     return out
 def gather(sp):
@@ -71,6 +81,11 @@ def gather(sp):
         if n not in SKULL or len(p) < 6: continue
         for k in ([1, 1, 1], [-1, 1, 1])[:2 if p[3] else 1]: V.append(p[1] * k); F.append((p[5] if k[0] > 0 else p[5][:, ::-1]) + o); o += len(p[1])
     parts['cranium'] = ('hueso', np.concatenate(V), np.concatenate(F), False, 0)
+    for set_, l in (('os_hyoideum', HYOID), ('larynx', LARYNX)):
+        V, F, o = [], [], 0
+        for n in l:
+            for k in ([1, 1, 1], [-1, 1, 1])[:2 if parts[n][3] else 1]: V.append(parts[n][1] * k); F.append((parts[n][2] if k[0] > 0 else parts[n][2][:, ::-1]) + o); o += len(V[-1])
+        parts[set_] = (parts[l[0]][0], np.concatenate(V), np.concatenate(F), False, 0)
     for s, src in (('nervio', R['nerves']), ('vaso', R['vessels'])):
         for n, L in src.items():
             V, F, o = [], [], 0

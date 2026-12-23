@@ -77,7 +77,7 @@ function Contenido({ id }: { id: string }) {
           {otra && !leccion.value && (!E.indices.value[otra] || E.ids.value[otra].has(id)) && <button class="enlace" onClick={() => { E.quien.value = 'ambos'; E.atraves.value = true; enPuesto(() => requestAnimationFrame(() => centrar(id, E.sel.value?.lado ?? 'i', margenDe(id)))); }}>Verla en las dos especies</button>}
         </section>
       )}
-      {GRUPOS[id] && <Relacion t="Huesos que lo forman" l={GRUPOS[id].filter(E.existe)} todos />}
+      {GRUPOS[id] && <Relacion t={capa === 'organo' ? 'Partes que la forman' : 'Huesos que lo forman'} l={GRUPOS[id].filter(E.existe)} todos />}
       {grupo && <Relacion t="Forma parte de" l={[grupo]} />}
       <Relacion t="Nervio" l={nervios} />
       <Relacion t="Huesos donde se fija" l={huesos} />

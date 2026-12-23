@@ -27,7 +27,7 @@ function deTexto(b: Uint8Array): Uint8Array {
 }
 
 /** thin scrolls of the nose and the densest bone of the body */
-const DENSIDAD: Record<string, number> = { ethmoidale: 0.12, concha_nasalis_ventralis: 0.12, vomer: 0.25, pars_petrosa: 0.62 };
+const DENSIDAD: Record<string, number> = { ethmoidale: 0.12, concha_nasalis_ventralis: 0.12, vomer: 0.25, pars_petrosa: 0.62, stylohyoideum: 0.9, epihyoideum: 0.9, ceratohyoideum: 0.9, basihyoideum: 1.1, thyrohyoideum: 0.9 };
 /** One draw group: a whole system, or the paired / midline half of it */
 export interface Grupo { sistema: Sistema; geo: BufferGeometry; base: number; mallas: Mesh[]; ids: Mesh[]; rx: Mesh[]; juego: Juego; franjas: Franjas[] }
 
@@ -78,7 +78,7 @@ export class Animal {
   /** centre and radiographic density (relative to the soft tissue around it) */
   private radio(p: Parte, tipo: number) {
     const o = (6 * ANCHO + p.i) * 4, t = this.est; t[o] = p.c[0]; t[o + 1] = p.c[1]; t[o + 2] = p.c[2];
-    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : (DENSIDAD[p.id] ?? (/^rib/.test(p.id) ? 0.24 : 0.42))) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : p.id === 'larynx' ? -0.35 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'tronco' ? (/pulmonales$/.test(p.id) ? 0.5 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
+    t[o + 3] = p.s === 'piel' ? 1 : p.s === 'hueso' ? (tipo === 1 ? 2.2 : tipo === 2 ? 0.12 : (DENSIDAD[p.id] ?? (/^rib/.test(p.id) ? 0.24 : 0.42))) : p.s === 'organo' ? (tipo === 1 ? -1.22 : p.id === 'trachea' ? -1 : /^(cartilago_|plica_)/.test(p.id) ? -0.35 : p.id === 'pharynx' ? -0.5 : /^os_/.test(p.id) ? 2 : /^(jejunum|colon|gaster)/.test(p.id) ? 0.04 : 0.2) : p.s === 'tronco' ? (/pulmonales$/.test(p.id) ? 0.5 : 0.2) : p.s === 'musculo' ? 0.05 : p.s === 'vaso' ? 0.1 : 0;
   }
   bytes(s: Sistema): number { const m = this.indice.sistemas[s as Malla]; return m ? m.b[0] + m.b[1] : 0; }
   cargado(s: Sistema) { return this.grupos.has(s); }

@@ -2,6 +2,7 @@
 from export import *
 from views import gather, views
 from skull_fit import SKULL, tooth
+from throat import AROUND, HYOID, LARYNX
 SYS = ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')
 def octa(n, bits):
     n = n / (np.abs(n).sum(1, keepdims=True) + 1e-12); x, y = n[:, 0], n[:, 1]; neg = n[:, 2] < 0; sx, sy = np.where(x >= 0, 1, -1), np.where(y >= 0, 1, -1); x, y = np.where(neg, (1 - np.abs(y)) * sx, x), np.where(neg, (1 - np.abs(x)) * sy, y); m = 2**(bits - 1) - 1; return np.round(np.clip(np.stack([x, y], 1), -1, 1) * m)
@@ -16,6 +17,8 @@ def run(sp):
         if q['sys'] != 'hueso': continue
         n = q['id']; m = q['x'].mean(0); ho[n] = away(m) + [np.sign(m[0]) * .16 * wid if q['side'] == 'P' else 0, 0, 0]
         if n in SKULL or n == 'mandibula': ho[n] = eh + (m - ch) * ([1.5, 1.05, 1.0] if n in SKULL else [1.2, 1.0, .5]); bc[n] = ch if n in SKULL else m * [0, 1, 1]
+    both = lambda l: np.concatenate([allv[n] * k for n in l for k in ([1, 1, 1], [-1, 1, 1])]); gc = both(HYOID + LARYNX); gc = (gc.min(0) + gc.max(0)) / 2; et = (gc - C0) * [0, .74, .74]             # the throat goes below the skull as one set, its pieces apart
+    for n in HYOID: m = allv[n].mean(0); ho[n] = et + (m - gc) * [1.3, 1., 1.]; bc[n] = gc
     for q in Q:
         if tooth(q['id']): n = q['id']; f = q['flag']; out = q['x'][f < .25].mean(0) - q['x'][f > .75].mean(0); L = np.linalg.norm(q['x'] - q['x'].mean(0), axis=1).max(); host = 'mandibula' if n[:2] == 'dl' else 'incisivum' if n[3] == 'i' else 'maxilla'; ho[n] = ho[host] + out / np.linalg.norm(out) * L * 1.5; bc[n] = bc[host]
     KB = cKDTree(np.concatenate([q['x'][::7] for q in Q if q['sys'] == 'hueso'])); own = np.concatenate([[q['id']] * len(q['x'][::7]) for q in Q if q['sys'] == 'hueso'])
@@ -29,8 +32,9 @@ def run(sp):
             if s == 'hueso': e = ho[n]
             elif s == 'musculo':
                 b = own[KB.query(x[::9])[1]]; u_, ct = np.unique(b, return_counts=True); nb = u_[ct.argmax()]; w = bc[nb]; eb = eh if nb in SKULL or tooth(nb) else away(w); d = m - w; axis = np.array([0, np.interp(m[2], sp_y[:, 0], sp_y[:, 1]) - .1 * wid, m[2]]); d = d / (np.linalg.norm(d) + 1e-9) * .5 + (m - axis) / (np.linalg.norm(m - axis) + 1e-9) * .5; d[0] = abs(d[0]) + .35; e = eb + d / np.linalg.norm(d) * wid * (.42 + .30 * (3 - q['capa'])); p['k'] = q['capa']
+                if n in AROUND: e = et + (m - gc) * [2.4, 1.6, 1.5] + [.16 * wid, 0, 0]
             elif s == 'encefalo': e = (m - np.concatenate([z['x'] for z in q_]).mean(0)) * 1.5 + [.10 * wid, 0, 0]
-            else: e = (m - C0) * [1.6, .75, .75]
+            else: e = et + (m - gc) * [1.3, 1.1, 1.1] if n in LARYNX or n in ('pharynx', 'palatum_molle', 'lingua') else (m - C0) * [1.6, .75, .75]
             p['e'] = np.round(e, 3).tolist(); meta['partes'].append(p); o += len(x); k += len(q['f'])
         F = np.concatenate(F).astype('<u4'); open(f'{OUT}/{sp}_{s}.idx', 'wb').write(F.tobytes()); np_ = sum(len(q['f']) for q in q_ if q['side'] == 'P'); meta['sistemas'][s] = dict(v=len(P), t=len(F), tp=np_, o=np.round(lo, 5).tolist(), e=round(float(ext), 6), n=len(q_))
     rd = lambda P_, r: [[*np.round(p, 3).tolist(), round(float(x), 4)] for p, x in zip(X(P_), np.asarray(r) * sc)]
@@ -39,6 +43,7 @@ def run(sp):
     e = R['eye']; meta['ojo'] = dict(c=np.round(X(e['c']), 4).tolist(), r=round(float(e['r'] * sc), 4), a=np.round(Rn(e['A']), 4).tolist()); sk = [q for q in Q if q['id'] == 'cutis'][0]; d_ = Rn(e["A"])[2]; L_ = trimesh.Trimesh(sk['x'], sk['f'], process=False).ray.intersects_location([X(e['c'])], [d_])[0]; meta['ojo']['s'] = round(float(np.linalg.norm(L_ - X(e['c']), axis=1).max() - meta['ojo']['r'] * .84), 4); at = lambda L: [[*np.round(X(q[:3]), 3).tolist(), round(q[3] * sc, 3)] for q in L]; meta['inserciones'] = {n: [at(a), at(b)] for n, (a, b) in R['att'].items()}
     lm = load('landmarks.pkl')[sp]; nz = allv['planum_nasale']; c_ = (nz.min(0) + nz.max(0)) / 2; A_ = .5 * (allv['incisivum'][allv['incisivum'][:, 2].argmax()] + X(lm['m_sinf'])) * [0, 1, 1]; C_ = X(lm['m_cond'] * [0, 1, 1]); meta['cara'] = dict(nariz=np.round(c_, 4).tolist(), rn=round(float((nz.max(0) - nz.min(0))[0] / 2), 4), boca=np.round([A_[1], A_[2], A_[1] + (C_[1] - A_[1]) * (.42 if sp == 'gato' else .50), A_[2] + (C_[2] - A_[2]) * (.42 if sp == 'gato' else .50)], 4).tolist())
     x = np.concatenate([q['x'] * k for q in whole for k in ([1, 1, 1], [-1, 1, 1])[:2 if q['side'] == 'P' else 1]]); c = (x.min(0) + x.max(0)) / 2; meta['grupos'] = [dict(id='cranium', s='hueso', c=np.round(c, 3).tolist(), r=round(float(np.linalg.norm(x - c, axis=1).max()), 3), e=np.round(eh, 3).tolist(), de=[q['id'] for q in whole])]
+    for set_, s, l in (('os_hyoideum', 'hueso', HYOID), ('larynx', 'organo', LARYNX)): x = both(l); c = (x.min(0) + x.max(0)) / 2; meta['grupos'].append(dict(id=set_, s=s, c=np.round(c, 3).tolist(), r=round(float(np.linalg.norm(x - c, axis=1).max()), 3), e=np.round(et + (c - gc), 3).tolist(), de=list(l)))
     meta['vistas'] = views(*gather(sp)); meta['accidentes'] = {k: np.round(X(v), 3).tolist() for k, v in lm.items()}; meta['alto'] = round(float(allv['cutis'][:, 1].max()), 3); meta['caja'] = [np.round(allv['cutis'].min(0), 3).tolist(), np.round(allv['cutis'].max(0), 3).tolist()]; json.dump(meta, open(f'{OUT}/{sp}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
     return sp, {s: (v['v'], v['t']) for s, v in meta['sistemas'].items()}, os.path.getsize(f'{OUT}/{sp}.json'), meta['caja'], {k: len(v[0]) for k, v in list(meta['inserciones'].items())[:4]}
 if __name__ == '__main__':
