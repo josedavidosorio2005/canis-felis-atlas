@@ -47,7 +47,7 @@ class Fields:
         return out
 
 def read(text):
-    """'id r0 r1 [< trunk] [> trunk] : station | station ...'; a station is x y z, or a letter of a frame with t, lateral, cranial; at its end s: under the skin, i: inside of a muscle, f: stays right there. '~ id lat cra [from to]': along another cord, a little beside it; '= k [from to]': as it was (its path k, or a part of it). fine: with places twice as close"""
+    """'id r0 r1 [< trunk] [> trunk] : station | station ...'; a station is x y z, or a letter of a frame with t, lateral, cranial; at its end s: under the skin, i: inside of a muscle, f: stays right there. '~ id lat cra [from to]': along another cord, a little beside it; '= k [from to]': as it was (its path k, or a part of it, which stays there; with s at the end it is free under the skin). fine: with places twice as close"""
     out = []
     for l in text.strip().splitlines():
         if not l.strip() or l.strip()[0] == '#': continue
@@ -68,7 +68,7 @@ def place(table, S, old):
             k = t[-1] if t[-1] in 'sif' and len(t) > 1 else ''; t = t[:-1] if k else t
             if t[0] == '=':
                 g = np.asarray(old[q['id']][int(t[1]) if len(t) > 1 else 0][0], float)
-                if len(t) > 3: a, b = (int(round(float(e) * (len(g) - 1))) for e in t[2:4]); g = g[a:b + 1]; k = 'f'
+                if len(t) > 3: a, b = (int(round(float(e) * (len(g) - 1))) for e in t[2:4]); g = g[a:b + 1]; k = k or 'f'
                 g = g[np.unique(np.linspace(0, len(g) - 1, min(len(g), 24 if k else 14)).astype(int))]
             elif t[0] == '~': c = first[t[1]]['P']; a, b = float(t[2]), float(t[3]); d = unit(np.gradient(c, axis=0)); x = unit(A(1, 0, 0) - d * d[:, :1]); y = np.cross(d, x); y = y * np.sign(y[:, 2:3] - y[:, 1:2] * .3 + 1e-9); g = c + a * x + b * y; j = slice(*(int(round(float(e) * len(c))) for e in t[4:6])) if len(t) > 5 else slice(None); g = g[j]; g = g[::-1] if q['id'][0] == 'v' else g; g = g[::4]
             elif t[0] in S: g = S[t[0]].at(*map(float, t[1:4]))[None]
@@ -103,6 +103,12 @@ def slim(F, cords, least=.42):
     for c in cords:
         w = np.clip(F.bone(c['P']) - .03, least * c['r'], c['r']) / c['r']; w[:3] = w[-3:] = 1; w = ndi.minimum_filter1d(w, 3); c['r'] = c['r'] * np.minimum(ndi.gaussian_filter1d(w, 1.5, mode='nearest'), w + .15)
     return cords
+def taper(cords):
+    """the free end of a cord runs out thin"""
+    for c in cords:
+        P, r = c['P'], c['r']; e = 0 if c['id'][0] == 'v' else -1; near = min((np.linalg.norm(o['P'] - P[e], axis=1).min() - 1.6 * (r[e] + o['r'].max()) for o in cords if o is not c), default=9.)
+        if near < 0 or len(P) < 6: continue
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; d = d if e == 0 else d[-1] - d; c['r'] = r * (.3 + .7 * smooth(d / np.clip(9 * r[e], 3, .5 * d.max())))
 def inside(F, cords, most=.6):
     """where a cord still lies inside of a muscle or bone: [(id, share of its length, part, depth)]"""
     out = []
@@ -165,12 +171,12 @@ def boxes(by, limb, cat):
     """the grids around a limb: the body coarse, the paw fine, and very fine the hole in the cat's humerus through which the brachial artery and the median nerve pass"""
     soft = [q for q in by.values() if q['sys'] != 'hueso' and not q['id'].startswith(LIGA) and not (q['sys'] == 'musculo' and q['capa'] < 1)]; hard = [q for q in by.values() if q['sys'] == 'hueso']; e = lambda n, k: by[n]['v'][:, k]
     if limb == 'hind': B = [([-8, e('tibia', 1).min() - 8, -200], [52, 108 if cat else 136, -40 if cat else -52], .5), ([12, e('mt3', 1).min() - 26, e('mt3', 2).min() - 24], [46, e('talus', 1).max() + 16, e('mt3', 2).max() + 36], .25)]
-    else: B = [([-2, e('radius', 1).min() - 6, 50], [62, e('scapula', 1).max() + 4, 170 if cat else 150], .5), ([8, e('mc3', 1).min() - 26, e('mc3', 2).min() - 24], [60, e('radius', 1).min() + 18, e('mc3', 2).max() + 36], .25)] + [([15, -19, 104], [31, -1, 121], .16)] * cat
+    else: B = [([-2, e('radius', 1).min() - 6, 50], [62, e('scapula', 1).max() + 4, 170 if cat else 150], .5), ([8, e('mc3', 1).min() - 26, e('mc3', 2).min() - 24], [60, e('radius', 1).min() + 18, e('mc3', 2).max() + 36], .25)] + [([-2, e('scapula', 1).min() - 62, -72], [62, e('scapula', 1).max() + 4, 52], .7)] + [([15, -19, 104], [31, -1, 121], .16)] * cat
     return Fields([Box(soft, hard, *b) for b in B])
 def cords(limb):
     """all cords of a limb in their places, and where they still lie inside of something"""
     import importlib
-    by, old, sp = JOB['by'], JOB['old'], JOB['sp']; F = boxes(by, limb, sp == 'gato'); S = {k: Shaft(by[n]) for k, n in FRAME[limb].items()}; C = place(importlib.import_module(f'ways_{limb}').WAY[sp], S, old); C += web(by, S, limb, C); relax(F, C); slim(F, C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, 1.)
+    by, old, sp = JOB['by'], JOB['old'], JOB['sp']; F = boxes(by, limb, sp == 'gato'); S = {k: Shaft(by[n]) for k, n in FRAME[limb].items()}; C = place(importlib.import_module(f'ways_{limb}').WAY[sp], S, old); C += web(by, S, limb, C); relax(F, C); slim(F, C); taper(C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, 1.)
 def lay(Q, NV, VS, mm, sp, limbs=('hind', 'fore')):
     """puts the new cords of the limbs in the place of the old ones and lets the muscles make room for them"""
     from rest import flow

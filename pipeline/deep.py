@@ -106,7 +106,7 @@ def specs(b):
     for i in (2, 3, 4): Z('extensor_digitorum_brevis', [P('calcaneus', .9, 'cr+la', .8), P('tars_4', .5, 'cr', 1.2), P(f'mt{i}', .25, 'cr', 1.3), P(f'mt{i}', .97, 'cr', 1.2)], 1.3, asp=.6, up='cr', tend=(.04, .45), r1=.36, peak=.4)
     Z('extensor_hallucis_longus', [P('fibula', .3, 'cr+me', .4), P('tibia', .62, 'cr+la', 1.3), P('tibia', .97, 'cr', 1.2), P('mt2', .4, 'cr', 1)], 1.0, tend=(.04, .5), r1=.4)
     S('levator_ani', [[BX('coxae', .06, .08, .40), BX('coxae', .16, .24, .36), BX('coxae', .26, .40, .36)], [BX('coxae', .22, .30, .12), BX('coxae', .26, .42, .14), BX('coxae', .30, .52, .18)], [C('cd4') + mm(1.8, -5, 0), C('cd5') + mm(1.6, -4.6, 0), C('cd6') + mm(1.4, -4.0, 0)]], 1.2, nu=12, fl=.6, ten=(0, .12))
-    a = (C('cd3') * [0, 1, 1] + ti * [0, 1, 1]) / 2 + mm(0, -1, -4); th = np.linspace(-90, 90, 13); Z('sphincter_ani_externus', [a + mm(6 * np.cos(np.radians(x)), 7 * np.sin(np.radians(x)), 0) for x in th], 1.9, asp=1.0, up='ca', tend=(0, 0), r0=1., r1=1., n=26)
+    a = mm(*ANUS['gato' if u < 1 else 'perro']) + mm(0, .6, 2); th = np.linspace(-90, 90, 13); Z('sphincter_ani_externus', [a + mm(6 * np.cos(np.radians(x)), 7 * np.sin(np.radians(x)), 0) for x in th], 1.9, asp=1.0, up='ca', tend=(0, 0), r0=1., r1=1., n=26)
     # ---- joint ligaments (stifle) and nuchal ligament
     cf = (P('femur', .925, 'la') + P('femur', .925, 'me')) / 2; ct = (P('tibia', .02, 'la') + P('tibia', .02, 'me')) / 2; kw = dict(tend=(.5, .5), r0=.8, r1=.9, asp=.55, n=16, k=10)
     Z('lig_patellae', [pat + mm(0, -3, 1), (pat + P('tibia', .05, 'cr')) / 2 + mm(0, 0, 1.2), P('tibia', .055, 'cr', .3)], 1.7, **{**kw, 'asp': .4}, up='cr')
