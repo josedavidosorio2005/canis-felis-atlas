@@ -176,10 +176,6 @@ GROW.update(extensor_carpi_radialis=(1.4, 0), extensor_digitorum_communis=(1.4, 
 # free ways of the forearm: the median vessels and nerve under the radial flexor, the ulnar nerve between the ulnar and the deep flexor, the deep branch of the radial nerve over the supinator
 WAYS = dict(perro=[[(-.1, -12.8, 5.6, .9), (-.03, -9.4, 1.6, .85), (.05, -6.4, .6, .85), (.15, -5., -1.6, .8), (.25, -4.8, -2.7, .8), (.4, -4.5, -3.5, .75), (.55, -3.6, -4.2, .7), (.7, -2.4, -4.7, .65), (.84, -1.6, -5.6, .6)], [(-.1, -11., -7.8, .65), (.02, -7.8, -8.2, .65), (.12, -5.6, -9., .65), (.25, -2.9, -9.9, .65), (.4, .9, -9.8, .6), (.55, 2.9, -8.8, .55), (.7, 3.6, -8., .55), (.86, 4.4, -7.8, .55)], [(-.12, -1.2, 6.2, .55), (-.03, 2.4, 5., .5), (.07, 4.8, 4., .5), (.17, 5.8, 2., .45), (.27, 5.8, .4, .4)]],
             gato=[[(-.1, -16.4, 7.6, .9), (-.03, -10.6, 2.6, .85), (.05, -6.6, 2.8, .85), (.15, -4.8, 1.1, .8), (.25, -5.9, .8, .8), (.38, -6.2, -.9, .75), (.5, -5.8, -2., .7), (.65, -4.6, -3.8, .65), (.8, -3.2, -5.2, .6), (.88, -2.6, -6.1, .6)], [(-.1, -14.8, -6.4, .65), (.02, -12.4, -7., .65), (.12, -11.4, -9.2, .65), (.24, -9.8, -11.6, .65), (.38, -8., -12.4, .6), (.5, -6.3, -12.2, .6), (.65, -3.8, -11.4, .55), (.8, -.2, -11., .55), (.9, 2.4, -11.4, .55)], [(-.12, -3., 9., .55), (-.03, 1.4, 6.2, .5), (.07, 3.6, 4.6, .5), (.17, 4.4, 2.8, .45), (.27, 4.2, 1., .4)]])
-def forearm(R, sp, say=False):
-    """the free ways, and the tendons that already run beside other bellies, count as walls; where a belly narrows into its tendon it keeps exactly its place"""
-    for n, t1 in R.ends.items(): k, f = R.d[n]; t = R.S.where(np.stack(R.grid(k), -1))[0]; R.d[n] = k, (f * (1 + 6 * smooth((t - t1 + .3) / .24))).astype(np.float32)
-    for q in R.ways: b = Bundle([(q, 0, 0)]); lo, hi = np.maximum(((q[:, :3].min(0) - 3 - R.lo) / R.h).astype(int), 0), np.minimum(((q[:, :3].max(0) + 3 - R.lo) / R.h).astype(int) + 1, R.n); k = tuple(slice(*i) for i in zip(lo, hi)); g = np.stack(np.meshgrid(*[R.ax[i][k[i]] for i in range(3)], indexing='ij'), -1); R.G[k] = np.minimum(R.G[k], b.score(g.reshape(-1, 3), 6).reshape(g.shape[:3]))
 def upper(by, sp, h, do, clock, out, say=False):
     """shoulder, arm and pectoral muscles"""
     (hi, lo), B = BICEPS[sp]; B = np.array(B, float); H = sample(by['humerus']['v'], by['humerus']['f'], 90000, 1)[0]; ways = np.linspace(0, 2 * np.pi, 12, endpoint=False); ways = np.c_[np.cos(ways), np.sin(ways)]; extra = []
@@ -228,7 +224,7 @@ def lower(by, sp, clock, out, say=False):
     P = np.concatenate([by[n]['v'] for n in C] + [b.P for b in lines.values()]); P = P[S.where(P)[0] < 1.]; R = Limb(by, C, .38, np.r_[P, tip[None, :3] - 1, tip[None, :3] + 1]); R.S = S; R.ends = {n: t1 for n, (t1, _) in T.items() if n in C}; R.ways = [np.array([np.r_[S.at(*e[:3]), e[3]] for e in l]) for l in WAYS[sp]]
     for n, (t1, cords) in T.items():
         for c in cords: m = S.where(c['P'])[0] > t1 + .06; m &= S.where(c['P'])[0] < 1.05; R.ways += [np.c_[c['P'][m], c['r'][m] + .1]] if m.sum() > 2 else []
-    share(R, forearm, sp, by, clock, out, say, lines, drop=tuple(C), tail=tail, walls=ARM + OVER_ + ('interossei_manus', 'abductor_digiti5'))
+    share(R, lambda R, sp, say: ways(R), sp, by, clock, out, say, lines, drop=tuple(C), tail=tail, walls=ARM + OVER_ + ('interossei_manus', 'abductor_digiti5'))
 def fore(Q, mm, sp, h=.5, say=False, do=('sheets', 'arm', 'forearm')):
     """the muscles of the fore limb get their new bodies in place"""
     import time; t0 = time.time(); u = mm if mm < 1 else 1.8; clock = lambda *a: say and print('  ', *a, round(time.time() - t0, 1), 's'); out = {}

@@ -91,7 +91,7 @@ w = lambda *p: ('w',) + p
 def fan(n, start, first, last): return [list(start) + [tuple(np.array(a) + (np.array(b) - np.array(a)) * i / (n - 1)) for a, b in zip(first, last)] for i in range(n)]
 CRUS = dict(perro=dict(
     tibialis_cranialis=(-9, .8, [], (0, 0)),
-    extensor_digitorum_longus=(9, .56, [[w(36.7, 22.7, -122.3, .7), (-.001, 6.6, 0, .8), (.049, 5.6, .9, .95), (.12, 5.1, .7, 1.3), (.2, 5.3, .8, 1.7), (.31, 5.2, .4, 2), (.45, 4.9, .9, 1.6), (.6, 4, 2.6, 1)]], (.14, .16)),
+    extensor_digitorum_longus=(9, .8, [[w(36.7, 22.7, -122.3, .7), (-.001, 6.6, 0, .8), (.049, 5.6, .9, .95), (.12, 5.1, .7, 1.3), (.2, 5.3, .8, 1.7), (.31, 5.2, .4, 2), (.45, 4.9, 1., 1.9), (.58, 4.5, 2.5, 1.6), (.69, 3.7, 3.9, 1.25)]], (.12, .06)),
     extensor_hallucis_longus=(9, .58, [[(.3, 4.2, -3.3, .7), (.45, 4.1, -1.5, .8), (.62, 3.8, 2.7, .5)]], (.05, .2)),
     fibularis_longus=(9, .52, [[(.019, 8.8, -4.3, 1), (.11, 8.8, -5, 2), (.21, 9, -4.6, 2.2), (.34, 8.2, -3.3, 1.9), (.45, 6.1, -1.6, 1.2), (.56, 4.9, -.5, .7)]], (.06, .2)),
     extensor_digitorum_lateralis_pedis=(9, .52, [[(.15, 9.5, -8.1, .9), (.27, 8.9, -6.9, 1.4), (.39, 7.9, -4.8, 1.4), (.5, 6.8, -2.9, .9), (.58, 5.2, -2, .55)]], (.05, .2)),
@@ -99,7 +99,7 @@ CRUS = dict(perro=dict(
     popliteus=(9, 9, fan(8, [w(40.3, 23.2, -127.7, .8), w(41.2, 21, -131.4, .8), w(40.1, 18.5, -134, .9), (.054, 8.4, -10.9, 1.1)], [(.095, 6.4, -12.7, 1.5), (.097, -3.4, -9.2, 1.6), (.12, -6.5, -6.9, 1.2)], [(.11, 6.5, -12.4, 1.5), (.21, .1, -8.5, 1.7), (.33, -4, -5, 1)]), (.3, .05)),
     flexor_digitorum_medialis_pedis=(9, .58, [[(.12, 5.3, -12.3, .8), (.2, .4, -10.3, 1.3), (.29, -2.9, -7.5, 1.6), (.38, -3.9, -5.5, 1.5), (.5, -4.3, -4, 1), (.62, -5.1, -2.4, .6)]], (.05, .3)),
     tibialis_caudalis=(9, .56, [[(.16, 5, -9.8, .7), (.24, 2.8, -8, 1), (.33, 0, -6.4, 1), (.42, -2.4, -4.6, .7), (.52, -3.4, -3.5, .45), (.6, -4.4, -2.4, .4)]], (.05, .35)),
-    flexor_digitorum_lateralis_pedis=(9, .88, [[(.12, 8.1, -12.3, 1.2), (.2, 7.1, -11.6, 2.2), (.31, 5.2, -9.7, 3), (.43, 3.3, -7.4, 3), (.55, 1.8, -5.8, 2.6), (.65, -.9, -5.2, 2.1), (.75, -3.4, -4.6, 1.5), (.84, -4.9, -3.8, .9), (.92, -6.6, -3.1, .75)], [(.12, 3.7, -7.2, 1), (.22, 4.1, -7.4, 1.4), (.35, 4.4, -6.3, 1.6), (.48, 3.6, -5, 1.4)]], (.03, .16)),
+    flexor_digitorum_lateralis_pedis=(9, .88, [[(.12, 8.1, -12.3, 1.2), (.2, 7.1, -11.6, 2.2), (.31, 5.2, -9.7, 3), (.43, 3.3, -7.4, 3), (.55, 1.6, -6., 2.6), (.65, .1, -5.6, 2.1), (.75, -1.1, -5.3, 1.6)], [(.12, 3.7, -7.2, 1), (.22, 4.1, -7.4, 1.4), (.35, 4.4, -6.3, 1.6), (.48, 3.6, -5, 1.4)]], (.03, .16)),
     flexor_digitorum_superficialis_pedis=(.42, .93, [[w(38, 35.1, -128.3, 1), w(36.5, 30.9, -132.7, 1.3), (.039, 5.5, -14.6, 1.7), (.12, 2.3, -15.1, 2.2), (.22, -.7, -13.8, 2.6), (.32, -2.8, -11.9, 2.8), (.44, -4.4, -10, 2.6)]], (.05, 0)),
     gastrocnemius=(-9, 9, [[w(38.1, 36.6, -126.6, 1.2), w(39.1, 32.2, -130.5, 2.8), w(39.5, 27.6, -136.7, 4.2), (.018, 9.1, -14.3, 4.8), (.1, 10.7, -15, 4.8), (.23, 9.6, -13.9, 5), (.36, 8.2, -11.9, 4.4), (.49, 6.4, -9.5, 3.6), (.63, 4, -9.6, 3)], [w(26, 35.4, -128.1, 1.2), w(25.1, 30.5, -131.4, 2.5), w(25.4, 26.2, -136.8, 3.4), (.009, -5.2, -13.2, 3.8), (.092, -4.4, -15.5, 3.9), (.22, -4.8, -15.9, 4), (.34, -2.8, -13.9, 3.4), (.48, .1, -11.5, 2.8), (.63, 1.8, -10.3, 2.2)]], (.05, 0))),
   gato=dict(
@@ -112,7 +112,7 @@ CRUS = dict(perro=dict(
     popliteus=(9, 9, fan(9, [w(41.8, -5, -94, .8), w(42.6, -7, -98.4, .8), w(41.4, -8.2, -102.8, .9), (.012, 6.9, -11.2, 1.2)], [(.048, 3.4, -11.8, 1.7), (.075, -2, -10.6, 1.9), (.1, -6.8, -8.6, 1.4)], [(.06, 3.8, -11.4, 1.6), (.19, 1, -8.2, 1.9), (.31, -3.6, -6.6, 1.1)]), (.28, .05)),
     flexor_digitorum_medialis_pedis=(9, .58, [[(.1, 5.2, -12.4, .9), (.18, 1, -11., 1.5), (.28, -2.2, -9.2, 1.9), (.4, -4, -6.9, 1.6), (.5, -5, -5, 1.1), (.62, -6.2, -3.4, .65)]], (.05, .25)),
     tibialis_caudalis=(9, .58, [[(.12, 5, -10.2, .8), (.2, 3, -9., 1.1), (.3, .2, -7.8, 1.2), (.42, -2.4, -6, .8), (.52, -4, -4.4, .5), (.62, -5.3, -3.4, .4)]], (.05, .3)),
-    flexor_digitorum_lateralis_pedis=(9, .87, [[(.12, 8.5, -13.4, 1.4), (.2, 7, -12.8, 2.6), (.32, 4.4, -11.2, 3.5), (.45, 2.2, -9.2, 3.5), (.58, .3, -7.8, 3.), (.7, -1.8, -6.3, 2.1), (.8, -3.8, -4.9, 1.3), (.91, -6.4, -3.6, .75)], [(.1, 4.2, -6.6, 1.2), (.2, 5.4, -7.8, 1.7), (.32, 4.6, -7.2, 2.2), (.45, 3.6, -6.6, 2.), (.58, 1.6, -6, 1.5)]], (.03, .14)),
+    flexor_digitorum_lateralis_pedis=(9, .87, [[(.12, 8.5, -13.4, 1.4), (.2, 7, -12.8, 2.6), (.32, 4.4, -11.2, 3.5), (.45, 2.2, -9.2, 3.5), (.58, .6, -7.6, 3.), (.7, -.7, -6., 2.2)], [(.1, 4.2, -6.6, 1.2), (.2, 5.4, -7.8, 1.7), (.32, 4.6, -7.2, 2.2), (.45, 3.6, -6.6, 2.), (.58, 1.6, -6, 1.5)]], (.03, .14)),
     flexor_digitorum_superficialis_pedis=(.42, .95, [[w(37.4, 6, -98, 1.1), w(37.6, 1.5, -102, 1.5), (.0, 4, -15, 2.2), (.08, 1.6, -17.5, 3.), (.2, -1.6, -18.6, 3.8), (.32, -4, -17.4, 4.4), (.42, -4.6, -15.6, 4.3)]], (.05, 0)),
     soleus=(.17, 9, [[(.065, 11.4, -9.6, 1.1), (.12, 11, -12, 2.6), (.2, 10.6, -13.8, 4.)]], (.05, 0)),
     gastrocnemius=(-9, 9, [[w(37.4, 8, -95.4, 1.3), w(38.6, 3, -99.6, 2.8), w(39, -.5, -105, 4.6), (.0, 9, -16.5, 5.6), (.08, 10, -19, 5.8), (.2, 11, -20.5, 6.6), (.32, 10.5, -20.5, 6.6), (.46, 8.5, -19, 5.6), (.62, 6.5, -17.5, 4.4)], [w(25.9, 3.5, -98, 1.3), w(25.4, -2, -102.4, 2.7), w(25.6, -5, -107.5, 3.8), (.0, -6, -16.5, 4.4), (.08, -5.6, -21, 4.6), (.2, -5.6, -24.4, 5.2), (.32, -5, -24.6, 5.), (.46, -.5, -22, 4.4), (.62, 1.5, -18.6, 3.4)]], (.05, 0))))
@@ -151,35 +151,29 @@ def cord(S, q, t, near=None):
     s = trimesh.Trimesh(q['v'], q['f'], process=False).section(plane_origin=S.at(t, 0, 0), plane_normal=S.T); o = []
     for g in (s.discrete if s is not None else []): g = np.asarray(g) - S.at(t, 0, 0); g = np.stack([g @ S.X, g @ S.C], 1); o.append(np.r_[(g.min(0) + g.max(0)) / 2, np.sqrt(abs(np.sum(g[:-1, 0] * g[1:, 1] - g[1:, 0] * g[:-1, 1])) / 2 / np.pi)])
     return min(o, key=lambda a: np.hypot(*(a[:2] - near)) if near is not None else -a[2]) if o else None
-def beside(S, table, by):
-    """the bundles of a table in the frame of a bone -> bodies. The first one runs into the tendon that is kept, with its girth"""
+def beside(S, table, by, T):
+    """the bundles of a table in the frame of a bone -> bodies. The first one runs into its new tendon, T: {muscle: (level, [cord, ...])}"""
     P = lambda q: A(*q[1:]) if q[0] == 'w' else np.r_[S.at(*q[:3]), q[3]]; out = {}
     for n, t in table.items():
-        L = [list(l) for l in t[2]]
-        if t[1] < 2 and n in by:
-            if not L: L = [[(a, *cord(S, by[n], a)[:2], .8 * cord(S, by[n], a)[2]) for a in (t[1] - .16, t[1] - .11)]]      # the end of a belly is too thin for the net
-            near = np.array(L[0][-1][1:3]); c = [cord(S, by[n], a, near) for a in (t[1] - .015, t[1] + .03)]
-            if all(a is not None for a in c): L[0] = [q for q in L[0] if q[0] == 'w' or q[0] < t[1] - .05] + [(t[1] + e, *a[:2], max(a[2], .64)) for e, a in zip((-.015, .03), c)]
-        if L: out[n] = Bundle([(np.array([P(q) for q in l]), *t[3]) for l in L])
+        L = [[P(q) for q in l] for l in t[2]]
+        if n in T and n in by:
+            t1, c = T[n][0], T[n][1][0]; e = S.where(c['P'])[0]; m = (e > t1 - .02) & (e < t1 + .06)
+            if not L: L = [[P((a, *cord(S, by[n], a)[:2], .8 * cord(S, by[n], a)[2])) for a in (t1 - .16, t1 - .11)]]      # the end of a belly is too thin for the net
+            L[0] = [q for q in L[0] if S.where(q[:3])[0] < t1 - .05] + list(np.c_[c['P'][m], np.maximum(c['r'][m], .66)])
+        if L: out[n] = Bundle([(np.array(l), *t[3]) for l in L])
     return out
-# old tendons that are only a crumpled strip: a cord takes their place, along the same course, down to this level
-CORD = dict(perro=dict(extensor_digitorum_longus=1., extensor_hallucis_longus=1., fibularis_longus=1., extensor_digitorum_lateralis_pedis=1., tibialis_caudalis=.97, flexor_digitorum_lateralis_pedis=.97), gato=dict(tibialis_cranialis=1., extensor_hallucis_longus=1., tibialis_caudalis=.97, flexor_digitorum_lateralis_pedis=.97))
 def tube(P, r, k=10):
     """a cord along a line, closed at both ends"""
     t = unit(np.gradient(P, axis=0)); a = unit(A(1, 0, 0) - t[:, :1] * t); b = np.cross(t, a); h = np.linspace(0, 2 * np.pi, k, endpoint=False); n = np.cos(h)[None, :, None] * a[:, None] + np.sin(h)[None, :, None] * b[:, None]; m = len(P); v = np.r_[(P[:, None] + r[:, None, None] * n).reshape(-1, 3), P[:1] - .5 * r[0] * t[:1], P[-1:] + .5 * r[-1] * t[-1:]]
     i = np.arange(m * k).reshape(m, k); j = np.roll(i, -1, 1); q = [np.c_[i[:-1].ravel(), j[:-1].ravel(), j[1:].ravel()], np.c_[i[:-1].ravel(), j[1:].ravel(), i[1:].ravel()], np.c_[j[0], i[0], np.full(k, m * k)], np.c_[i[-1], j[-1], np.full(k, m * k + 1)]]; f = np.concatenate(q); f = f if trimesh.Trimesh(v, f, process=False).volume > 0 else f[:, ::-1]
     return dict(v=v, f=f, n=np.r_[n.reshape(-1, 3), -t[:1], t[-1:]], fib=np.r_[np.repeat(t, k, 0), t[:1], t[-1:]], ten=np.ones(len(v)))
-def course(R, S, q, t0, t1, near):
-    """the course of an old tendon between two levels of a bone, lifted off the bone, as a cord"""
-    c, ts = [], np.arange(t0, t1 + .011, .03)
-    for a in ts: e = cord(S, q, a, near); c.append(e if e is not None and np.hypot(*(e[:2] - near)) < 2.5 else np.r_[near, .4]); near = c[-1][:2]
-    c = ndi.gaussian_filter1d(np.array(c), .8, axis=0, mode='nearest'); t = np.linspace(t0, ts[-1], 3 * len(ts)); P = S.at(t, np.interp(t, ts, c[:, 0]), np.interp(t, ts, c[:, 1])); r = np.interp(t, ts, c[:, 2]).clip(.4, 1.5); g = R.bone
-    for _ in range(4):
-        x = ((P - R.lo) / R.h).T; ok = ((x > 1) & (x < np.array(R.n)[:, None] - 3)).all(0); d = np.where(ok, ndi.map_coordinates(g, x, order=1, mode='nearest'), 9.); D = np.stack([ndi.map_coordinates(g, x + np.eye(3)[:, [i]], order=1, mode='nearest') - ndi.map_coordinates(g, x - np.eye(3)[:, [i]], order=1, mode='nearest') for i in range(3)], 1); P = P + ndi.gaussian_filter1d((r + .1 - d).clip(0)[:, None] * unit(D + 1e-9), 1., axis=0, mode='nearest')
-    return tube(P, r)
 def sift(q, least=12):
     """without loose crumbs"""
     f = q['f']; l = components(q['v'], f); a, c = np.unique(l, return_counts=True); f = f[np.isin(l, a[c >= least])]; i, g = np.unique(f, return_inverse=True); return {k: q[k][i] for k in ('v', 'n', 'fib', 'ten')} | dict(f=g.reshape(-1, 3).astype(np.int64))
+def ways(R):
+    """where a belly narrows into its tendon it keeps exactly its place; free ways, and tendons that already run beside other bellies, count as walls"""
+    for n, t1 in R.ends.items(): k, f = R.d[n]; t = R.S.where(np.stack(R.grid(k), -1))[0]; R.d[n] = k, (f * (1 + 6 * smooth((t - t1 + .3) / .24))).astype(np.float32)
+    for q in R.ways: b = Bundle([(q, 0, 0)]); lo, hi = np.maximum(((q[:, :3].min(0) - 3 - R.lo) / R.h).astype(int), 0), np.minimum(((q[:, :3].max(0) + 3 - R.lo) / R.h).astype(int) + 1, R.n); k = tuple(slice(*i) for i in zip(lo, hi)); g = np.stack(np.meshgrid(*[R.ax[i][k[i]] for i in range(3)], indexing='ij'), -1); R.G[k] = np.minimum(R.G[k], b.score(g.reshape(-1, 3), 6).reshape(g.shape[:3]))
 def leg(R, sp, say=False):
     """the tibial muscle lies beside the crest, not over it; a furrow parts the two heads of the gastrocnemius, which leaves its place to all that lies before it"""
     S = R.S; k, f = R.d['tibialis_cranialis']; t, a, c = S.where(np.stack(R.grid(k), -1)); L = np.interp(t, S.k, S.tip) + np.interp(t, [-.05, .04, .14, .26, .36, .5, .6], [1.2, 1., .1, .1, -1.4, -3, -9]); R.d['tibialis_cranialis'] = k, np.maximum(np.maximum(f, (L - a).astype(np.float32)), -2.5)
@@ -192,34 +186,26 @@ def leg(R, sp, say=False):
         else: lo[k[1:]] = np.maximum(lo[k[1:]], np.where(z, X[m.argmax(0)], -99.))
     for n in R.ids:
         if n[-1] != '+': k, f = R.d[n]; R.d[n] = k, np.maximum(f, (np.maximum(lo[k[1:]] - x[k[0]], x[k[0]] - hi[k[1:]]).clip(-9, 9) + GROW[n][0]).astype(np.float32))
-def past(q, g):
-    """the part of a mesh where a value given at its vertices is positive, cut clean; with all that is known at its vertices"""
-    keys = [k for k in ('v', 'n', 'fib', 'ten') if q.get(k) is not None]; f = q['f']; m = g[f] > 0; c = m.sum(1); F = [f[c == 3]]; new = {k: [q[k]] for k in keys}; o = len(g)
-    for c_ in (1, 2):
-        j = np.flatnonzero(c == c_); r = (m[j] if c_ == 1 else ~m[j]).argmax(1); t = np.stack([f[j, (r + i) % 3] for i in range(3)], 1)
-        if not len(j): continue
-        for e in (1, 2): w_ = g[t[:, 0]] / (g[t[:, 0]] - g[t[:, e]]); [new[k].append(q[k][t[:, 0]] + (q[k][t[:, e]] - q[k][t[:, 0]]) * (w_[:, None] if q[k].ndim > 1 else w_)) for k in keys]
-        a, b = o + np.arange(len(j)), o + len(j) + np.arange(len(j)); o += 2 * len(j); F += [np.c_[t[:, 0], a, b]] if c_ == 1 else [np.c_[a, t[:, 1], t[:, 2]], np.c_[a, t[:, 2], b]]
-    F = np.concatenate(F); vi, g_ = np.unique(F, return_inverse=True); q = {k: np.concatenate(a)[vi] for k, a in new.items()}; q.update({k: unit(q[k]) for k in ('n', 'fib') if k in q}); return q | dict(f=g_.reshape(-1, 3).astype(np.int64))
+    ways(R)
 def limbs(Q, mm, sp, T, h=.5, say=False, do=('groin', 'thigh', 'leg')):
     """the muscles of the hind limb and of the fore limb get their new bodies in place"""
     import time; t0 = time.time(); u = mm if mm < 1 else 1.8; clock = lambda *a: say and print('  ', *a, round(time.time() - t0, 1), 's')
     for q in Q: q['v'] = np.asarray(q['v'], float) / u
-    by = {q['id']: q for q in Q}; out = {}; S = Shaft(by['tibia']); C = CRUS[sp]; B = beside(S, C, by); trim = {n: (lambda p, a=t[0]: (a - S.where(p)[0]) * S.L) for n, t in C.items()}; drop = {n for n, t in C.items() if t[0] > 2}
+    by = {q['id']: q for q in Q}; out = {}; S = Shaft(by['tibia']); C = CRUS[sp]; from paws import foot, ribbon; p, cords = foot(by, sp, S); B = beside(S, C, by, cords); trim = {n: (lambda p, a=t[0]: (a - S.where(p)[0]) * S.L) for n, t in C.items()}; drop = {n for n, t in C.items() if t[0] > 2}
     q = np.array(STRAP[sp]); strap = Bundle([(np.c_[S.at(q[:, 0] + e * np.r_[.3, .6, np.ones(len(q) - 2)], q[:, 1], q[:, 2]), q[:, 3]], 0, .75) for e in np.linspace(-.034, .034, 9)])
     P = np.concatenate([by[n]['v'][S.where(by[n]['v'])[0] < .4] for n in THIGH_ if n in by and n not in GUEST])
     H = {n: Bundle([(np.array(l, float), a, b) for l in r]) for n, (r, a, b) in hip(sp, by['coxae']).items()}
     if 'groin' in do: groin(by, sp, say)
     if 'thigh' in do: R = Limb(by, THIGH_, h, P); R.pect = np.array(hip(sp, by['coxae'])['pectineus'][0][0], float); share(R, thigh, sp, by, clock, out, say, {n: B[n] for n in GUEST if n in B} | H | dict(semitendinosus=strap, semimembranosus=Bundle([(np.array(l, float), 0, .22) for l in HAM[sp][3]])), {n: trim[n] for n in GUEST if n in C} | dict(semimembranosus=lambda p: 1.6 * ((p[..., 1:] - A(*HAM[sp][0])) @ A(*HAM[sp][1])), semitendinosus=(lambda p: (S.where(p)[0] - .12) * S.L) if sp == 'perro' else lambda p: (lambda t, a, c: np.minimum((t - .12) * S.L, c + 28))(*S.where(p))), drop | set(H), walls=WALL, guests=GUEST)
     if 'leg' in do:
-        P = np.concatenate([by[n]['v'] for n in C if n in by] + [b.P for b in B.values()]); P = P[S.where(P)[0] < 1.06]; R = Limb(by, C, .36, P); R.S = S
+        P = np.concatenate([by[n]['v'] for n in C if n in by] + [b.P for b in B.values()]); P = P[S.where(P)[0] < 1.06]; R = Limb(by, C, .36, P); R.S = S; R.ends = {n: t1 for n, (t1, _) in cords.items() if n in C}; R.ways = [np.c_[c['P'][m], c['r'][m] + .1] for t1, L in cords.values() for c in L for t in [S.where(c['P'])[0]] for m in [(t > t1 + .06) & (t < 1.1)] if m.sum() > 2]
         for n, l in HEEL[sp].items(): R.ids.append(n + '+'); B[n + '+'] = Bundle([(np.array([np.r_[S.at(*q[:3]), q[3]] for q in l_]), 1., 1.) for l_ in l]); GROW[n + '+'] = (.15, 5.)
-        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t[1], CORD[sp].get(n)) for n, t in C.items() if t[1] < 2}, walls=THIGH_)
+        share(R, leg, sp, by, clock, out, say, B, trim, drop, tail={n: (S, t1, [ribbon(p, c) for c in L]) for n, (t1, L) in cords.items() if n in C}, walls=THIGH_)
     for q in Q: q['v'] = q['v'] * u
     return out
 SOFT = ('cutaneus', 'platysma', 'cutis', 'gl_mammaria', 'lig_', 'nuclei', 'disci', 'meniscus')
 def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}, walls=(), guests=()):
-    """lines: bundles of some muscles; trim, drop: where, or that, their old bodies do not count; tail: from which level the old tendon is kept; guests take their share of the room, but keep their old body"""
+    """lines: bundles of some muscles; trim, drop: where, or that, their old bodies do not count; tail: (frame, level where the belly ends, meshes of its tendons); guests take their share of the room, but keep their old body"""
     lo, hi = R.lo - 1, R.lo + R.n * R.h + 1; inside = lambda q: ((q['v'] > lo) & (q['v'] < hi)).all(1).any(); own = set(R.ids)
     bone = [q for q in by.values() if (q['sys'] == 'hueso' or q['id'].startswith('meniscus')) and inside(q)]; wall_ = [q for q in by.values() if q['sys'] == 'musculo' and q['id'] not in own and (q['id'] in STAY or q['id'] in walls) and inside(q)]
     G = R.field(bone, 1.2) - .06; R.bone = G.copy()
@@ -236,7 +222,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
     for i, n in enumerate(R.ids):
         if n in guests: continue
         k, f = R.d[n]; s = Z[n]; g = np.minimum(np.minimum((np.where(who[k] == i, s2[k], s1[k]) - s) / 2 - .05, B[k]), GROW[n][0] - f); L = lines.get(n); q = by.get(n)
-        if n in tail: S, t1, t2 = tail[n]; t = S.where(np.stack(R.grid(k), -1))[0]; g = np.minimum(np.minimum(g, ((t1 + .025 - t) * S.L).astype(np.float32)), (GROW[n][0] * (1 - smooth((t - t1 + .12) / .1)) - f).astype(np.float32)) - .14 * smooth((t - t1) / .02).astype(np.float32)      # it ends inside the tendon
+        if n in tail: S, t1, _ = tail[n]; t = S.where(np.stack(R.grid(k), -1))[0]; g = np.minimum(np.minimum(g, ((t1 + .025 - t) * S.L).astype(np.float32)), (GROW[n][0] * (1 - smooth((t - t1 + .12) / .1)) - f).astype(np.float32)) - .14 * smooth((t - t1) / .02).astype(np.float32)      # it ends inside the tendon
         m = g > 0; m = ndi.binary_fill_holes(m) & ~m & (G[k] > .25) & ((who[k] == i) | (B[k] <= 0) | (s1[k] > 3)); g[m] = np.maximum(g[m], .4)      # no empty pockets inside
         if n in FLAT: g = np.minimum(g, -trimmed((g > 0).any(0), R.h)[None])
         g = ndi.gaussian_filter(np.clip(np.pad(g, 2, constant_values=-1.2), -1.2, 2.), .8)
@@ -249,7 +235,7 @@ def share(R, rules, sp, by, clock, out, say, lines={}, trim={}, drop=(), tail={}
         for _ in range(4): fib = .5 * unit(fib) + .5 * (A_ @ unit(fib)); ten = .5 * ten + .5 * (A_ @ ten)
         fib = unit(fib - (fib * N).sum(1, keepdims=True) * N); new = dict(v=v, f=f_, n=N, fib=fib, ten=np.clip(ten, 0, 1)); m = by[n.rstrip('+')]; before = float(abs(trimesh.Trimesh(*[shut(m)[k_] for k_ in 'vf'], process=False).volume))
         if n in tail or n[-1] == '+':                                        # the old tendon, or the muscle the strand belongs to, is joined to it
-            for o in (t2 if isinstance(t2, list) else [past(m, (S.where(m['v'])[0] - (t2 or t1)) * S.L)] + ([course(R, S, m, t1 - .015, t2, np.array(S.where(L.i[0][:3])[1:]))] if t2 else [])) if n in tail else [m]:
+            for o in tail[n][2] if n in tail else [m]:
                 if len(o['f']): new = {k_: np.concatenate([new[k_], o[k_]]) for k_ in ('v', 'n', 'fib', 'ten')} | dict(f=np.r_[new['f'], o['f'] + len(new['v'])])
         new = sift(new)
         m.update(new); [m.pop(k_, None) for k_ in ('ao', 'flag')]; out[n] = (round(before), round(float(abs(trimesh.Trimesh(v, f_, process=False).volume))))
