@@ -193,7 +193,8 @@ def build(sp):
     Q += [bone(n, v, f, flag=np.ones(len(v)), shade=np.ones(len(v))) for n, (v, f) in ossicles(load('landmarks.pkl')[sp]['meato'], next(q for q in Q if q['id'] == 'pars_petrosa'), mm, sp).items()]
     sp_ = np.array(sorted([[B[n][0][:, 2].mean(), B[n][0][:, 1].min() - 30 * mm] for n in B if n[0] in 'ctl' and n[1:].isdigit()])); SH['axis'] = sp_; end = lambda n, k: BD.ax(n)[0] + BD.ax(n)[1] * BD.ax(n)[2 + k]; fore = np.array([end('humerus', 0), end('humerus', 1), end('radius', 1), end('mc3', 1)]); hind = np.array([end('femur', 0), end('femur', 1), end('tibia', 1), end('mt3', 1)]); SH['limb'] = dict(brazo=fore, antebrazo=fore, mano=fore, muslo=hind, pierna=hind, rodilla=hind, pie=hind)
     for q in Q: q['zona'] = T[q['id']][2] if q['sys'] == 'musculo' else None
-    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial))
+    from jaw import jaw; print(sp, 'muscles of the jaw moved (mm)', jaw(Q, mm, sp, ring))
+    from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial)); print(sp, 'masseter again', jaw(Q, mm, sp, ring, True))
     new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
@@ -212,7 +213,7 @@ def build(sp):
     same = [q for q in Q if q.get('fijo')]; V = np.concatenate([q['v'] for q in same]); x = np.concatenate([q['ao'] for q in same]); _, i = np.unique(np.round(V / (.01 * mm)).astype(np.int64), axis=0, return_inverse=True); i = i.reshape(-1); x = (np.bincount(i, x) / np.bincount(i))[i]; o = 0     # one shade on each side of a seam
     for q in same: q['ao'] = x[o:o + len(q['v'])]; o += len(q['v'])
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
-    from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm))
+    from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
     VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm); fat(Q, CT, mm)
     from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
