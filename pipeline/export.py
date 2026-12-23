@@ -228,6 +228,7 @@ def build(sp):
     fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
     from rest import flow; print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm), flow(VS, mm), 'and joined again', graft(Q, NV, VS, mm))
+    from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm))
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
     if teat is not None:
         q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(np.exp(-(d / 6.)**2), .62 * low)     # of the skin: 1 where the hair is thin

@@ -60,7 +60,7 @@ export class Animal {
     for (const p of indice.partes) this.alta({ i: this.partes.length, id: p.id, s: p.s, par: p.l === 'P', c: p.c, r: p.r, capa: p.k ?? 0 }, p.e);
     for (const [s, l] of [['nervio', indice.nervios], ['vaso', indice.vasos]] as const) {
       for (const t of l) this.alta({ i: this.partes.length, id: t.id, s, par: t.l === 'P', c: [0, 0, 0], r: 0.3, capa: 0 }, [0, 0, 0]);
-      if (s === 'nervio') for (const g of indice.ganglios) this.alta({ i: this.partes.length, id: g.id, s, par: true, c: g.c, r: Math.max(...g.r), capa: 0 }, [0, 0, 0]);
+      if (s === 'nervio') for (const g of indice.ganglios) this.alta({ i: this.partes.length, id: g.id, s, par: !g.d, c: g.c, r: Math.max(...g.r), capa: 0 }, [0, 0, 0]);
     }
     // a group has a place of its own but nothing to draw: its bones are drawn
     indice.grupos.forEach((g, k) => { const i = this.partes.length + k; this.porId.set(g.id, { i, id: g.id, s: g.s, par: false, c: g.c, r: g.r, capa: 0 }); this.est.set(g.e, (3 * ANCHO + i) * 4); });

@@ -18,6 +18,12 @@ def fill(R, sg=(1.0, 1.0)):
         a, b = ndi.gaussian_filter(w, k, mode=('nearest', 'wrap')), ndi.gaussian_filter(m.astype(float), k, mode=('nearest', 'wrap')); w = np.where(m, w, np.where(b > .02, a / np.maximum(b, 1e-9), 0)); m = m | (b > .02)
     return ndi.gaussian_filter(w, sg, mode=('nearest', 'wrap'))
 
+def great(sp):
+    """the great vessels of the thoracic inlet, as they are led by ways_trunk.py and ways_fore.py: points every half millimetre"""
+    import ways_trunk, ways_fore
+    from ways import read
+    from deep import curve
+    L = [q for w in (ways_trunk, ways_fore) for q in read(w.WAY[sp]) if q['id'] in ('truncus_brachiocephalicus', 'v_brachiocephalica', 'a_subclavia')]; return np.concatenate([curve(np.array([[float(x) for x in t[:3]] for t in q['st']]), 60) for q in L])
 def lungs(sp, O):
     from organs import simp
     b, B, M, eye = species(sp); u = b.u; D, DD, _, _ = load('deep.pkl'); dp = D if sp == 'gato' else DD; mir = np.array([-1., 1, 1]); both = lambda q: np.r_[q, q * mir]; s1 = lambda q, n: sample(dp[q]['v'], dp[q]['f'], n, 3)[0]; dog = sp == 'perro'
@@ -43,7 +49,7 @@ def lungs(sp, O):
         g = ndi.binary_erosion(g, st_, iterations=close); k = close + 2; return (ndi.distance_transform_edt(~g[k:-k, k:-k, k:-k]) * h).ravel()
     hs = [n for n in ('ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum', 'auricula_cordis_sinistra', 'auricula_cordis_dextra') if n in O]; fh = solid(hs + ['aorta', 'vena_cava_cranialis', 'vena_cava_caudalis'], 3); ft = np.minimum(solid(['trachea', 'oesophagus'], 1, 9 * u), solid(['truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales'], 1, 13 * u))
     H = np.concatenate([O[n][0] for n in hs[:2]]); hc = .5 * (H.min(0) + H.max(0)); hr = .5 * np.ptp(H, axis=0); hg = (y - ys(z)) / np.maximum(ycord(z) - ys(z), 1e-6)
-    f = smax(wall(P) + .9 * u, zdia(P) + 1.4 * u - z, 2 * u); f = smax(f, 1.3 * u - fh, 1.6 * u); f = smax(f, 1.2 * u - ft, 1.4 * u); full = f
+    f = smax(wall(P) + .9 * u, zdia(P) + 1.4 * u - z, 2 * u); f = smax(f, 1.3 * u - fh, 1.6 * u); f = smax(f, 1.2 * u - ft, 1.4 * u); f = smax(f, 2.9 * u - cKDTree(great(sp) * u).query(P, distance_upper_bound=9 * u)[0].clip(0, 9 * u), 1.4 * u); full = f
     # cardiac notch: the heart touches the chest wall between ribs 4 and 6, low down
     wn = .34 * hr[1] / np.maximum(ycord(hc[2]) - ys(hc[2]), 1e-6) * 2; notch = 1 - np.sqrt(((np.abs(x) - 1.02 * hw) / (.62 * hw))**2 + ((hg - .10) / (.15 + .5 * wn))**2 + ((z - hc[2] - 1 * u) / (.42 * hr[2]))**2); f = smax(f, notch * 9 * u, 2.5 * u)
     f = smax(f, 1.5 * u - np.abs(x), 1.6 * u)                                                                                       # mediastinum

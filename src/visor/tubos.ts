@@ -61,13 +61,15 @@ export function tubos(lista: Trazo[], ganglios: Indice['ganglios']): { geo: Buff
     centros[k] = caja(todos);
   };
   for (const { t, i } of orden) if (t.l !== 'M') hacer(t, i);
-  ganglios.forEach((g, i) => {
-    const k = lista.length + i, base = pos.length / 4, m = 10, l = 14; centros[k] = { c: g.c, r: Math.max(...g.r) };
-    for (let a = 0; a <= m; a++) for (let b = 0; b < l; b++) { const th = (a / m) * Math.PI, ph = (b / l) * Math.PI * 2, x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph); pos.push(g.c[0] + x * g.r[0], g.c[1] + y * g.r[1], g.c[2] + z * g.r[2], k); nor.push(x, y, z); tub.push(-1, g.r[0] * 0.4); }
+  const bola = (g: Indice['ganglios'][number], i: number, c: V3) => {
+    const k = lista.length + i, base = pos.length / 4, m = 10, l = 14; centros[k] = g.d ? caja([new Vector3(...g.c), new Vector3(...g.d)]) : { c, r: Math.max(...g.r) };
+    for (let a = 0; a <= m; a++) for (let b = 0; b < l; b++) { const th = (a / m) * Math.PI, ph = (b / l) * Math.PI * 2, x = Math.sin(th) * Math.cos(ph), y = Math.cos(th), z = Math.sin(th) * Math.sin(ph); pos.push(c[0] + x * g.r[0], c[1] + y * g.r[1], c[2] + z * g.r[2], k); nor.push(x, y, z); tub.push(-1, g.r[0] * 0.4); }
     for (let a = 0; a < m; a++) for (let b = 0; b < l; b++) { const p = base + a * l + b, q = base + a * l + ((b + 1) % l); idx.push(p, q, p + l, q, q + l, p + l); }
-  });
+  };
+  ganglios.forEach((g, i) => { if (!g.d) bola(g, i, g.c); });
   pares = idx.length;
   for (const { t, i } of orden) if (t.l === 'M') hacer(t, i);
+  ganglios.forEach((g, i) => { if (g.d) { bola(g, i, g.c); bola(g, i, g.d); } });
   const geo = new BufferGeometry();
   geo.setAttribute('aPos', new BufferAttribute(new Float32Array(pos), 4)); geo.setAttribute('aNor', new BufferAttribute(new Float32Array(nor), 3)); geo.setAttribute('aTub', new BufferAttribute(new Float32Array(tub), 2));
   geo.setIndex(new BufferAttribute(new Uint32Array(idx), 1));

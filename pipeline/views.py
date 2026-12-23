@@ -94,7 +94,7 @@ def gather(sp):
                 v, f = tube(p[0], p[1], 6); V.append(v); F.append(f + o); o += len(v)
             parts[n] = (s, X(np.concatenate(V)), np.concatenate(F), n not in MID + ('medulla_spinalis', 'cauda_equina'), 0)
     ball = trimesh.creation.icosphere(2)
-    for n, (c, r) in R['ganglia'].items(): parts[n] = ('nervio', X(np.asarray(c) + ball.vertices * np.asarray(r)), np.asarray(ball.faces), True, 0)
+    for n, (c, r, *d) in R['ganglia'].items(): V = [X(np.asarray(x) + ball.vertices * np.asarray(r)) for x in (c, *d)]; parts[n] = ('nervio', np.concatenate(V), np.concatenate([np.asarray(ball.faces) + i * len(ball.vertices) for i in range(len(V))]), not d, 0)
     k = [q for q in R['Q'] if q['id'] == 'cutis'][0]; z = X(k['v'])[:, 2]; return parts, float(z.max() - z.min())
 if __name__ == '__main__':
     for sp in ('perro', 'gato'):

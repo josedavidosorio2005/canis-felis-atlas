@@ -85,7 +85,7 @@ export const capaPorId = computed(() => {
 });
 export const esPar = (id: string) => especies.value.some((e) => {
   const i = indices.value[e];
-  return !!i && ([...i.partes, ...i.nervios, ...i.vasos].find((p) => p.id === id)?.l === 'P' || i.ganglios.some((g) => g.id === id));
+  return !!i && ([...i.partes, ...i.nervios, ...i.vasos].find((p) => p.id === id)?.l === 'P' || i.ganglios.some((g) => g.id === id && !g.d));
 });
 
 // ---- dissection, with undo --------------------------------------------------------------------------------------------------
