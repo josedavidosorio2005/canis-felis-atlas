@@ -72,7 +72,7 @@ npm run dev
 | `src/visor/` | Visor 3D con three.js: materiales, holograma, radiografía, cortes y selección |
 | `src/estudio/` | Estado, capas, lecciones, práctica y rótulos |
 | `src/ui/` | Interfaz con Preact |
-| `public/modelos/` | Modelos comprimidos, unos 5 MB por especie |
+| `public/modelos/` | Modelos comprimidos, unos 6 MB por especie |
 | `pipeline/` | Código en Python que construye los modelos desde sus fuentes |
 | `tools/` | Compresión de modelos, textos a JSON, comprobaciones y copia sin archivos binarios |
 

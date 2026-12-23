@@ -196,6 +196,7 @@ def build(sp):
     from jaw import jaw; print(sp, 'muscles of the jaw moved (mm)', jaw(Q, mm, sp, ring))
     from rest import bed, slip; print(sp, 'pectineus moved (mm)', bed(Q, mm), 'abductor without cover', slip(Q, BD, mm, cat)); lift(Q, mm); from layers import part, press; print(sp, 'crossings within a layer', part(Q, mm, ring, outwards)[0]); tuck(Q, mm); print(sp, 'deep faces of the sheets', press(Q, mm, ring, outwards, outside, radial)); print(sp, 'masseter again', jaw(Q, mm, sp, ring, True))
     from axial import axial; spine_, own = axial(Q, mm, sp, T); Q += spine_; print(sp, 'muscles of the spine', len(spine_), 'without text', [q['id'] for q in spine_ if q['id'] not in T], round(time.time() - t0, 1), 's')
+    from limbs import limbs; print(sp, 'muscles of the limbs, volume before and after', limbs(Q, mm, sp, T), round(time.time() - t0, 1), 's')
     new, hold = throat(Q, mm, sp, T, load('landmarks.pkl')[sp]); Q += new; print(sp, 'throat', len(new), 'parts, without text', [q['id'] for q in new if q['sys'] == 'musculo' and q['id'] not in T])
     new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more | own; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
