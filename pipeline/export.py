@@ -228,7 +228,7 @@ def build(sp):
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
     fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
-    from rest import flow; print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm), flow(VS, mm), 'and joined again', graft(Q, NV, VS, mm))
+    from rest import bones, flow; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'and joined again', graft(Q, NV, VS, mm))
     from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm, sp))
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
     if teat is not None:

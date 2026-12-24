@@ -245,8 +245,18 @@ def graft(Q, NV, VS, mm):
                 t = np.linspace(0, 1, max(2, int(np.ceil(L / (1.3 * mm)))) + 1)[:-1, None]; B = (2 * t**3 - 3 * t**2 + 1) * P[i] + (t**3 - 2 * t**2 + t) * m0 + (3 * t**2 - 2 * t**3) * X[0] + (t**3 - t**2) * m1; X = np.r_[B, X]; a = np.r_[np.full(len(B), a[0]), a]; q = len(B) + min(5, len(X) - len(B) - 2); w = np.ones(len(X)); w[q:] = 0; w[0] = 0; X = soft(X, 14 if gap > 4.5 * mm else 3, w)
                 G[n][j] = (X[::-1], a[::-1]) if e else (X, a); done[f'{n}.{j}'] = round(float(gap / mm), 1)
     return done
-def flow(G, mm):
-    """where a vessel or a nerve goes on under another name the two make one curve, without an elbow at the change"""
+def bones(Q, mm):
+    """the bones as a scene for rays, for flow()"""
+    from axial import solid
+    return solid([q for q in Q if q['sys'] == 'hueso']), mm if mm < 1 else 1.8
+def held(hard, old, new, r):
+    """the share of the way from old to new that all points of a curve can go without coming into bone"""
+    from axial import first
+    d = new - old; l = np.linalg.norm(d, axis=1); k = l > .01 * hard[1]
+    if not k.any(): return 1.
+    return float(np.clip((first(hard[0], old[k], d[k] / l[k][:, None]) - r[k] - .03 * hard[1]) / l[k], 0, 1).min())
+def flow(G, mm, hard=None):
+    """where a vessel or a nerve goes on under another name the two make one curve, without an elbow at the change, as far as the bones (hard) let it"""
     mm = mm if mm < 1 else 1.8; E = [(n, i, e) for n in G for i in range(len(G[n])) if len(G[n][i][0]) > 3 for e in (0, -1)]; at = lambda n, i, e: np.asarray(G[n][i][0], float)[::1 if e == 0 else -1]; rad = lambda n, i, e: float(np.broadcast_to(G[n][i][1], len(G[n][i][0]))[e]); t = cKDTree(np.array([at(*k)[0] for k in E])); seen, done = set(), {}
     def way(k): Y = at(*k); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Y, axis=0), axis=1))]; return unit(Y[min(len(Y) - 1, max(1, int(np.searchsorted(s, 5 * mm))))] - Y[0])
     for a, k in enumerate(E):
@@ -256,7 +266,7 @@ def flow(G, mm):
         if not pairs: continue
         b, c = min(pairs)[1:]; bend = bend_(b, c)
         if not 14 < bend < 125: continue
-        A, B = at(*E[b]), at(*E[c]); Z = np.r_[A[::-1], B[1:]]; m = len(A) - 1; q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Z, axis=0), axis=1))]; q -= q[m]; R = min(11 * mm, .45 * -q[0], .45 * q[-1]); w = np.clip(1 - np.abs(q) / R, 0, 1); w = w * w * (3 - 2 * w); old = Z[m].copy(); Z = soft(Z, 26, w)
+        A, B = at(*E[b]), at(*E[c]); Z = np.r_[A[::-1], B[1:]]; m = len(A) - 1; q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Z, axis=0), axis=1))]; q -= q[m]; R = min(11 * mm, .45 * -q[0], .45 * q[-1]); w = np.clip(1 - np.abs(q) / R, 0, 1); w = w * w * (3 - 2 * w); old = Z[m].copy(); Z1 = soft(Z, 26, w); Z = Z1 if hard is None else Z + held(hard, Z, Z1, np.r_[np.broadcast_to(G[E[b][0]][E[b][1]][1], len(A))[::1 if E[b][2] else -1], np.broadcast_to(G[E[c][0]][E[c][1]][1], len(B))[::1 if E[c][2] == 0 else -1][1:]]) * (Z1 - Z)
         for (n, i, e), Y in ((E[b], Z[:m + 1][::-1]), (E[c], Z[m:])): G[n][i] = (Y if e == 0 else Y[::-1], *G[n][i][1:])
         for o in g:                                                          # the other branches of the fork follow it
             if o in (b, c): continue

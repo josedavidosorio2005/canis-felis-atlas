@@ -77,6 +77,9 @@ def nodes(Q, u, sp):
     for n, C in NODES[sp].items():
         q = next(q for q in Q if q['id'] == n); I = np.zeros(len(q['v']), int); I[q['f'].ravel()] = np.repeat(components(q['v'], q['f']), 3); L = sorted(np.unique(I), key=lambda k: -q['v'][I == k][:, 2].mean()) if len(C) > 1 else [None]
         for k, c in zip(L, C): m = I == k if k is not None else np.ones(len(I), bool); q['v'][m] += np.array(c) * u - (q['v'][m].max(0) + q['v'][m].min(0)) / 2
+# what lies deep of the muscles before the nerve comes out between them: its points from the root on, and the place where the path on the muscles begins
+DEEP = dict(gato=dict(n_auricularis_magnus=([(9.8, 96.3, 199.1), (11.9, 94.6, 200.6), (13.6, 93.3, 202.4), (16.2, 92.4, 204.4)], (20.2, 92.2, 205.6)), n_transversus_colli=([(9.8, 96.3, 199.1), (11.8, 94.1, 200.2), (13.5, 92.6, 201.8), (16., 91.8, 203.8), (18.6, 91.6, 205.2)], (20.8, 88.6, 205.4))),
+            perro=dict(n_auricularis_magnus=([(11.4, 161.3, 155.1), (15., 161.3, 154.9), (19.2, 161.4, 154.9)], (22.9, 161.3, 155.1)), n_transversus_colli=([(11.4, 161.3, 155.1), (14.8, 160.9, 154.8)], (18.4, 161., 155.2))))
 class Faces:
     """outer and inner face of the left part at a height and a place along the body"""
     def __init__(s, Q): s.by = {q['id']: q for q in Q}; s.c = {}
@@ -114,7 +117,9 @@ def courses(Q, NV, VS, mm, sp, first=True):
         else:
             w = np.array(W, float) * u; core = np.r_[head[-7::3], w, tail[2:9:3]] if len(head) or len(tail) else w; P = through(core, st); i0 = np.linalg.norm(P - w[0], axis=1).argmin(); i1 = np.linalg.norm(P - w[-1], axis=1).argmin(); cut = lambda X, p: X[:np.linalg.norm(X - p, axis=1).argmin()]
             A = head[:len(head) - 6] if len(head) > 8 else head[:0]; B = tail[8:] if len(tail) > 10 else tail[:0]; P = np.r_[A, P, B]; s = np.linspace(0, 1, len(P)); so = np.linspace(0, 1, len(r)); q = np.interp(s, so, r) if rr is None else np.linspace(rr[0] * u, rr[1] * u, len(P))
-        X = lead(F, P, q, over, under, u, st, VS); done[f'{n}.{i}'] = round(float(cKDTree(Y).query(X)[0].max() / u), 1); G[n][i] = (X, q, *G[n][i][2:])
+        X = lead(F, P, q, over, under, u, st, VS); D = DEEP[sp].get(n)
+        if D: j = np.linalg.norm(X - np.array(D[1]) * u, axis=1).argmin(); k = len(X); X = through(np.r_[np.array(D[0], float) * u, X[np.unique(np.r_[np.arange(j, k - 2, 3), k - 1])]], st); q = np.interp(np.linspace(0, 1, len(X)), np.linspace(0, 1, k), q)
+        done[f'{n}.{i}'] = round(float(cKDTree(Y).query(X)[0].max() / u), 1); G[n][i] = (X, q, *G[n][i][2:])
     # nerves of the chin start at their holes in the bone
     J = F.get('mandibula'); far = J.far
     for (y, z), i in zip(MENTAL[sp], range(2)):

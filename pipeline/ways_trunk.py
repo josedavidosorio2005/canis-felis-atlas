@@ -138,31 +138,36 @@ n_phrenicus .4 .2 < n_phrenicus' : D -17 52.6 .25 | D -20 53 .25 | D -23 53 .25
 n_phrenicus .4 .2 < n_phrenicus' : D -13.6 57.4 .25 | D -11 61 .25 | D -8 63.6 .25
 """)
 
-# the vertebral vessels through the foramina of the neck (canal.py), the third cord of the artery is the one that joins the basilar artery (head_vessels.py);
+# the vertebral vessels through the foramina of the neck (canal.py), each one cord that gets thin at the sixth vertebra; the second cord of the artery is the one that joins the basilar artery (head_vessels.py);
 # the first two nerves of the neck: the first through the arch of the atlas and round its notch, the second between atlas and axis
-first = lambda s: s.split(' | ')[0]
+SIX = 'c6 c5 c4 c3 c2 up c1'; inner = lambda s, a=1, b=None: ' | '.join(s.split(' | ')[a:b]); many = lambda s: len(s.split(' | '))
+UP = {sp: inner(lane(sp, SIX + ' way c1b', .42), sp == 'perro') for sp in ('perro', 'gato')}; DOWN = {sp: inner(lane(sp, SIX, -.48, True), 0, -1 if sp == 'perro' else None) for sp in ('perro', 'gato')}
 NECK = dict(perro=f"""
-a_vertebralis .8 .46 < a_subclavia : 11 100.2 103 | 11.4 104 107.5 | 11 108 113.4 | 9.4 111.3 118 f | 8.4 113.4 118.8 f | 7.8 115.1 119.2 f | 7.1 117 119.6 f | 6.7 118.6 119.9 f | 6.3 119.8 120.4 f | 5.6 120.7 120.7 f | 5.1 121.5 120.6 f | 4.8 122.3 120.4 f | 4.8 123.2 120.2 f | 5 124.2 120 f | {first(lane('perro', 'c6', .42))}
-a_vertebralis .46 .42 : {lane('perro', 'c6 c5 c4 c3 c2 up c1 way c1b', .42)}
+a_vertebralis .8 .42 @15=.46 < a_subclavia : 11 100.2 103 | 11.3 103 107 | 11.6 106.2 111.6 | 11.9 109.2 116 | 11.8 111.9 120.2 f | 11 114.6 121.4 f | 9.8 117.2 121.4 f | 8.9 119.4 121.3 f | 8.4 121.2 121.3 f | 8.2 122.4 121.5 f | 7.6 123.6 121.5 f | 7 124.2 121.05 f | 6.4 124.5 120.45 f | 5.8 125.1 120.45 f | 5.65 125.7 120.75 f | 5.5 126.3 121.2 f | {inner(UP['perro'])}
 a_vertebralis .42 .45 : = 1 0 1
-v_vertebralis .36 .42 : {lane('perro', 'c6 c5 c4 c3 c2 up c1', -.48, True)}
-v_vertebralis .42 .85 > v_brachiocephalica : {first(lane('perro', 'c6', -.48))} | 5.1 124.2 120.7 f | 4.9 123.3 120.8 f | 5 122.4 121 f | 5.2 121.6 121.2 f | 5.6 120.7 121.3 f | 6.2 119.9 121.4 f | 6.9 119.1 121.2 f | 7.6 117.9 120.6 f | 8.3 116.5 120.1 f | 9.1 114.5 119.8 f | 9.8 112.8 119.3 f | 10.9 110.7 118.2 | 12.6 107.6 114 | 12.6 101 110.2 | 9.6 91.6 105.4
+v_vertebralis .36 .85 @{many(DOWN['perro']) - 1}=.42 @{many(DOWN['perro']) + 1}=.3 @{many(DOWN['perro']) + 6}=.45 > v_brachiocephalica : {DOWN['perro']} | 5.6 126 121.75 f | 5.75 125.5 121.35 f | 5.95 124.95 121.2 f | 6.35 124.7 121.6 f | 6.7 124.4 122.4 f | 7.2 123.9 123 f | 8 123.1 123.3 f | 8.8 122.2 123.3 f | 9.4 120.8 123.4 f | 10.4 118.4 123.4 f | 11.6 116 123.1 f | 12.6 113.8 121.8 | 13.3 111 118.6 | 13.5 108 115.4 | 13.2 104.6 112.6 | 12.4 98.4 109 | 9.6 91.6 105.4
 nn_cervicales .36 .52 : 1.2 172.3 168.7 f | 2.8 173 169.9 f | {lane('perro', 'c1b', -.6, True)} | 10.5 174 169.5 f | 12.1 173.1 169.9 f | 12.7 171.6 170.1 f | 12.4 170.2 170.4 f | 12.2 168.9 170.6 f
 nn_cervicales .4 .26 : 8.65 174.18 169.88 f | 9.6 176 169.2 | 10.8 178.4 167.4 | 12 180.4 165.1 i
 nn_cervicales .5 .62 : 1.2 168 158.6 f | 2.8 167.2 158.6 f | 4.6 166.7 158.3 f | 6.2 166.6 157.6 f | 7.5 166.5 156.3 f | 8.6 165.7 154.9 f | 10.4 163.2 154.7 f | 11.4 161.3 155.1 f
 nn_cervicales .5 .34 : 7.5 166.5 156.3 f | 8.2 167.8 154.8 f | 9.6 170 153.4 | 11.6 172.6 152.6 i
 """, gato=f"""
-a_vertebralis .8 .36 < a_subclavia : 9.6 62 147 | 10.6 65 151 | 10.4 69 154 | 8.6 74.4 158 | 6.4 79.4 162.6 f | {first(lane('gato', 'c6', .42))}
-a_vertebralis .36 .34 : {lane('gato', 'c6 c5 c4 c3 c2 up c1 way c1b', .42)}
+a_vertebralis .8 .34 @5=.36 < a_subclavia : 9.6 62 147 | 10.6 65 151 | 10.4 69 154 | 8.6 74.4 158 | 6.4 79.4 162.6 f | {UP['gato']}
 a_vertebralis .34 .45 : = 1 0 1
-v_vertebralis .3 .33 : {lane('gato', 'c6 c5 c4 c3 c2 up c1', -.48, True)}
-v_vertebralis .33 .85 > v_brachiocephalica : {first(lane('gato', 'c6', -.48))} | 7.6 78.6 162 | 10.4 74.5 159 | 11.6 70.6 155.6 | 11.4 62 153 | 7.4 51.8 148.4
+v_vertebralis .3 .85 @{many(DOWN['gato']) - 1}=.33 > v_brachiocephalica : {DOWN['gato']} | 7.6 78.6 162 | 10.4 74.5 159 | 11.6 70.6 155.6 | 11.4 62 153 | 7.4 51.8 148.4
 nn_cervicales .32 .5 : 1.2 106.4 213 f | 3.4 106 212.6 f | {lane('gato', 'c1b', -.6, True)} | 11.2 104.8 213.5 f | 11.4 104.1 215.4 f | 11.2 102.4 216.4 f | 11 100.4 216.6 f
 nn_cervicales .34 .24 : 10.95 104.71 212.88 f | 11.9 106.8 213.3 | 13.6 108.8 213.8 | 15.7 110.3 213.9 i
 nn_cervicales .45 .6 : 1.2 101.1 205.8 f | 2.8 101.7 206 f | 4.2 102 205.6 f | 5.7 101.8 204 f | 6 101.1 202.3 f | 6.2 100.5 200.8 f | 6.9 99.6 199.5 f | 8.4 98.1 198.8 f | 9.8 96.3 199.1 f
 nn_cervicales .45 .3 : 6.9 99.6 199.5 f | 7.4 101.1 198.2 f | 8.8 103.6 198 | 10.6 106.4 198.2 i
 """)
+# the ventral branches of the third and the fourth nerve of the neck, to the deep side of the muscles between neck and arm
+MORE = dict(perro="""
+nn_cervicales .5 .22 < nn_cervicales : 7 154 147 | 10 153.2 147.8 | 13.6 152 149.2 | 17 150.6 150.4 i
+nn_cervicales .5 .22 < nn_cervicales : 6.8 146.2 136.8 | 10 145 137.6 | 14 143 139.4 | 17.6 141 141 i
+""", gato="""
+nn_cervicales .45 .2 < nn_cervicales : 6.2 94 194.8 | 8.4 92.6 194.4 | 11.4 91 194.8 | 15 89.4 196 i
+nn_cervicales .45 .2 < nn_cervicales : 6 90.2 186.6 | 9 89.4 187.4 | 12.4 87.8 188.6 | 15.6 86 189.6 i
+""")
 def way(sp, old):
     """the whole table of the trunk"""
     stay = '\n'.join(f"{n} {float(np.min(old[n][i][1])):.3f} {float(np.max(old[n][i][1])):.3f} : = {i} 0 1" if i % 2 == 0 else f"{n} {float(old[n][i][1][0]):.3f} {float(old[n][i][1][-1]):.3f} : = {i} 0 1" for n, k in FIXED.items() for i in k)
-    return WAY[sp] + NECK[sp] + stay + '\n' + same(old, **KEPT)
+    return WAY[sp] + NECK[sp] + stay + MORE[sp] + same(old, **KEPT)

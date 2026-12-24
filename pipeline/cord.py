@@ -21,6 +21,8 @@ def settle(Q, NV, VS, mm, sp, say=False):
             for j, c in enumerate(L):
                 Z = np.asarray(c[0], float) / u; e, q = T.query(Z); s = smooth((3.6 - e) / 2.) * (q > 1)
                 if s.max() > 0 and np.abs(d[q] * s).max() > .05: L[j] = ((Z + (d[q] * s)[:, None] * up[q]) * u, *c[1:]); moved += 1
+    Z, z, *rest = NV['n_accessorius'][0]; Z = np.asarray(Z, float) / u; z = np.asarray(z, float) / u * np.ones(len(Z)); e, q = cKDTree(Y).query(Z); w = smooth((4.4 - e) / 1.6) * (np.arange(len(Z)) < np.argmax(np.r_[e, 9.] > 4.4)); side = first(sc, Y[q] + .1 * up[q], np.array([1., 0, 0])); side = np.interp(np.arange(len(side)), np.flatnonzero(side < 7), side[side < 7]); x = ndi.gaussian_filter1d(np.minimum(r1[q] * ASPECT**.5 + z + .12, side - z - .06), 1.2, mode='nearest')          # the spinal root of the accessory nerve climbs beside the cord
+    Z = Z + w[:, None] * (Y[q] + x[:, None] * [1., 0, 0] + .1 * up[q] - Z); Z[1:-1] += .5 * (.5 * (Z[:-2] + Z[2:]) - Z[1:-1]); NV['n_accessorius'][0] = (Z * u, z * u, *rest)
     now = np.minimum(rays(sc, Y, up, off), rays(sc, Y, -up, off)); now = float((now - r1 * high)[now < 6].min())
     if say: print('  height of the canal', np.round((hi + lo + FLOOR + ROOF)[::12], 1).tolist())
     return dict(cord=round(float(np.abs(d).max()), 2), room=(round(was, 2), round(now, 2)), thinner=round(float((r1 / r).min()), 2), roots=moved)
