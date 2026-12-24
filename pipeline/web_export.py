@@ -26,7 +26,7 @@ def run(sp):
     for s in SYS:
         q_ = [q for q in Q if q['sys'] == s]; P = np.concatenate([q['x'] for q in q_]); lo, hi = P.min(0), P.max(0); ext = (hi - lo).max(); U = np.round((P - lo) / ext * 65535).astype('<u2'); part = np.concatenate([np.full(len(q['x']), i) for i, q in enumerate(q_)]).astype('<u2'); N = octa(Rn(np.concatenate([q['n'] for q in q_])), 16).astype('<i2')
         if s == 'musculo': fb = octa(Rn(np.concatenate([q['fib'] for q in q_])), 8).astype('i1'); tn = np.concatenate([q['ten'] for q in q_])
-        else: fb = np.zeros((len(P), 2), 'i1'); tn = np.concatenate([q.get('flag', np.zeros(len(q['x']))) for q in q_])            # of a bone of the skull: 1 on its inner face
+        else: fb = octa(Rn(np.concatenate([q.get('fib', np.zeros((len(q['x']), 3))) for q in q_])), 8).astype('i1'); tn = np.concatenate([q.get('flag', np.zeros(len(q['x']))) for q in q_])            # fib: of the skin, how the hair lies; flag of a bone of the skull: 1 on its inner face
         a = np.concatenate([q['ao'] for q in q_]); ex = np.stack([np.round(tn.clip(0, 1) * 255), np.round(a.clip(0, 1) * 255)], 1).astype('u1'); buf = np.concatenate([U.view('u1').reshape(-1, 6), part.view('u1').reshape(-1, 2), N.view('u1').reshape(-1, 4), fb.view('u1').reshape(-1, 2), ex], 1); assert buf.shape[1] == 16; open(f'{OUT}/{sp}_{s}.vtx', 'wb').write(buf.tobytes()); o = 0; F = []; k = 0
         for i, q in enumerate(q_):
             x = q['x']; c = (x.min(0) + x.max(0)) / 2; F.append(q['f'] + o); m = x.mean(0); n = q['id']; p = dict(id=n, s=s, l=q['side'], c=np.round(c, 3).tolist(), r=round(float(np.linalg.norm(x - c, axis=1).max()), 3), f=[k, len(q['f'])])

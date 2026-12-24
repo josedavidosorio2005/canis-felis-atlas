@@ -233,10 +233,11 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'unas', t: 'Cómo saca las uñas el gato', r: 'Falanges, ligamentos elásticos y flexor profundo.', tema: 'Gato', especie: 'gato',
     pasos: [
-      { t: 'En reposo están recogidas', x: 'Unos ligamentos elásticos dorsales mantienen la falange distal plegada junto a la media, sin gastar energía.', capas: { hueso: 1, ligamento: 1 }, sel: ['ligg_dorsalia_manus'], solo: ['ligg_dorsalia_manus'], foco: ['fm3', 'fm4', 'fd3', 'fd4'], margen: 1.7 },
+      { t: 'En reposo están recogidas', x: 'Unos ligamentos elásticos dorsales mantienen la falange distal plegada junto a la media, sin gastar energía.', capas: { piel: 1, hueso: 1, ligamento: 1 }, sel: ['ligg_dorsalia_manus'], solo: ['ligg_dorsalia_manus', 'ungues'], foco: ['fm3', 'fm4', 'fd3', 'fd4'], margen: 1.7 },
       { t: 'La falange media es asimétrica', x: 'Tiene un hueco en su lado para que la distal se guarde al lado y no encima.', capas: { hueso: 1 }, sel: ['fm2', 'fm3', 'fm4', 'fm5'], foco: ['fm3', 'fm4'], margen: 3, giro: [-0.9, -0.6] },
       { t: 'El músculo que las saca', x: 'Al contraerse, el flexor digital profundo tira de la tuberosidad flexora y la uña sale. Los extensores estabilizan el dedo a la vez.', capas: { hueso: 1, musculo: 1 }, prof: 2, sel: ['flexor_digitorum_profundus', 'extensor_digitorum_communis'], foco: ['radius', 'mc3'], margen: 1.4 },
-      { t: 'Por qué no se quitan', x: 'La uña crece del propio hueso. La onicectomía amputa la falange distal de cada dedo: causa dolor, cambia el apoyo y está prohibida en muchos países.', capas: { hueso: 1 }, sel: ['fd1', 'fd2', 'fd3', 'fd4', 'fd5'], foco: ['fm3', 'fm4', 'fd3', 'fd4'], margen: 1.8 },
+      { t: 'Cómo cortarlas', x: 'Presiona con suavidad la almohadilla del dedo y la uña sale. En una uña clara la parte viva se ve rosada: corta solo la punta transparente, unos 2 mm por delante.', capas: { piel: 1, hueso: 1 }, solo: ['ungues', 'tori_digitales'], foco: ['fd3', 'fd4'], margen: 2, giro: [-0.7, 0.05] },
+      { t: 'Por qué no se quitan', x: 'La uña crece sobre el propio hueso. La onicectomía amputa la falange distal de cada dedo: causa dolor, cambia el apoyo y está prohibida en muchos países.', capas: { piel: 0.4, hueso: 1 }, sel: ['fd1', 'fd2', 'fd3', 'fd4', 'fd5'], solo: ['ungues'], foco: ['fm3', 'fm4', 'fd3', 'fd4'], margen: 1.8 },
     ],
   },
 ];

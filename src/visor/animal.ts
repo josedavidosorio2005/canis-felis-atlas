@@ -71,7 +71,7 @@ export class Animal {
   }
   private alta(p: Parte, e: V3) {
     this.partes.push(p); this.porId.set(p.id, p);
-    const { c, rug, tipo } = colorDe(p.id, p.s, p.capa), t = this.est, o2 = (2 * ANCHO + p.i) * 4, o3 = (3 * ANCHO + p.i) * 4;
+    const { c, rug, tipo } = colorDe(p.id, p.s, p.capa, this.especie === 'gato'), t = this.est, o2 = (2 * ANCHO + p.i) * 4, o3 = (3 * ANCHO + p.i) * 4;
     const v = 1 + (((p.i * 0.61803) % 1) - 0.5) * (p.s === 'musculo' && !tipo ? 0.24 : 0.08); // neighbours differ a little
     t[o2] = c.r * v; t[o2 + 1] = c.g * v; t[o2 + 2] = c.b * v; t[o2 + 3] = rug; t[o3] = e[0]; t[o3 + 1] = e[1]; t[o3 + 2] = e[2]; t[o3 + 3] = tipo; this.radio(p, tipo);
   }

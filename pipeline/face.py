@@ -80,8 +80,8 @@ SPEC = dict(
         deep=dict(scutuloauricularis_profundus=([(17, 198.4), 1.7, (22.4, 185.6, 192), (23.4, 179.4, 190.6)], 1.6), mandibuloauricularis=([(28.6, 155.4, 190.6), (29.4, 161, 188.8), (29.6, 166.6, 188.2), (29, 172, 188.6)], 1.0))))
 class Hide:
     """the skin of the head as the frame of the sheets: a point of a table -> a point of the skin; a point of the skin -> its normal, smoothed"""
-    def __init__(s, q, u, z0):
-        v = np.asarray(q['v'], float) / u; f = q['f'][(v[q['f']][:, :, 2] > z0).all(1)]; s.sc = rtcs.EmbreeScene(); TriangleMesh(s.sc, v[f].astype(np.float32)); t = v[f]; c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(c, axis=1) / 2; rs = np.random.default_rng(1); i = rs.choice(len(f), 30000, p=a / a.sum()); r = np.sqrt(rs.random((30000, 1))); w = rs.random((30000, 1)); s.P = (1 - r) * t[i, 0] + r * (1 - w) * t[i, 1] + r * w * t[i, 2]
+    def __init__(s, q, u, z0, y0=-1e3):
+        v = np.asarray(q['v'], float) / u; f = q['f'][((v[q['f']][:, :, 2] > z0) & (v[q['f']][:, :, 1] > y0)).all(1)]; s.sc = rtcs.EmbreeScene(); TriangleMesh(s.sc, v[f].astype(np.float32)); t = v[f]; c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(c, axis=1) / 2; rs = np.random.default_rng(1); i = rs.choice(len(f), 30000, p=a / a.sum()); r = np.sqrt(rs.random((30000, 1))); w = rs.random((30000, 1)); s.P = (1 - r) * t[i, 0] + r * (1 - w) * t[i, 1] + r * w * t[i, 2]
         n = unit(c)[i]; s.tree = cKDTree(s.P); s.flat = n; s.N = unit(n[s.tree.query(s.P, k=90)[1]].mean(1))
     def ray(s, o, d): r = s.sc.run(np.atleast_2d(o).astype(np.float32), np.atleast_2d(d).astype(np.float32), query='DISTANCE')[0]; return np.asarray(o, float) + np.asarray(d, float) * r if r < 400 else None
     def sight(s, p):

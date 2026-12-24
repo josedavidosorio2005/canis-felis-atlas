@@ -65,6 +65,14 @@ def row(*L):
         for l in L[::way]: v = l(v, way)
         return v
     return f
+class Slab:
+    """the lowest part of the space, where there are only the paws, is drawn out upwards, and round each paw also sideways and lengthwise, so that the toes get enough triangles: |x| about cx, z about each of cz. Only the way back is needed"""
+    def __init__(s, y0, cx, cz, half, up=2.6, tall=32., soft=22., wide=2.7):
+        s.t = np.linspace(-90, 700, 15801); d = s.t[1] - s.t[0]; m = 1 + (up - 1) * (s.t > 0) * np.clip((tall + soft - s.t) / soft, 0, 1); s.q = s.t[0] + np.r_[0, np.cumsum((m[1:] + m[:-1]) / 2 * d)]; s.rise = (up - 1) * (tall + soft / 2); s.y0, s.tall, s.soft = y0, tall, soft
+        s.out = 2 * half[0] * (wide - 1); S = np.linspace(0, 1, 41); x = np.linspace(0, 260, 2601); z = np.linspace(-420, 420, 8401); X = (wide - 1) * np.clip(x - cx + half[0], 0, 2 * half[0]); Z = sum((wide - 1) * np.clip(z - c + half[1], 0, 2 * half[1]) for c in cz) - (wide - 1) * half[1] * len(cz)
+        s.S, s.x, s.z = S, x, z; s.X = np.stack([np.interp(x, x + k * X, x) for k in S]); s.Z = np.stack([np.interp(z, z + k * Z, z) for k in S])
+    def __call__(s, v, way):
+        t = np.interp(v[:, 1] - s.y0, s.q, s.t); k = S3((s.tall + s.soft + 8 - t) / (s.soft + 8)) * (len(s.S) - 1); at = lambda T, a, q: ndi.map_coordinates(T, [k, (q - a[0]) / (a[1] - a[0])], order=1, mode='nearest'); return np.stack([np.sign(v[:, 0]) * at(s.X, s.x, np.abs(v[:, 0])), s.y0 + t, at(s.Z, s.z, v[:, 2])], 1)
 def grown(K, g, F, fillet, keep, size, sink=.8, soft=.7):
     """a part of the skin with the shape F (field on the grid g) that grows out of the skin of the body: a smooth passage between them, and nothing of it deep under that skin -> vertices, faces"""
     B = K(g.points().reshape(-1, 3)).reshape(g.n) - sink; W = np.minimum(both(F, B, fillet), F + keep); W = np.pad(ndi.gaussian_filter(W, soft), 1, constant_values=-9.); g = Grid(g.lo - g.h, W.shape, g.h); v, f = g.mesh(W, 10**9, 5); f = f[(K(v) < 1.2)[f].any(1)]; w = np.unique(f); i = np.full(len(v), -1); i[w] = np.arange(len(w)); return lighter(*largest(v[w], i[f]), size)
@@ -85,7 +93,7 @@ def outlets(Q, NV, VS, K, u, sp):
     V = np.asarray(by['vagina']['v'], float) / u; V = V[V[:, 2] < V[:, 2].min() + 2.6]; c = V.mean(0) * [0, 1, 1]; m = 1. if dog else .66; n = np.array([0, -.12, -1.]); n /= np.linalg.norm(n); up = np.array([0, 1., 0]) - n[1] * n; up /= np.linalg.norm(up); s = np.arange(-4, 9, .1); s = s[np.argmax(K(c + s[:, None] * n) < 0)]; o = c + n * (s - .5 * m) - up * (1.2 * m); g = room(o + np.array([[-5., -9, -6], [5, 8, 5]]) * m, 4, .36); X = g.points() - o; q = np.stack([X[..., 0], X @ up, X @ n], -1); F = None
     for z in (1, -1):
         w = np.radians(8.5) * z; y = np.stack([q[..., 0] * np.cos(w) - q[..., 1] * np.sin(w), q[..., 0] * np.sin(w) + q[..., 1] * np.cos(w), q[..., 2]], -1) - np.array([1.75 * z, 0, 0]) * m; L = ell(y, np.array([2.5, 6.6, 3.5]) * m); F = L if F is None else both(F, L, .35 * m)
-    F = both(F, ell(q - np.array([0, -6.2, .9]) * m, np.array([1.25, 1.9, 2.4]) * m), .8 * m); cleft = np.maximum(np.abs(q[..., 0]) - (.17 + .10 * np.clip(q[..., 2], 0, 3) / m) * m, np.maximum(np.abs(q[..., 1] + .2 * m) - 4.7 * m, -(q[..., 2] - .2 * m))); F = np.minimum(F, cleft); v, f = grown(K, g, F, 1.5 * m, 2.6 * m, 2600); out['vulva'] = (v, f, .85 * free(v, .9))
+    F = both(F, ell(q - np.array([0, -6.2, .9]) * m, np.array([1.25, 1.9, 2.4]) * m), .8 * m); cleft = np.maximum(np.abs(q[..., 0]) - (.17 + .10 * np.clip(q[..., 2], 0, 3) / m) * m, np.maximum(np.abs(q[..., 1] + .2 * m) - 4.7 * m, -(q[..., 2] - .2 * m))); F = np.minimum(F, cleft); v, f = grown(K, g, F, 1.5 * m, 2.6 * m, 2600); out['vulva'] = (v, f, np.full(len(v), .92))
     # the anus: a ring of skin in folds
     m = 1. if dog else .86; R = np.asarray(by['rectum']['v'], float) / u; R = R[R[:, 2] < R[:, 2].min() + 1.6]; c = R.mean(0) * [0, 1, 1]; n = np.array([0, -.32 if dog else -.36, -1.]); n /= np.linalg.norm(n); up = np.array([0, 1., 0]) - n[1] * n; up /= np.linalg.norm(up); s = np.arange(-4, 9, .1); s = s[np.argmax(K(c + s[:, None] * n) < 0)]; o = c + n * s; g = room(o + np.array([[-4., -4, -4], [4, 4, 4]]) * m, 3, .32); X = g.points() - o; x, y, z = X[..., 0], X @ up, X @ n; r = np.hypot(x, y * 1.08); w = np.arctan2(y, x); F = (1.12 + .13 * np.cos(15 * w) * np.clip(r / 1.2, 0, 1)) * m - np.hypot(r - 1.45 * m, z * 1.15 - .1); F = np.minimum(F, np.hypot(r / .5, np.clip(z, -1.2 * m, 9) - 9.) * 0 + np.maximum(r - (.16 + .22 * np.clip(z / m, 0, 2)) * m, -(z + .9 * m))); v, f = grown(K, g, F, .9 * m, 1.6 * m, 2200); out['anus'] = (v, f, np.ones(len(v)))
     for n, (v, f, thin) in out.items():
@@ -95,7 +103,7 @@ def outlets(Q, NV, VS, K, u, sp):
     return {n: len(x[1]) for n, x in out.items()}
 class Skin:
     """the field of the new skin: a grid for the whole body and finer ones (g, field, weight) for the perineum and the base of the ear; `twin`: the window holds only the left side"""
-    def __init__(K, G, F, *fine): K.G, K.F, K.fine = G, F, list(fine)
+    def __init__(K, G, F, *fine): K.G, K.F, K.fine, K.bare = G, F, list(fine), None
     def __call__(K, P):
         f = K.G.at(K.F, P)
         for g, C, w, twin in K.fine:
@@ -104,24 +112,29 @@ class Skin:
         return f
     def normals(K, V, N, e=.9):
         """normals from the field, smooth although the triangles are large; where the two disagree (sharp folds) those of the mesh, N"""
-        G = -np.stack([K(V + d) - K(V - d) for d in np.eye(3) * e], 1); G /= np.linalg.norm(G, axis=1, keepdims=True) + 1e-9; w = S3(((G * N).sum(1, keepdims=True) - .5) / .35); n = w * G + (1 - w) * N; l = np.linalg.norm(n, axis=1, keepdims=True); return np.where(l > 1e-6, n / np.maximum(l, 1e-6), G)
+        G = -np.stack([K(V + d) - K(V - d) for d in np.eye(3) * e], 1); m = np.zeros(len(V), bool)
+        for g, _, w, _ in K.fine:
+            if g.h < .55: X = np.abs(V * [1, 0, 0]) + V * [0, 1, 1]; i = (X - g.lo) / g.h; j = ((i >= 0) & (i <= np.array(g.n) - 1)).all(1); m[j] |= g.at(w, X[j]) > .5
+        if m.any(): G[m] = -np.stack([K(V[m] + d) - K(V[m] - d) for d in np.eye(3) * .8], 1)
+        G /= np.linalg.norm(G, axis=1, keepdims=True) + 1e-9; w = S3(((G * N).sum(1, keepdims=True) - .5) / .35); n = w * G + (1 - w) * N; l = np.linalg.norm(n, axis=1, keepdims=True); return np.where(l > 1e-6, n / np.maximum(l, 1e-6), G)
 def outlet(g, P, tail, a):
     """the skin of the groin and of the outlet of the pelvis on the grid g. The tail and the body are wrapped each by itself, so that the fold between them stays open"""
     X = g.points(); d = np.linalg.norm((X - a - [0, -9, 0]) / [15, 21, 17], axis=-1); near = S3((8.5 - np.linalg.norm((X - a - [0, 0, -2]) * [1, 1, .8], axis=-1)) / 3); m = S3((d - .8) / .7); t = SKIN + (LOOSE - SKIN) * m + .3 * near; m = np.maximum(m, near)      # at the anus itself nothing is bridged
     C = [np.minimum(g.far(P[k]), 40) - t for k in (tail, ~tail)]; return both(*[(1 - m) * g.closed(q, CLOSE).clip(-9, 9) + m * g.closed(q, NARROW).clip(-9, 9) for q in C], .4 + 6.6 * S3((np.abs(X[..., 0]) - 4) / 7)).clip(-9, 9)
-def tissue(Q, NV, VS, u, sp, near, deep=(16., 14.)):
-    """points on everything the skin has to cover, both sides: [parts and cords], whether each belongs to the tail, and what stands in the skin itself (nose, pads). `near` is a field that is positive inside; what lies deeper than `deep` (parts, cords) is left out"""
+def tissue(Q, NV, VS, u, sp, near, deep=(16., 14.), bare=None):
+    """points on everything the skin has to cover, both sides: [parts and cords], whether each belongs to the tail, and what stands in the skin itself (nose, pads). `near` is a field that is positive inside; what lies deeper than `deep` (parts, cords) is left out, and the bone in the claws (`bare`), whose horn stands free"""
     by = {q['id']: q for q in Q}; pinna = cKDTree(dense(by['auricula']['v'] / u, by['auricula']['f'], 1.)); bag = cKDTree(dense(np.asarray(by['testis']['v'], float) / u, by['testis']['f'], 1.)); a = np.array(ANUS[sp]); P, tail, firm = [], [], []
     add = lambda x, t=False: (P.extend([x, x * MIR]), tail.extend([np.full(len(x), t)] * 2))
     for q in Q:
         n = q['id']
-        if n in OWN and n not in CORD or not (q['sys'] in ('hueso', 'musculo') or n[:3] in ('gl_', 'ln_') or n in ('vagina', 'rectum', 'planum_nasale', 'tori_digitales', 'ductus_deferens')): continue
+        if n in OWN and n not in CORD or not (q['sys'] in ('hueso', 'musculo') or n[:3] in ('gl_', 'ln_') or n in ('vagina', 'rectum', 'planum_nasale', 'ductus_deferens') or n.startswith(('tori_', 'torus_'))): continue
         x, F = np.asarray(q['v'], float) / u, np.asarray(q['f']); F = F[(near(x) < deep[0])[F].any(1)]
         if not len(F): continue
         w = np.unique(F); i = np.full(len(x), -1); i[w] = np.arange(len(w)); x = dense(x[w], i[F], .8)
+        if bare is not None and n[:2] in ('fd', 'hd'): x = x[~bare(x)]
         if n == 'cartilago_auriculae': x = x[pinna.query(x)[0] > 1.05]                              # it carries the pinna, which has its own skin
         if n in CORD: x = x[bag.query(x)[0] > HANG[sp]]                                            # the cord lies under the skin of the groin until it reaches the scrotum
-        if n in ('planum_nasale', 'tori_digitales'): firm += [x, x * MIR]; continue             # they stand in the skin, not under it
+        if n == 'planum_nasale' or n.startswith(('tori_', 'torus_')): firm += [x, x * MIR]; continue             # they stand in the skin, not under it
         add(x, bool(TAIL.match(n)))
     for L in (NV, VS):
         for n, L_ in L.items():
@@ -131,10 +144,10 @@ def tissue(Q, NV, VS, u, sp, near, deep=(16., 14.)):
                 if n in CORD and len(x): x = x[bag.query(x)[0] > HANG[sp]]
                 add(x, 'caudal' in n)
     P, tail = np.concatenate(P), np.concatenate(tail); tail |= (P[:, 2] < a[2] - 1.7) & (np.abs(P[:, 0]) < 12) & (P[:, 1] > a[1] - 4 - (a[2] - P[:, 2])); return P, tail, firm
-def wrap(Q, NV, VS, mm, sp, size=36000, h=1.25):
-    """draws the skin of the body anew -> its field"""
+def wrap(Q, NV, VS, mm, sp, paws, size=54000, h=1.25):
+    """draws the skin of the body anew -> its field. paws: see feet.py"""
     t0 = time.time(); u = mm if mm < 1 else 1.8; by = {q['id']: q for q in Q}; k = by['cutis']; v, f = np.asarray(k['v'], float) / u, np.asarray(k['f']); hi, lo = v.max(0) + 11, v.min(0) - 11; m = np.ceil(max(hi[0], -lo[0]) / h); lo[0] = -m * h; n = np.ceil((hi - lo) / h).astype(int) + 1; n[0] = 2 * m + 1; G = Grid(lo, n, h); D = signed(v, f, h, G.lo, G.n, 12).astype(np.float32); D = (D + D[::-1]) / 2; a = np.array(ANUS[sp])
-    P, tail, firm = tissue(Q, NV, VS, u, sp, lambda x: G.at(D, x)); out = int((G.at(D, P) < -.3).sum()); A = G.far(P); base = either(D, loose(G, np.concatenate([P, *firm])), 3.); new = both(base, SKIN - A, 1.5)            # with fields that are positive inside, `either` gives what both have in common and `both` the two together
+    P, tail, firm = tissue(Q, NV, VS, u, sp, lambda x: G.at(D, x), bare=paws.free); out = int((G.at(D, P) < -.3).sum()); A = G.far(P); base = either(D, loose(G, np.concatenate([P, *firm])), 3.); new = both(base, SKIN - A, 1.5)            # with fields that are positive inside, `either` gives what both have in common and `both` the two together
     y, z0, z1 = TRUNK[sp]; _, Y, Z = G.axes(); w = S3((Y - y) / 14)[:, None] * (S3((Z - z0) / 16) * S3((z1 - Z) / 16))[None]; new = new + furrows(G, new) * w[None]
     # ---- groin and perineum: drawn from the finished parts alone -----------------------------------------------------------------
     if sp == 'perro': x = np.asarray(by['penis']['v'], float) / u; x = dense(x, by['penis']['f'], .8); x = x[x[:, 2] < a[2] + 12]; P, tail = np.r_[P, x], np.r_[tail, np.zeros(len(x), bool)]      # its root lies under the skin, behind the prepuce
@@ -143,15 +156,21 @@ def wrap(Q, NV, VS, mm, sp, size=36000, h=1.25):
     c = a + [0, -8, 0]; m = np.array([26, 31, 27.]); g = Grid(c - m, np.ceil(2 * m / .62).astype(int) + 1, .62); C = outlet(g, P, tail, a); C = ndi.gaussian_filter((C + C[::-1]) / 2, .8); q = np.abs(g.points() - c); K = Skin(G, new, (g, C, S3((m - 9 - q) / 6).prod(-1), False))
     # ---- the base of the ear, where thin muscles climb on the cartilage under the skin: it bridges the groove between them and the pinna
     x = np.asarray(by['auricula']['v'], float) / u; x = x[x[:, 0] > 0]; x = x[np.abs(G.at(new, x)) < 1.4]; e = (x.min(0) + x.max(0)) / 2; m = (x.max(0) - x.min(0)) / 2 + 8; g = Grid(e - m, np.ceil(2 * m / .62).astype(int) + 1, .62); X = g.points(); ear = dense(np.asarray(by['auricula']['v'], float) / u, by['auricula']['f'], .8); C = ndi.gaussian_filter(both(G.at(base, X.reshape(-1, 3)).reshape(g.n), g.closed(np.minimum(g.far(P) - SKIN, g.far(ear) + .9), EAR), 1.2), .8); K.fine.append((g, C, S3((m - 1 - np.abs(X - e)) / 4).prod(-1), True))
-    # ---- the mesh, made in the space of the lens, which is finer round the perineum -------------------------------------------------
-    L = row(lens(c), *[lens(e * [i, 1, 1], 7., 7., 18.) for i in (1, -1)]); F = new.copy()
-    for o, m in ((c, 100.), (e * [0, 1, 1], np.array([e[0] + 45, 50, 50]))):
-        i0 = np.floor((o - m - G.lo) / h).astype(int).clip(0); i1 = np.minimum(np.ceil((o + m - G.lo) / h).astype(int), np.array(G.n) - 1); sl = tuple(slice(p, q + 1) for p, q in zip(i0, i1)); g = Grid(G.lo + i0 * h, F[sl].shape, h); F[sl] = K(L(g.points().reshape(-1, 3), -1)).reshape(g.n)
-    V, F = G.mesh(F, size, 6); V = L(V, -1)
+    # ---- the paws: every toe has a skin of its own (feet.py) ------------------------------------------------------------------------
+    K.fine += paws.windows(); K.bare = paws.free
+    # ---- the mesh, made in the space of the lenses, which is finer round the perineum, the ears and the paws -------------------------
+    slab = Slab(*paws.slab()); L = row(lens(c), *[lens(e * [i, 1, 1], 7., 7., 18.) for i in (1, -1)], slab); m = int(np.ceil(max(-G.lo[0], slab.out + paws.slab()[1] + 26) / h)); M = Grid([-m * h, G.lo[1] - 8, G.lo[2]], [2 * m + 1, G.n[1] + int(np.ceil((slab.rise + 8) / h)), G.n[2]], h); F = np.empty(M.n, np.float32); _, Y, Z = M.axes(); Y, Z = (q.ravel() for q in np.meshgrid(Y, Z, indexing='ij'))
+    for a in range(0, m + 1, 6): x = np.arange(a, min(a + 6, m + 1)) * h; F[m + a:m + a + len(x)] = K(L(np.stack([np.repeat(x, len(Y)), np.tile(Y, len(x)), np.tile(Z, len(x))], 1), -1)).reshape(len(x), *M.n[1:])
+    F[:m] = F[:m:-1]; V, F = M.mesh(F, size, 6); V = L(V, -1)
     k['v'], k['f'] = V * u, F; k['n'] = K.normals(V, vnormals(k['v'], F)); k.pop('flag', None); print(sp, 'skin laid again;', out, 'points stood outside it;', len(F), 'faces', G.n, round(time.time() - t0, 1), 's'); return K
+def thin(Q, V, u):
+    """how thin the hair is at the points V of the skin of the body: round the anus and the vulva, and at the root of the scrotum"""
+    by = {q['id']: q for q in Q}; o = np.zeros(len(V))
+    for n, near, far, top in (('anus', 1.2, 5.5, 1.), ('vulva', 1., 5., .95), ('scrotum', .5, 4., .5)): q = by[n]; d = cKDTree(dense(np.asarray(q['v'], float) / u, np.asarray(q['f']), .8)).query(V)[0]; o = np.maximum(o, top * np.exp(-(np.maximum(d - near, 0) / far)**2))
+    return o
 def cover(Q, NV, VS, mm, sp, K, gap=.45):
     """at the very end: where a vein, a nerve or an edge comes nearer than `gap` to the skin or through it, the skin gives way -> number of vertices moved, the most (u)"""
-    u = mm if mm < 1 else 1.8; q = next(q for q in Q if q['id'] == 'cutis'); f = np.asarray(q['f']); v = np.asarray(q['v'], float) / u; N = np.asarray(q['n'], float); done = np.zeros(len(v)); P = tissue(Q, NV, VS, u, sp, K, (1.6, 1.6))[0]; P = P[K(P) < 1.6]; e = np.eye(3) * .9; d = -np.stack([K(P + x) - K(P - x) for x in e], 1); l = np.linalg.norm(d, axis=1); P, d = P[l > .6], (d / (l[:, None] + 1e-9))[l > .6]
+    u = mm if mm < 1 else 1.8; q = next(q for q in Q if q['id'] == 'cutis'); f = np.asarray(q['f']); v = np.asarray(q['v'], float) / u; N = np.asarray(q['n'], float); done = np.zeros(len(v)); P = tissue(Q, NV, VS, u, sp, K, (1.6, 1.6), K.bare)[0]; P = P[K(P) < 1.6]; e = np.eye(3) * .9; d = -np.stack([K(P + x) - K(P - x) for x in e], 1); l = np.linalg.norm(d, axis=1); P, d = P[l > .6], (d / (l[:, None] + 1e-9))[l > .6]
     A = ring(len(v), f)
     for _ in range(3):
         sc = rtcs.EmbreeScene(); TriangleMesh(sc, v[f].astype(np.float32)); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); hit = lambda s: (lambda r: (np.where(r['primID'] >= 0, r['tfar'], 99.), (fn[np.maximum(r['primID'], 0)] * d).sum(1) > 0))(sc.run(P.astype(np.float32), (s * d).astype(np.float32), query='INTERSECT', output=True))

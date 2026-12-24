@@ -28,8 +28,8 @@ def cloth(low, N, thick, bundles=None):
 def mantle(Q, NV, VS, mm, sp, T):
     """the old platysma leaves Q -> the new parts, and where each muscle takes origin and inserts (spheres)"""
     Q[:] = [q for q in Q if q['id'] not in SHEETS[sp]]; u = mm if mm < 1 else 1.8; new, att = [], {}; skin = next(q for q in Q if q['id'] == 'cutis')
-    for where, (z0, z1) in PLACE[sp].items():
-        S = Hide(skin, u, z0 - 14); Fl = Floor(); near = lambda v: (v[:, 2] > (z0 - 8) * u).any() and (v[:, 2] < (z1 + 8) * u).any()
+    for where, (z0, z1) in PLACE[sp].items():                               # seen from below, the paws must not stand in the way
+        S = Hide(skin, u, z0 - 14, -30); Fl = Floor(); near = lambda v: (v[:, 2] > (z0 - 8) * u).any() and (v[:, 2] < (z1 + 8) * u).any()
         for q in Q:
             if near(q['v']) and (q['sys'] == 'hueso' or (q['sys'] == 'musculo' and q['capa'] >= 1) or q['id'].startswith(('gl_', 'ln_', 'cartilago_thy', 'cartilago_cri', 'trachea'))): Fl.add(q['v'] / u, q['f'], q['side'] == 'P')
         for n, L_ in [*NV.items(), *VS.items()]:

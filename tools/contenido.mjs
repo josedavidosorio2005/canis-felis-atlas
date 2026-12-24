@@ -41,6 +41,6 @@ for (const [g, id, n, la, r, tipo, o, t, te, cl, df] of leer('vasos')) alta(id, 
 for (const [g, id, n, la, r, sis, u, d, fu, cl, df] of leer('organos')) alta(id, { n, la, g, r, c: [['Ubicación', u], ['Descripción', d], ['Función', fu]], cl, df, sis });
 
 const accidentes = Object.fromEntries(leer('accidentes').map(([, id, h, n, la, t]) => [id, { h, n, la, t }]));
-const diferencias = leer('diferencias').map(([, t, p, g, ids]) => ({ t, p, g, ids: ids.split(' ') }));
+const diferencias = leer('diferencias').map(([, t, p, g, ids]) => { const l = ids.split(' '), foco = l.filter((x) => x[0] !== '+'); return { t, p, g, ids: l.map((x) => x.replace('+', '')), ...(foco.length < l.length && { foco }) }; });
 writeFileSync(`${raiz}src/datos/fichas.json`, JSON.stringify({ fichas, accidentes, diferencias }));
 console.log(Object.keys(fichas).length, 'sheets,', Object.keys(accidentes).length, 'landmarks,', diferencias.length, 'differences');

@@ -18,7 +18,7 @@ export interface Accidente { h: string; n: string; la: string; t: string }
 
 export const FICHAS = datos.fichas as unknown as Record<string, Ficha>;
 export const ACCIDENTES = datos.accidentes as Record<string, Accidente>;
-export const DIFERENCIAS = datos.diferencias as { t: string; p: string; g: string; ids: string[] }[];
+export const DIFERENCIAS = datos.diferencias as { t: string; p: string; g: string; ids: string[]; /** the ones to frame, when not all */ foco?: string[] }[];
 
 export const nombre = (id: string) => FICHAS[id]?.n ?? id;
 export const latin = (id: string) => FICHAS[id]?.la ?? '';

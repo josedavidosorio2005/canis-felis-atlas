@@ -4,20 +4,13 @@
 
 export const FILAS = 7; // rows of the state texture: 0 left state · 1 right state · 2 colour, roughness · 3 offset, kind · 4 left mark · 5 right mark · 6 centre, density
 
-const PEINE = /* glsl */ `
-// direction in which the hair lies: backwards on head and trunk, downwards on the limbs
-vec3 peine(vec3 p, vec3 n, float alto, vec3 ojo){
-  float pata = smoothstep(alto * .50, alto * .30, p.y), cara = smoothstep(ojo.z - .15, ojo.z + .25, p.z);
-  vec3 d = mix(vec3(p.x * .10, -.30, -1.), vec3(p.x * .05, -1., -.16), pata); d = mix(d, vec3(p.x * .9, (p.y - ojo.y) * .8 + .12, -1.), cara);
-  d -= dot(d, n) * n; return d / max(length(d), 1e-3);
-}`;
 
 export const VERTICE = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
 uniform vec3 uO; uniform float uE, uBase, uLado, uSep, uInfla, uTiempo, uEsc; uniform int uPase; uniform sampler2D uPar; uniform vec3 uOjo;
 #ifdef PELAJE
-uniform float uCapas, uLargo, uAlto; uniform vec4 uOjoC, uNariz; uniform vec4 uBoca; out float vH; out vec3 vPelo;
+uniform float uCapas, uLargo, uAlto; uniform vec4 uOjoC, uNariz; uniform vec4 uBoca; uniform int uEspecie; out float vH; out float vCorto; out vec3 vPelo;
 #endif
 #ifdef TUBO
 in vec4 aPos; in vec3 aNor; in vec2 aTub;
@@ -27,7 +20,6 @@ in vec4 aPos; in vec2 aNor; in vec4 aExt;
 #endif
 out vec3 vP; out vec3 vN; out vec3 vW; out vec3 vF; out vec2 vA; out float vZ;
 flat out vec4 vEst; flat out vec4 vCol; flat out vec4 vMarca; flat out float vId; flat out float vTipo; flat out vec2 vRx;
-${PEINE}
 vec3 octD(vec2 e){ vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.); n.x += n.x >= 0. ? -t : t; n.y += n.y >= 0. ? -t : t; return normalize(n); }
 void main(){
   int ip = int(aPos.w + .5) + int(uBase + .5), f = uLado > .5 ? 1 : 0;
@@ -46,9 +38,9 @@ void main(){
   vP = p; vec4 des = texelFetch(uPar, ivec2(ip, 3), 0); p += des.xyz * uSep; vTipo = des.w;
   #ifdef PELAJE
   if (vTipo < .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float h = (float(gl_InstanceID) + 1.) / uCapas, corto = mix(1., .30, smoothstep(uOjoC.z - uAlto * .12, uOjoC.z + uAlto * .05, vP.z)) * mix(1., .50, smoothstep(uAlto * .46, uAlto * .22, vP.y) * step(-uAlto * .9, vP.z)); if (ip == int(uBase + .5)) corto = .13; corto *= 1. - .84 * vA.x;
+  float h = (float(gl_InstanceID) + 1.) / uCapas, corto = mix(1., .30, smoothstep(uOjoC.z - uAlto * .12, uOjoC.z + uAlto * .05, vP.z)) * mix(1., uEspecie == 1 ? .42 : .50, smoothstep(uAlto * .46, uAlto * .22, vP.y) * step(-uAlto * .9, vP.z)) * mix(1., .52, smoothstep(uAlto * .19, uAlto * .08, vP.y)); if (ip == int(uBase + .5)) corto = .13; corto *= 1. - .84 * vA.x;
   corto *= smoothstep(1.0, 2.1, length(vP - uNariz.xyz) / uNariz.w); { vec2 a = vP.yz - uBoca.xy, b = uBoca.zw - uBoca.xy; float t = clamp(dot(a, b) / dot(b, b), 0., 1.); corto *= mix(.25, 1., smoothstep(.0, uNariz.w * .8, length(a - b * t))); }
-  vec3 dp = peine(vP, n, uAlto, uOjoC.xyz); vH = h; vPelo = mat3(modelMatrix) * normalize(n * (1. - h * .45) + dp * (.45 + h)); p += (n * (.62 - .18 * h) + dp * (.30 + .75 * h)) * h * uLargo * corto;
+  vCorto = corto; vec3 dp = octD(aExt.xy / 127.); dp -= dot(dp, n) * n; dp /= max(length(dp), .4); vH = h; vPelo = mat3(modelMatrix) * normalize(n * (1. - h * .45) + dp * (.45 + h)); p += (n * (.62 - .18 * h) + dp * (.30 + .75 * h)) * h * uLargo * corto;
   #endif
   vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * n);
   vEst = est; vCol = texelFetch(uPar, ivec2(ip, 2), 0); vMarca = texelFetch(uPar, ivec2(ip, 4 + f), 0); vId = float(ip) + (f == 1 ? 1024. : 0.);
@@ -99,6 +91,10 @@ uniform vec3 uL1, uL2, uL3, uCielo, uSuelo, uAcento, uTinte; uniform int uEstilo
 uniform vec4 uOjoC, uNariz, uBoca; uniform mat3 uOjoA; uniform int uEspecie; uniform float uBase, uOjoS;
 out vec4 sal;
 float ruido(vec3 p){ return texture(uRuido, p).r; }
+#ifdef PELAJE
+const mat3 SESGO = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6);                 // turned, so that the grid of the noise never lies along the line of sight
+float pelusa(vec3 p, float l){ return textureLod(uRuido, p, max(log2(32. * l), 0.)).r; }                 // l: width of a pixel in p
+#endif
 // how much of its own colour a selected part gives up
 #if defined(HUESO)
 #define TENIR .62
@@ -151,19 +147,18 @@ vec3 iris(vec3 d, float cubierto){
 #endif
 
 #ifdef PIEL
-${PEINE}
 #ifdef PELAJE
-in float vH; in vec3 vPelo;
+in float vH; in float vCorto; in vec3 vPelo; uniform float uLargo, uCapas; float cob = 1.;
 #endif
 #endif
 #ifdef PIEL
 // coat: fawn with black mask and ears (dog) or mackerel tabby (cat)
-vec3 manto(vec3 q, float mech){
+vec3 manto(vec3 q, vec3 n, float mech){
   float a = uAlto, g1 = ruido(q * .045 / uEsc) - .5, g2 = ruido(q * .13 / uEsc + .3) - .5; float pata = smoothstep(a * .46, a * .34, q.y), cola = smoothstep(-a * .74, -a * .84, q.z); vec3 r = (q - uOjoC.xyz) / a; r.x = abs(q.x) / a;
   if (uEspecie == 1) {
-    float lomo = smoothstep(a * .45, a * .86, q.y), cab = smoothstep(-.10, .02, r.z), k = 1. / uEsc; float f = q.z * 12.5 * k + g1 * 9. + q.y * 1.2 * k + g2 * 2.; f = mix(f, q.y * 15. * k + g1 * 6., pata); f = mix(f, (q.y - q.z) * 8.5 * k, cola);
+    float lomo = smoothstep(a * .45, a * .86, q.y), cab = smoothstep(-.10, .02, r.z), k = 1. / uEsc; float f = q.z * 12.5 * k + g1 * 9. + q.y * 1.2 * k + g2 * 2.; f = mix(f, q.y * 15. * k + g1 * 6., pata); f = mix(f, (q.y + q.z) * 9. * k - 8.7 * a * k + g1 * 4., cola);          // rings, in step with the stripes of the rump
     f = mix(f, r.x * 88. + r.z * 14. + g2 * 2., cab * smoothstep(.0, .03, r.y)); f = mix(f, r.y * 95. + r.z * 34. + g2 * 3., cab * smoothstep(.0, -.03, r.y));
-    float raya = smoothstep(.02, .70, sin(f) + g2 * 1.1 + (mech - .5) * 1.5 - .12) * mix(.80, .62, pata) * mix(1., .52, cab) * mix(.72, 1., lomo); raya = max(raya, smoothstep(.040, .018, abs(q.x) / a + g2 * .01) * step(a * .70, q.y) * (1. - cab) * .85);
+    float raya = smoothstep(.02, .70, sin(f) + g2 * 1.1 + (mech - .5) * 1.5 - .12) * mix(.80, .62, pata) * mix(1., .52, cab) * mix(.72, 1., lomo); raya = max(raya, smoothstep(.040, .018, abs(q.x) / a * (1. + cola) + g2 * .01) * mix(step(a * .70, q.y), smoothstep(-.1, .5, n.y * .5 - n.z), cola) * (1. - cab) * .85);
     vec3 b = mix(vec3(.335, .245, .165), vec3(.225, .165, .115), lomo) * (.86 + .28 * mech); b = mix(b, vec3(.030, .023, .019), raya * .86); float vien = smoothstep(a * .50, a * .36, q.y + g2 * a * .05) * (1. - pata * .55) * (1. - cab); b = mix(b, vec3(.50, .41, .31), vien * .60);
     vec3 nz = (q - uNariz.xyz) / a; float hoc = smoothstep(.085, .045, length(vec3(nz.x * 1.0, nz.y + .040, nz.z + .010))); b = mix(b, vec3(.70, .65, .58), hoc * .90); b = mix(b, vec3(.62, .53, .43), smoothstep(-.10, -.16, r.y - r.z * .3) * cab * .7); return b;
   }
@@ -196,7 +191,7 @@ void main(){
     vec4 hf = hebrasG(q, f, 5.6, clamp(pix * 1.8, .0052, .0125)), hg = hebrasG(q + 3.1, f, 1.9, clamp(pix * 5., .0155, .034)); float fino = hf.x, grueso = hg.x; if (uLado > .5) f.x = -f.x;
     float t = clamp(vA.x + (fino - .5) * .9 * step(.02, vA.x) * step(vA.x, .98), 0., 1.); t = smoothstep(.25, .75, t); float h = fino * .75 + grueso * .5; fil = fino;
     vec3 rojo = alb * (.84 + .32 * az); vec3 a = mix(rojo * .55, rojo * 1.32 + vec3(.022, .016, .014), smoothstep(.36, .66, h * .8)); a = mix(a, vec3(.60, .38, .32), smoothstep(.58, .74, fino) * .26); 
-    bool gris = vTipo > 1.5; vec3 ten = (vTipo > .5 ? vCol.rgb : vec3(.70, .64, .53)) * (gris ? .92 + .12 * fino : .74 + .5 * fino); alb = mix(a, ten, t); // ligaments and discs have their own colour; cartilage is smooth alb = mix(alb, vec3(.70, .50, .40), (1. - vA.y) * (1. - vA.y) * .10);
+    bool gris = vTipo > 1.5; vec3 ten = (vTipo > .5 ? vCol.rgb : vec3(.70, .64, .53)) * (gris ? .92 + .12 * fino : .74 + .5 * fino); alb = mix(a, ten, t); alb = mix(alb, vec3(.70, .50, .40), (1. - vA.y) * (1. - vA.y) * .10);   // ligaments and discs have their own colour; cartilage is smooth
     N = bulto(N, hf.yzw * 4.2 + hg.yzw * .95, mix(.030, gris ? .004 : .016, t) * smoothstep(.0095, .0022, pix) * clamp(pix / .0032, .24, 1.)); rug = mix(.40, gris ? .24 : .30, t) + .12 * grueso; f0 = .045; sss = vec3(.5 * (1. - t)); moj = 1.05; }
   #endif
   #ifdef ORGANO
@@ -224,8 +219,20 @@ void main(){
       if (ojo) discard;
       #endif
       if (ojo && uEstilo == 1) discard;
-      float parpado = smoothstep(1.55, 1.05, length(vec2(al, ar))) * step(0., e.z); vec3 nm = normalize(uLado > .5 ? vN * vec3(-1., 1., 1.) : vN); vec3 dir = peine(vP, nm, uAlto, uOjoC.xyz);
-      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10); vec3 b = manto(vP, mech); b = mix(b, vTipo > 1.5 ? vCol.rgb : uEspecie == 1 ? vec3(.47, .33, .27) : vec3(.42, .27, .20), smoothstep(.25, 1., vA.x) * .8); b = mix(b, vec3(.018, .014, .012), parpado * .9);
+      float parpado = smoothstep(1.55, 1.05, length(vec2(al, ar))) * step(0., e.z); vec3 nm = normalize(uLado > .5 ? vN * vec3(-1., 1., 1.) : vN); vec3 dir = normalize((uLado > .5 ? vF * vec3(-1., 1., 1.) : vF) + 1e-4);
+      vec3 vq = vP;
+      #ifdef PELAJE
+      if (parpado > .5 || vTipo > 1.5) discard;                                    // no hair on the lids, nor on vulva and anus
+      // tufts as wide as the step from shell to shell, so that the shells join into strands: finer where the hair is short. Seen along the skin they stay apart: what counts is the narrow side of the pixel
+      vec3 qp = SESGO * vP / uEsc; float lx = length(dFdx(qp)), ly = length(dFdy(qp)), lm = min(lx, ly) * pow(min(max(lx, ly) / max(min(lx, ly), 1e-7), 16.), .3);
+      float oc = clamp(-log2(max(vCorto, .1)), 0., 2.3), oct = fract(oc), fb = .357 * uEsc / uLargo * pow(uCapas / 18., .6), fq = fb * exp2(floor(oc)), vFino = smoothstep(.50, .22, vCorto), celda = .03125 / fb * exp2(-oc);
+      float s1 = mix(pelusa(qp * fq, lm * fq), pelusa(qp * fq * 2., lm * fq * 2.), oct), s2 = mix(pelusa(qp * fq * 1.75, lm * fq * 1.75), pelusa(qp * fq * 3.5, lm * fq * 3.5), oct), cerca = smoothstep(.30, .10, lm / celda);
+      float den = .5 + (s1 * .6 + s2 * .4 - .5) * mix(1., 1.5, max(vFino, 2. * oct * (1. - oct))), um = mix(.30, mix(.66, .78, vFino), pow(vH, .8)); if (cerca > .01) den += (pelusa(qp * fq * 7.1, lm * fq * 7.1) - .5) * .34 * cerca;      // from close by, single strands
+      den = mix(.5 + .10 * (.5 - vH), den, mix(.55, 1., smoothstep(1.5, .46, lm * 1.41 / celda))); cob = clamp((den - um) / max(fwidth(den), .02) + .5, 0., 1.); if (cob < .12) discard;
+      vq += dir * (s1 - .5) * .05 * min(vCorto, 1.) * uEsc;                         // each tuft has the colour of its own root: the edges of the stripes interlock
+      #endif
+      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10);
+      vec3 b = manto(vq, nm, mech); b = mix(b, vTipo > 1.5 ? vCol.rgb : uEspecie == 1 ? vec3(.47, .33, .27) : vec3(.42, .27, .20), smoothstep(.25, 1., vA.x) * .8); b = mix(b, vec3(.018, .014, .012), parpado * .9);
       bool oreja = vId - (uLado > .5 ? 1024. : 0.) < uBase + .5; if (oreja) { b = uEspecie == 1 ? mix(vec3(.23, .165, .115), vec3(.50, .30, .24), smoothstep(.15, .6, nm.z)) : mix(vec3(.075, .048, .033), vec3(.30, .19, .13), smoothstep(.15, .6, nm.z)); ao *= mix(1., .62, smoothstep(.0, .6, nm.z)); }
       { vec2 a = vP.yz - uBoca.xy, c = uBoca.zw - uBoca.xy; float t = dot(a, c) / dot(c, c), d = abs(a.x * c.y - a.y * c.x) / length(c); float u = uNariz.w, w = u * mix(.17, .07, clamp(t, 0., 1.)); float lab = smoothstep(w * 1.7, w * .5, d) * smoothstep(1.04, .97, t) * step(-.6, t); float fil_ = smoothstep(u * .13, u * .05, abs(vP.x)) * step(0., dot(a, vec2(-c.y, c.x)) * sign(c.x + 1e-5) * 0. + 1.) * smoothstep(u * 2.0, u * 1.5, length(vP - uNariz.xyz)) * step(vP.y, uNariz.y); b = mix(b, vec3(.030, .018, .016), max(lab, fil_) * .93); ao *= 1. - .5 * lab; }
       if (ojo) {                                                                   // the eyeball behind the lids, found along the line of sight
@@ -234,13 +241,17 @@ void main(){
         else { alb = vec3(.05, .028, .024); rug = .3; }
       } else {
       #ifdef PELAJE
-      float s1 = ruido(vP / uEsc * 3.6), s2 = ruido(vP / uEsc * 6.3 + .37), den = s1 * .6 + s2 * .4; float um = mix(.30, .66, pow(vH, .8)); float pxl = length(fwidth(vP)) / uEsc; float nit = smoothstep(.013, .004, pxl); float a = smoothstep(um - .03, um + .05, mix(.5 + .10 * (.5 - vH), den, mix(.55, 1., nit))); if (a < .3 || parpado > .5) discard;
       alb = b * mix(.40, 1.14, vH) * (.84 + .32 * s2) * (.86 + .28 * mech); N = normalize(N + (s1 - .5) * .5); rug = .62; f0 = .0; moj = 0.; sss = vec3(0.);
       vec3 T = normalize(vPelo), H1 = normalize(uL1 + V), H3 = normalize(uL3 + V); float k1 = dot(T, H1), k3 = dot(T, H3); emi += (alb * 1.6 + .02) * (pow(max(1. - k1 * k1, 0.), 24.) * .34 * max(dot(vN, uL1) + .25, 0.) + pow(max(1. - k3 * k3, 0.), 14.) * .30 * max(dot(vN, uL3) + .3, 0.)) * vH * ao;
       #else
       float pelo = hebras(vP / uEsc, dir, 3.4, .016); fil = pelo; alb = b * (.55 + .5 * pelo); rug = .7; f0 = .02; moj = .5; sss = vec3(0.);
+      if (vTipo > 1.5) { vec4 g1 = ruidoG(vP / uEsc * 14.), g2 = ruidoG(vP / uEsc * 41.); alb = vCol.rgb * (.80 + .22 * g1.x + .14 * g2.x) * mix(.72, 1., vA.y); N = normalize(N - (g1.yzw - dot(g1.yzw, N) * N) * .018); rug = .40; f0 = .035; moj = .9; }     // bare, a little moist
       #endif
       }
+    } else if (vTipo < -1.5) {                                                     // pads: rough with small cones in the dog, smooth in the cat
+      float k = uEspecie == 1 ? .30 : 1.; vec4 o1 = ruidoG(p * 2.2), o2 = ruidoG(p * 6.5 + .4); N = bulto(N, o1.yzw * 2.2 * (.5 + .5 * k) + o2.yzw * 6.5 * k, .0062 * smoothstep(.010, .0025, pix)); alb *= .78 + .30 * o1.x + .22 * k * (o2.x - .5); rug = mix(.40, .58, k); f0 = .035; moj = .7;
+    } else if (vTipo < -.5) {                                                      // claws: fine ridges along the horn; the quick shines through where it is pale
+      vec3 nm = normalize(uLado > .5 ? vN * vec3(-1., 1., 1.) : vN), d = vec3(0., -.72, .69); d = normalize(d - dot(d, nm) * nm); float r1 = hebras(p, d, 5., .06); alb = mix(alb, vec3(.62, .27, .22), vA.x * (uEspecie == 1 ? .30 : .06)) * (.80 + .40 * r1); rug = .24 + .16 * r1; f0 = .05; moj = 1.1; if (uEspecie == 1) sss = vec3(.35);
     } else { vec4 o1 = ruidoG(p * 1.9), o2 = ruidoG(p * 3.4); float n2 = o2.x; N = bulto(N, o1.yzw * 1.9 + o2.yzw * 3.4, .008 * smoothstep(.012, .003, pix)); alb *= .7 + .5 * n2; rug = .36; moj = 1.1; }
   }
   #endif
@@ -278,6 +289,9 @@ void main(){
     c += emi + uAcento * (vEst.y * (.03 + .80 * fr) + vEst.z * (.05 + .30 * fr));
     c *= mix(1., .30, vEst.w); float g = dot(c, vec3(.3, .6, .1)); c = mix(c, vec3(g) * vec3(.86, 1., .96), vEst.w * .55);
     sal = vec4(tono(c), vEst.x);
+    #ifdef PELAJE
+    sal.a *= cob;
+    #endif
     if (vEst.x < .995) { float al = vEst.x + (1. - vEst.x) * fr * .8 * smoothstep(0., .12, vEst.x); sal.a = clamp(al, 0., 1.); }
   } else {                                                                                        // hologram
     vec3 tono_ = vCol.rgb / max(max(vCol.r, vCol.g), max(vCol.b, .05)); tono_ = mix(tono_, tono_ * tono_, .6); vec3 base = mix(uTinte, tono_, .80) * 1.05; 

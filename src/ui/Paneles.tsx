@@ -205,7 +205,7 @@ function PanelComparar() {
     enPuesto(() => {
       if (cual.value !== k) return;
       mostrarJuntas(d.ids, d.t);
-      requestAnimationFrame(() => { if (d.ids.length > 6) irVista('izquierda'); else centrar(d.ids, 'i', d.ids.length === 1 ? 1.9 : 1.6); });
+      requestAnimationFrame(() => { const foco = d.foco ?? d.ids; if (foco.length > 6) irVista('izquierda'); else centrar(foco, 'i', foco.length === 1 ? 1.9 : 1.6); });
     });
   };
   return (

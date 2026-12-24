@@ -23,6 +23,7 @@ def budget(sys_, n, nf):
         if n[:5] == 'ossa_': return 130 * nf // 220                                          # sesamoids of the paws
         if n in ('mt1', 'os_sesamoideum_popliteum', 'os_sesamoideum_carpi'): return 220
         if n[:2] in ('mc', 'mt'): return 520
+        if n[:2] in ('fd', 'hd', 'fm', 'hm'): return 460
         return 300
     if n.startswith(('gl_mammaria', 'disci', 'nuclei', 'lig_longi', 'lig_supraspinale', 'lig_inter')): return nf
     if sys_ == 'musculo': return int(nf * .60) if nf > 1700 else max(500, int(nf * .52))
@@ -162,7 +163,7 @@ def build(sp):
     from small_bones import knee_bones, paw_bones, clavicle, ossicles; knee_bones(B, mm, sp); B.update(paw_bones(B, mm, sp))
     from spine import spine; SP, _ = spine(B, mm); teat = S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
-    pad = S['tori_digitales'][0]; zf = pad[:, 2] > pad[:, 2].mean(); a, h = pad[zf], pad[~zf]; pa, ph = a[np.argsort(a[:, 1])[:20]].mean(0), h[np.argsort(h[:, 1])[:20]].mean(0); ang = np.degrees(np.arctan2(pa[1] - ph[1], pa[2] - ph[2])); R_ = rot([1, 0, 0], ang); g = min((pa @ R_.T)[1], (ph @ R_.T)[1]); mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
+    from feet import Feet, level; u_ = mm if mm < 1 else 1.8; R_, g = level(lambda n: np.asarray(B[n][0], float) / u_, sp); g *= u_; mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
     from throat import throat, OLD; from face import face, OLD as FACE; skip = (DOGONLY if cat else CATONLY) | set(OLD) | set(FACE); mus = {}; O = {n: q for n, q in O.items() if n not in OLD}         # throat and face are made as sets, further down
     for n, (v, f) in list(M.items()) + list(er.items()):
         if n != 'erector_spinae' and n not in skip: mus[n] = (v, f, None, None, None, None)
@@ -173,7 +174,7 @@ def build(sp):
     for n, d in SP.items(): mus[n] = (d['v'], d['f'], d['fib'], d['ten'], d['o'], d['i'])
     from body import Body; from calf import calf; from thigh import quadriceps, chest; BD = Body(B, mm); calf(mus, BD, B, mm, sp); mus.update(quadriceps(mus, BD, B, mm, sp))
     if not cat: mus.update(chest(mus, M['pectoantebrachialis'], mm if mm < 1 else 1.8))
-    miss = [n for n in mus if n not in T]; print(sp, 'level', round(ang, 2), 'muscles', len(mus), 'without text', miss)
+    miss = [n for n in mus if n not in T]; print(sp, 'level', round(float(np.degrees(np.arctan2(R_[2, 1], R_[1, 1]))), 2), 'muscles', len(mus), 'without text', miss)
     from skull_fit import Fit, replaced, old_name; HD = Fit(sp, NV, eye); BR = HD.h.brain; SH['BO'] = Bones(B, mm); names = lambda n, i, all_: list(dict.fromkeys(old_name(x.lstrip('~')) for x in T[n][i].split() if all_ or x[0] != '~')); jobs = [(n, *q, names(n, 10, 1), names(n, 11, 1), names(n, 10, 0), names(n, 11, 0)) for n, q in mus.items()]; jobs.sort(key=lambda j: -len(j[2]))
     with ProcessPoolExecutor(4) as ex: F_ = {r[0]: r[1:] for r in ex.map(muscle_fields, jobs)}
     # ---- the real skull, and all that is soft around it ---------------------------------------------------------------------
@@ -223,7 +224,8 @@ def build(sp):
     from mantle import mantle, epitrochlear
     if cat: q, hold['epitrochleoanconeus'], say = epitrochlear(Q, NV, VS, mm); Q.append(q); print(sp, 'over the ulnar nerve; the others gave way', say)
     new, more = mantle(Q, NV, VS, mm, sp, T); Q += new; hold |= more; print(sp, 'in the skin', {q['id']: len(q['f']) for q in new}, 'laid again', lift(Q, mm, (-1,)), round(time.time() - t0, 1), 's')
-    from wrap import wrap, outlets, cover; hide_ = wrap(Q, NV, VS, mm, sp); print(sp, 'scrotum, prepuce, vulva and anus', outlets(Q, NV, VS, hide_, mm if mm < 1 else 1.8, sp), round(time.time() - t0, 1), 's')
+    paws = Feet(Q, NV, VS, u_, sp, (R_, g / u_)); print(sp, 'claws and pads', paws.told, round(time.time() - t0, 1), 's')
+    from wrap import wrap, outlets, cover, thin; hide_ = wrap(Q, NV, VS, mm, sp, paws); print(sp, 'scrotum, prepuce, vulva and anus', outlets(Q, NV, VS, hide_, mm if mm < 1 else 1.8, sp), round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
@@ -244,9 +246,10 @@ def build(sp):
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
     from rest import bones, flow, off_gut; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'vessels led out of the gut', off_gut(Q, VS, mm), 'and joined again', graft(Q, NV, VS, mm))
     from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm, sp))
-    k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', cover(Q, NV, VS, mm, sp, hide_))
+    k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', cover(Q, NV, VS, mm, sp, hide_)); k['flag'] = np.maximum(thin(Q, k['v'] / u_, u_), paws.bare(k['v'] / u_))                # of the skin: 1 where the hair is thin
     if teat is not None:
-        q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(np.exp(-(d / 6.)**2), .62 * low)     # of the skin: 1 where the hair is thin
+        q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(k['flag'], np.maximum(np.exp(-(d / 6.)**2), .62 * low))
+    from hair import lie; print(sp, 'how the hair lies; whorls', lie(Q, u_, R_))
     return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus} | hold, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])
 def papillae(skin, teat, mm):
     """the teats stand on the finished skin"""

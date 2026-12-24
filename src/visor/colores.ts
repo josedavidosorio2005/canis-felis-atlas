@@ -15,7 +15,7 @@ const ORGANOS: Record<string, [string, number, number?]> = {
 const vaso = (id: string) => (id === 'ductus_thoracicus' ? '#e3e2bd' : /^(v?v_|vena_cava|vena_portae$|sinus_durae|plexus_vert)/.test(id) ? (/^(vena_portae|v_lienalis|v_mesenterica_)/.test(id) ? '#5a4fa6' : id.startsWith('vena_cava') ? '#3c5a9e' : '#3560b4') : /^(truncus_pulmonalis|aa_pulmonales)$/.test(id) ? '#4d6fae' : id === 'venae_pulmonales' ? '#b5463c' : id.startsWith('aorta') ? '#c0322a' : '#cf2a20');
 /** cartilages of the ear: they lie among its muscles, but look like what they are */
 export const CARTILAGO = /^(cartilago_au|cartilago_an|scutulum)/;
-export function colorDe(id: string, s: Sistema, k = 0): { c: Color; rug: number; tipo: number } {
+export function colorDe(id: string, s: Sistema, k = 0, gato = false): { c: Color; rug: number; tipo: number } {
   let hex = '#e9dcc0', rug = 0.6, tipo = 0;
   if (s === 'hueso') { if (/^d[ul]_/.test(id)) { hex = '#f3ecd9'; tipo = 1; } else if (/^cc\d/.test(id)) { hex = '#d9d8c8'; tipo = 2; } }
   else if (s === 'musculo') {
@@ -23,7 +23,7 @@ export function colorDe(id: string, s: Sistema, k = 0): { c: Color; rug: number;
   } else if (s === 'organo') {
     if (id.startsWith('pulmo_')) { hex = '#d99a97'; rug = 0.4; tipo = 1; } else if (id.startsWith('ln_')) { hex = '#b9a06f'; rug = 0.4; } else if (id.startsWith('gl_') && !ORGANOS[id]) { hex = '#d3a184'; rug = 0.42; tipo = 5; } else { const o = ORGANOS[id]; if (o) [hex, rug, tipo] = [o[0], o[1], o[2] ?? 0]; }
   } else if (s === 'encefalo') hex = /^(lobus|bulbus)/.test(id) ? '#dcaea0' : id === 'cerebellum' ? '#d5a294' : id === 'hypophysis' ? '#d98f62' : '#e2c3ac';
-  else if (s === 'piel') { if (/^(cutis|auricula|praeputium|scrotum)$/.test(id)) tipo = 1; else if (id === 'vulva' || id === 'anus') { tipo = 2; hex = id === 'anus' ? '#8f5a4d' : '#a0685a'; } else hex = id === 'planum_nasale' ? '#2a1e1c' : id === 'papilla_mammaria' ? '#a8705f' : '#3a2d29'; }
+  else if (s === 'piel') { if (/^(cutis|auricula|praeputium|scrotum)$/.test(id)) tipo = 1; else if (id === 'vulva' || id === 'anus') { tipo = 2; hex = id === 'anus' ? '#85584c' : '#96695c'; } else if (id === 'ungues') { tipo = -1; hex = gato ? '#d8c6ae' : '#2f2621'; rug = 0.3; } else if (/^tor(i|us)_/.test(id)) { tipo = -2; hex = gato ? '#5d4640' : '#382d2a'; } else hex = id === 'planum_nasale' ? '#2a1e1c' : id === 'papilla_mammaria' ? '#a8705f' : '#3a2d29'; }
   else if (s === 'nervio') { hex = id.startsWith('ggl_') ? '#e0a83c' : id === 'medulla_spinalis' ? '#ecd9a4' : '#efcf55'; rug = 0.36; }
   else if (s === 'vaso' || s === 'tronco') { hex = vaso(id); rug = 0.3; }
   return { c: new Color(hex), rug, tipo };
