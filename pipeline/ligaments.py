@@ -3,7 +3,7 @@
 All numbers are millimetres of cat, or 1.8 mm of dog."""
 from common import *
 from scipy import ndimage as ndi
-from axial import A, unit, smooth
+from axial import A, unit, smooth, refine, ring
 from deep import curve
 from trimesh.ray.ray_pyembree import RayMeshIntersector as Ray
 VIEW = dict(la=(0, -1, (1, 2)), me=(0, 1, (1, 2)), cr=(2, -1, (0, 1)), ca=(2, 1, (0, 1)), do=(1, -1, (0, 2)), ve=(1, 1, (0, 2)))              # axis of the look, its sense, the two coordinates that are read
@@ -132,7 +132,7 @@ retinaculum_extensorum_tarsi .24 1 +extensor_digitorum_longus : tars_4 cr 36 -89
 ''')
 def bands(S, table, sp):
     """the bands of a table -> {id: [(plate, mid-surface, half thickness, layer, words), ...]} and the places where they hold"""
-    out, hold = {}, {}
+    out, hold, under = {}, {}, {}
     for id, h, capa, more, less, words, rows in read(table[sp]):
         full = rows[:1]                                                      # between two rows of one look that pass over something the band looks more often
         for r, q in zip(rows[:-1], rows[1:]):
@@ -145,6 +145,7 @@ def bands(S, table, sp):
             fix = np.concatenate([S.hit(n, *q[:-1], q[-1], id) for n, *q in rows if n not in ('over', 'at') and ',' not in n]); lo, hi = fix.min(0) - 7, fix.max(0) + 7
             near = [n for n, q in S.by.items() if q['sys'] == 'musculo' and q['capa'] >= 1 and not n.startswith(LIGA) and ((q['v'] > lo) & (q['v'] < hi)).all(1).any()]
         parts = near if near is not None else [n for n in more if n in S.by]
+        under.setdefault(id, set()).update(n for n in parts if not n.startswith(LIGA))
         for n, *q in rows:
             p = q[-1][:1] + (q[-1][1:] - q[-1][:1]) * t
             if n == 'at': X.append(p); continue
@@ -163,7 +164,7 @@ def bands(S, table, sp):
         else: q, mid = sheet_(P, h, G)
         out.setdefault(id, []).append((q, mid, capa, words)); ends = [np.c_[X[:, k], np.full(m, .5 * w0 / m + .3)][[0, m // 2, m - 1]] for k in (0, -1)]; a, b = hold.setdefault(id, ([], [])); a.append(ends[0]); b.append(ends[1])
         if '+' + id in table[sp]: S.by[id] = dict(join([x[0] for x in out[id]]), sys='musculo', id=id, capa=capa)
-    return out, hold
+    return out, hold, under
 # ---- the pelvis and the nape ----------------------------------------------------------------------------------------------------------------------------
 TRUNK = dict(perro='''
 ligg_sacroiliaca_dorsalia .36 3 : coxae do 10.2 -104 10 -111 | sacrum do 6.5 -108 6.5 -114
@@ -204,17 +205,25 @@ def digits(S, sp, kind, h=.2):
     return out, {n: ([np.c_[x[1][0][:1], x[1][2][:1] + .1] for x in v], [np.c_[x[1][0][-1:], x[1][2][-1:] + .1] for x in v]) for n, v in out.items()}
 def S_near(S, n, p): return trimesh.proximity.closest_point(trimesh.Trimesh(S.by[n]['v'], S.by[n]['f'], process=False), np.atleast_2d(p))[0][0]
 def rings(S, sp, kind):
-    """the annular ligaments: over the flexor tendons at the joint of the metapodial and at the first phalanx"""
-    from limbs import Shaft; from paws import Paw
-    hand = kind == 'manus'; p = Paw(S.by, Shaft(S.by['radius' if hand else 'tibia']), kind); a, b, c, d = p.pre; out = []; T = ['flexor_digitorum_superficialis', 'flexor_digitorum_profundus'] if hand else ['flexor_digitorum_superficialis_pedis', 'flexor_digitorum_lateralis_pedis', 'flexor_digitorum_medialis_pedis']; T = [t for t in T if t in S.by]; bones = [n for n in S.bones if n[:2] in p.pre and n[2:].isdigit() or n.startswith('ossa_sesamoidea_' + kind)]
+    """the annular ligaments: over the flexor tendons at the joint of the metapodial, from one sesamoid to the other, and at the first phalanx. Each one is a string drawn tight round the section of the bone and its tendons"""
+    from scipy.spatial import ConvexHull; from limbs import Shaft; from paws import Paw
+    hand = kind == 'manus'; p = Paw(S.by, Shaft(S.by['radius' if hand else 'tibia']), kind); a, b, *_ = p.pre; out = []; T = [t for t in (('flexor_digitorum_superficialis', 'flexor_digitorum_profundus') if hand else ('flexor_digitorum_superficialis_pedis', 'flexor_digitorum_lateralis_pedis', 'flexor_digitorum_medialis_pedis')) if t in S.by]
+    from scipy import sparse; q = S.by['ossa_sesamoidea_' + kind]; f = q['f']; k = len(q['v']); lab = sparse.csgraph.connected_components(sparse.coo_matrix((np.ones(2 * len(f)), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (k, k)), directed=False)[1]; first = np.unique(lab, return_index=True)[1]; ses = np.array([(q['v'][lab == lab[e]].min(0) + q['v'][lab == lab[e]].max(0)) / 2 for e in np.sort(first)])[-8:]      # two for every digit from the second on, in their order
+    th = np.linspace(-14, 194, 23) * np.pi / 180
+    rows = {i: np.concatenate([along(np.array([p.ax[f'{a}{i}'][0], p.ax[f'{a}{i}'][1], p.ax[f'{b}{i}'][0], p.ax[f'{b}{i}'][1]]), 60)]) for i in range(2, 6)}; line = cKDTree(np.concatenate(list(rows.values()))); of = np.repeat(list(rows), 60)      # which digit a place belongs to
     for i in range(2, 6):
-        p0, p1, D, X = p.ax[f'{b}{i}']; A_ = unit(p1 - p0); L = np.linalg.norm(p1 - p0); q0, q1, D0, X0 = p.ax[f'{a}{i}']
-        for o, ax, dr, x, w, r in ((q1 - .3 * unit(q1 - q0), unit(q1 - q0), D0, X0, .9, 2.6), (p0 + .5 * (p1 - p0), A_, D, X, .8, 2.2)):
-            m = 5; W = np.linspace(-w, w, m); th = np.linspace(8, 172, 15) * np.pi / 180; ray = np.stack([np.cos(t) * x - np.sin(t) * dr for t in th]); C = o[None] + W[:, None] * ax; P = C[:, None] + ray[None] * 7.; near = [n for n in [*T, *bones] if n in S.by]; G = Ground([(S.by[n]['v'], S.by[n]['f']) for n in near], o - 8, o + 8, 40); own = Ground([(S.by[n]['v'], S.by[n]['f']) for n in bones if n[2:] == str(i) or n.startswith('ossa')], o - 6, o + 6, 40)
-            d = np.full(P.shape[:2], np.nan)                                 # from outside towards the axis until something of this digit is met
-            for k in range(len(th)):
-                q = C[:, None] + ray[k] * np.linspace(5., .4, 47)[None, :, None]; h = G(q.reshape(-1, 3))[0].reshape(m, -1) < 0; j = h.argmax(1); d[:, k] = np.where(h.any(1), np.linspace(5., .4, 47)[j], .8)
-            d = np.minimum(d, r + .8); P = C[:, None] + ray[None] * d[..., None]; P[:, 0], P[:, -1] = (S_side(S, f'{a if r > 2.4 else b}{i}', P[:, k]) for k in (0, -1)); P = tight(P, G, .16, n=17, rounds=160, step=.4); q, mid = sheet_(P, .12, G); out.append((q, mid, 3, ('fine',)))
+        p0, p1, D, X = p.ax[f'{b}{i}']; q0, q1, D0, X0 = p.ax[f'{a}{i}']; A1, A0 = unit(p1 - p0), unit(q1 - q0); near = ses[2 * i - 4:2 * i - 2]; A2 = unit(A0 + A1); X2 = unit(near[1] - near[0]); X2 = X2 * np.sign(X2 @ X); X2 = unit(X2 - (X2 @ A2) * A2); D2 = np.cross(X2, A2); D2 = D2 * np.sign(D2 @ (q1 - near.mean(0)))
+        for o, ax, dr, x, w, bones in ((near.mean(0) + .3 * D2, A2, D2, X2, .8, ('ossa_sesamoidea_' + kind, f'{a}{i}', f'{b}{i}')), (p0 + .47 * (p1 - p0), A1, D, X, .85, (f'{b}{i}',))):
+            pts = []
+            for n in (*bones, *T):
+                v, f = S.by[n]['v'], S.by[n]['f']; k = (np.linalg.norm(v[f].mean(1) - o, axis=1) < 6.5)
+                if not k.any(): continue
+                t = v[f[k]]; m = int(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() * 45) + 50; z = sample(v, f[k], m, 1)[0]; z = z[of[line.query(z)[1]] == i] - o; z = np.c_[z @ x, z @ dr, z @ ax]; pts.append(z[(np.abs(z[:, 0]) < (2.5 if n in bones else 2.2)) & (z[:, 1] < (3. if len(bones) == 1 else 2.2) if n in bones else z[:, 1] < .4) & (z[:, 1] > -5.6)])
+            pts = np.concatenate(pts); W = np.linspace(-w, w, 5); r = []
+            for e in W:
+                q = np.r_[pts[np.abs(pts[:, 2] - e) < .3][:, :2], [[-.4, 0], [.4, 0], [0, .3], [0, -.3]]]; H = ConvexHull(q); r.append([(-H.equations[:, 2] / np.maximum(H.equations[:, :2] @ np.array([np.cos(t), -np.sin(t)]), 1e-6))[H.equations[:, :2] @ np.array([np.cos(t), -np.sin(t)]) > 1e-6].min() for t in th])
+            r = np.array(r); r = np.minimum(r, 1.25 * np.median(r, axis=0)); r = np.maximum(r, ndi.gaussian_filter1d(r, 1., axis=0, mode='nearest')); off = .15 - .22 * np.exp(-(np.minimum(np.arange(23), 22 - np.arange(23)) / 1.1)**2); r = ndi.gaussian_filter1d(r, .6, axis=1, mode='nearest') + off
+            P = o + W[:, None, None] * ax + r[..., None] * (np.cos(th)[:, None] * x - np.sin(th)[:, None] * dr); q, mid = sheet_(P, .11, out=(np.cos(th)[:, None] * x - np.sin(th)[:, None] * dr)[None]); out.append((q, mid, 3, ('free',)))                    # what it holds stays under it
     return out
 def S_side(S, n, p): return trimesh.proximity.closest_point(trimesh.Trimesh(S.by[n]['v'], S.by[n]['f'], process=False), p)[0]
 def flava(S, sp):
@@ -235,7 +244,7 @@ def flava(S, sp):
     return out
 def seam(S, n, box, view, most, extra, stand=.2, axis=None):
     """the plate between the two halves of a bone in the middle plane: its outline is where the bone comes near the plane"""
-    v, f = S.by[n]['v'], S.by[n]['f']; ray = Ray(trimesh.Trimesh(v, f, process=False), scale_to_box=False); y, z = np.arange(box[0], box[1], .25), np.arange(box[2], box[3], .25); Y, Z = np.meshgrid(y, z, indexing='ij'); o = np.stack([np.full(Y.size, -3.), Y.ravel(), Z.ravel()], 1); P, k, _ = ray.intersects_location(o, np.tile([1., 0, 0], (len(o), 1)), multiple_hits=False); d = np.full(Y.size, 9.); d[k] = P[:, 0]; d = d.reshape(Y.shape); near = ndi.binary_opening(d < most); lab, m = ndi.label(near); near = lab == 1 + np.argmax(ndi.sum(near, lab, range(1, m + 1))); q = np.stack([Y[near], Z[near]], 1); c = q.mean(0); T = np.linalg.svd(q - c, full_matrices=False)[2] if axis is None else np.array(axis); a, b = ((q - c) @ T.T).T; s = np.linspace(a.min(), a.max(), max(9, int(np.ptp(a) / .8))); lo = np.array([b[np.abs(a - x) < .5].min() for x in s]); hi = np.array([b[np.abs(a - x) < .5].max() for x in s]); lo, hi = ndi.gaussian_filter1d(lo, 1., mode='nearest') - stand, ndi.gaussian_filter1d(hi, 1., mode='nearest') + stand; s = s + np.linspace(-stand, stand, len(s)); t = np.linspace(0, 1, 11); W = lo[:, None] * (1 - t) + hi[:, None] * t; yz = c + s[:, None, None] * T[0] + W[..., None] * T[1]; X = np.concatenate([np.zeros((*W.shape, 1)), yz], -1); fill = ndi.distance_transform_edt(d >= most, return_distances=False, return_indices=True); d = ndi.gaussian_filter(d[tuple(fill)], 1.2); h = ndi.map_coordinates(d, [(yz[..., 0] - y[0]) / .25, (yz[..., 1] - z[0]) / .25], order=1, mode='nearest'); h = np.maximum(h, 0) + extra; q, mid = sheet_(X, h, out=np.array([1., 0, 0]), edge=.03, thin=(.5, .5), more=len(s)); return [(q, mid, 3, ('both', 'M'))]
+    v, f = S.by[n]['v'], S.by[n]['f']; ray = Ray(trimesh.Trimesh(v, f, process=False), scale_to_box=False); y, z = np.arange(box[0], box[1], .25), np.arange(box[2], box[3], .25); Y, Z = np.meshgrid(y, z, indexing='ij'); o = np.stack([np.full(Y.size, -3.), Y.ravel(), Z.ravel()], 1); P, k, _ = ray.intersects_location(o, np.tile([1., 0, 0], (len(o), 1)), multiple_hits=False); d = np.full(Y.size, 9.); d[k] = P[:, 0]; d = d.reshape(Y.shape); near = ndi.binary_opening(d < most); lab, m = ndi.label(near); near = lab == 1 + np.argmax(ndi.sum(near, lab, range(1, m + 1))); q = np.stack([Y[near], Z[near]], 1); c = q.mean(0); T = np.linalg.svd(q - c, full_matrices=False)[2] if axis is None else np.array(axis); a, b = ((q - c) @ T.T).T; s = np.linspace(a.min(), a.max(), max(9, int(np.ptp(a) / .8))); lo = np.array([b[np.abs(a - x) < .5].min() for x in s]); hi = np.array([b[np.abs(a - x) < .5].max() for x in s]); lo, hi = ndi.gaussian_filter1d(lo, 1., mode='nearest') - stand, ndi.gaussian_filter1d(hi, 1., mode='nearest') + stand; s = s + np.linspace(-stand, stand, len(s)); t = np.linspace(0, 1, 11); W = lo[:, None] * (1 - t) + hi[:, None] * t; yz = c + s[:, None, None] * T[0] + W[..., None] * T[1]; X = np.concatenate([np.zeros((*W.shape, 1)), yz], -1); fill = ndi.distance_transform_edt(d >= most, return_distances=False, return_indices=True); d = ndi.gaussian_filter(d[tuple(fill)], 1.2); h = ndi.map_coordinates(d, [(yz[..., 0] - y[0]) / .25, (yz[..., 1] - z[0]) / .25], order=1, mode='nearest'); h = np.maximum(h, 0) + extra; q, mid = sheet_(X, h, out=np.array([1., 0, 0]), edge=.03, thin=(.5, .5), more=len(s)); return [(q, mid, 3, ('free', 'M'))]
 def jaw(S, sp):
     """the disc of the jaw joint, a thin cap that rides on the condyle, and the ligament at its side"""
     v, f = S.by['mandibula']['v'], S.by['mandibula']['f']; box = dict(perro=(16.2, 28.6, 192.9, 198.1, 158.2), gato=(15.2, 24.6, 231.2, 238.4, 84.6))[sp]; ray = Ray(trimesh.Trimesh(v, f, process=False), scale_to_box=False); x = np.linspace(box[0], box[1], 11); X = []; m = 11; h = .3 if sp == 'perro' else .16
@@ -271,3 +280,51 @@ def special(S, sp):
     out |= nape(S, sp); out['ligg_flava'] = flava(S, sp); out['discus_temporomandibularis'] = jaw(S, sp)
     for n, a in SEAMS[sp].items(): out[n] = seam(S, *a)
     return out, hold
+# ---- all of them in the finished model --------------------------------------------------------------------------------------------------------------------
+def at_(q, P, far):
+    """places on the faces of a part near some points"""
+    t = q['v'][q['f']]; k = ((t.max(1) > P.min(0) - far) & (t.min(1) < P.max(0) + far)).all(1); t = t[k]; w = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [0, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1.]]); w = w / w.sum(1, keepdims=True); return np.concatenate([np.einsum('j,ijk->ik', x, t) for x in w]) if len(t) else np.full((1, 3), 1e4)
+def aside(q, plate, mid, words):
+    """a muscle gives way to a band: whatever lay in it or under it is laid over it, and the muscle is pressed together a little above"""
+    v = q['v']
+    if mid[1] is None:                                                       # a cord: the muscle opens round it
+        P, r = mid[0], float(np.max(mid[2])); R0 = r + .5
+        if ((v.max(0) < P.min(0) - R0) | (v.min(0) > P.max(0) + R0)).any(): return 0.
+        P = along(P, max(4, int(np.linalg.norm(np.diff(P, axis=0), axis=1).sum() / .15))); T = cKDTree(P)
+        if T.query(at_(q, P, R0))[0].min(initial=9.) > r + .05: return 0.
+        if r > .5: refine(q, 1.1, lambda m: T.query(m)[0] < R0); v = q['v']
+        d, i = T.query(v); m = d < R0; e = unit(v[m] - P[i[m]]); to = r + .05 + d[m] * (R0 - r - .05) / R0; v[m] = P[i[m]] + e * to[:, None]; return float((to - d[m]).max()) if m.any() else 0.
+    S, N, h = mid; far = 4 * (2 * h.max() + .1)
+    if ((v.max(0) < S.min(0) - far) | (v.min(0) > S.max(0) + far)).any(): return 0.
+    T = cKDTree(S); c = at_(q, S, far); d, i = T.query(c); w = c - S[i]; t = (w * N[i]).sum(1); e = np.linalg.norm(w - t[:, None] * N[i], axis=1)
+    if not ((e < .8) & ((np.abs(t) < h[i] + .02) if 'both' in words else ((t > -h[i] - .8) & (t < h[i] + .02)))).any(): return 0.      # it does not touch it
+    refine(q, .9, lambda m: T.query(m)[0] < 1.3); v = q['v']; k = np.flatnonzero(T.query(v)[0] < far + 1.4)
+    if not len(k): return 0.
+    d, i = T.query(v[k]); w = v[k] - S[i]; t = (w * N[i]).sum(1); e = np.linalg.norm(w - t[:, None] * N[i], axis=1); sg = 1.
+    if 'both' in words: near = (e < .7) & (np.abs(t) < 2.5); sg = -1. if near.any() and np.median(t[near]) < 0 else 1.
+    t = sg * t + h[i]; H = 2 * h[i] + .1; D = 4 * H; m = (t > -.8) & (t < D) & (e < 1.25); g = smooth(np.clip(1 - (e - .35) / .9, 0, 1)); to = np.where(m, H + np.maximum(t, 0) * (1 - H / D), t); d = np.zeros_like(v); d[k] = (sg * (to - t) * g)[:, None] * N[i]; J = ring(len(v), q['f']); e = d
+    for _ in range(4): e = .5 * e + .5 * (J @ e)                             # what lies beside it comes along a little, so that no fold is left at the border
+    v += np.where((np.linalg.norm(e, axis=1) > np.linalg.norm(d, axis=1))[:, None], e, d); return float(((to - t) * g).max())
+def ligaments(Q, mm, sp):
+    """makes them all on the finished muscles, which give way -> the new parts and where each one holds"""
+    u = mm if mm < 1 else 1.8; old = [q for q in Q if q['sys'] in ('hueso', 'musculo')]; L = [dict(q, v=np.asarray(q['v'], float) / u) for q in old]; by = {q['id']: q for q in L}; S = Set(by, sp); out, hold, under = {}, {}, {}
+    for T in (LIMBS, TRUNK, JAW): o, h, b = bands(S, T, sp); out |= o; hold |= h; under |= b
+    o, h = special(S, sp); out |= o; hold |= h; moved = {}
+    if 'lig_nuchae' in by: v = by['lig_nuchae']['v']; a = v.mean(0); d = np.linalg.svd(v - a, full_matrices=False)[2][0]; t = (v - a) @ d; k = np.linspace(t.min(), t.max(), 24); out['lig_nuchae'] = [(None, (np.array([v[np.argsort(np.abs(t - x))[:14]].mean(0) for x in k]), None, .85), 3, ('cord',))]
+    for q in L:
+        if q['sys'] != 'musculo' or q['id'].startswith(LIGA): continue
+        q['v'] = q['v'].copy(); q['f'] = np.asarray(q['f']); n0 = len(q['v']); v0 = q['v'].copy(); most = 0.
+        for n, l in out.items():
+            if q['id'] in under.get(n, ()): continue
+            for plate, mid, capa, words in l:
+                if 'free' not in words: most = max(most, aside(q, plate, mid, words))
+        if most > .02:
+            moved[q['id']] = round(most, 2); N = vnormals(q['v'], q['f']); k = np.ones(len(q['v']), bool); k[:n0] = np.linalg.norm(q['v'][:n0] - v0, axis=1) > 1e-4; ring_ = np.zeros(len(q['v']), bool); ring_[q['f'][k[q['f']].any(1)].ravel()] = True; q['n'] = np.where(ring_[:, None], N, q['n'])
+    for a, q in zip(old, L):
+        if q['id'] in moved: a.update({k: x for k, x in q.items() if k != 'v'}, v=q['v'] * u)
+    out.pop('lig_nuchae', None); new = [dict(join([x[0] for x in l]), sys='musculo', id=n, side='M' if any('M' in x[3] for x in l) else 'P', capa=l[0][2], zona=None) for n, l in out.items() if l]
+    for q in new: q['v'] = q['v'] * u
+    some = lambda e: np.concatenate(e)[np.unique(np.linspace(0, sum(map(len, e)) - 1, 12).astype(int))] * u; ends = {n: [[[float(x) for x in p] for p in some(e)] for e in h] for n, h in hold.items()}
+    for n, l in out.items():
+        if l and n not in ends: ends[n] = [[[float(x) for x in np.r_[l[j][1][0][k], .4] * u] for j in np.unique(np.linspace(0, len(l) - 1, min(len(l), 12)).astype(int))] for k in (0, -1)]
+    return new, ends, dict(parts=len(new), bands=sum(map(len, out.values())), moved=moved)

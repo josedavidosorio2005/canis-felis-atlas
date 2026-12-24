@@ -194,12 +194,13 @@ FACE = ('cor', 'aorta', 'truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales
 CHEST = ('oesophagus', 'trachea', 'pulmo')                                     # what the plexus and the great vessels of the forelimb pass
 CAVITY = ('colon', 'rectum', 'vagina', 'uterus', 'vesica_urinaria', 'prostata', 'penis', 'urethra_masculina', 'urethra_feminina', 'sinus_paranalis')       # the organs of the pelvis: one body, around which its nerves and vessels run
 NEAR = dict(hind=CAVITY, cauda=CAVITY, fore=CHEST); ONLY_HEAD = ('gl_', 'tonsilla', 'lingua', 'bulbus')      # what only the cords of the head have to pass
+BAND = ('lig_collaterale_', 'retinaculum_', 'fibrocartilago_', 'lig_plantare_', 'lig_accessorio')     # bands of the joints, over or under which the cords of a limb pass
 from croup import CAUDA                                                       # the cords of the tail, between its muscles
 def boxes(by, limb, cat):
     """the grids around a limb: the body coarse, the paw fine, and very fine the hole in the cat's humerus through which the brachial artery and the median nerve pass"""
     if limb == 'head':
         lo, hi = ([-3, 42, 178], [34, 122, 274]) if cat else ([-3, 104, 136], [38, 190, 268]); L = [q for q in by.values() if (q['v'].max(0) > lo).all() and (q['v'].min(0) < hi).all()]; return Fields([Box([q for q in L if q['sys'] != 'hueso' and not (q['sys'] == 'musculo' and (q['capa'] < 1 or q['id'].startswith(LIGA)))], [q for q in L if q['sys'] == 'hueso'], lo, hi, .3, True)])
-    soft = [q for q in by.values() if q['sys'] != 'hueso' and not q['id'].startswith(ONLY_HEAD) and not q['id'].startswith(LIGA) and not (q['sys'] == 'musculo' and q['capa'] < 1) and (q['sys'] == 'musculo' or limb == 'trunk' or q['id'].startswith(NEAR[limb]))]; hard = [q for q in by.values() if q['sys'] == 'hueso']; e = lambda n, k: by[n]['v'][:, k]
+    soft = [q for q in by.values() if q['sys'] != 'hueso' and not q['id'].startswith(ONLY_HEAD) and (not q['id'].startswith(LIGA) or (limb in ('hind', 'fore') and q['id'].startswith(BAND))) and not (q['sys'] == 'musculo' and q['capa'] < 1) and (q['sys'] == 'musculo' or limb == 'trunk' or q['id'].startswith(NEAR[limb]))]; hard = [q for q in by.values() if q['sys'] == 'hueso']; e = lambda n, k: by[n]['v'][:, k]
     if limb == 'trunk':
         z0, z1, zi = e('coxae', 2).min() - (56 if cat else 30), by['c1']['v'][:, 2].max() + 14, by['rib1']['v'][:, 2].max(); y0, y1 = e('st4', 1).min() - 12, by['t4']['v'][:, 1].max(); w = max(np.abs(e('rib9', 0)).max() + 9, 34)
         B = [([-w, y0, z0], [w, by['l4']['v'][:, 1].min() + 26, zi + 4], .6), ([-17, by['c7']['v'][:, 1].min() - 44, zi - 74], [17, y1 - 4, zi + 16], .36), ([-14, by['c7']['v'][:, 1].min() - 34, zi - 10], [34, by['c1']['v'][:, 1].max() + 14, z1], .5)]

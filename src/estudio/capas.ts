@@ -16,7 +16,7 @@ export const CAPAS: { id: Capa; n: string; color: string }[] = [
 ];
 
 export function capaDe(id: string, s: Sistema): Capa {
-  if (s === 'musculo') return /^(lig_|meniscus|disci|nuclei)/.test(id) ? 'ligamento' : 'musculo';
+  if (s === 'musculo') return /^(ligg?_|meniscus|disc(i|us)_|nuclei|retinaculum_|fibrocartilago_|membrana_|symphysis_)/.test(id) ? 'ligamento' : 'musculo';
   if (s === 'organo') return /^(ln_|tonsilla|gl_(?!adrenalis|bulbourethralis|mammaria))/.test(id) ? 'linfa' : 'organo';
   if (s === 'tronco') return 'vaso';
   if (id === 'ductus_thoracicus') return 'linfa';

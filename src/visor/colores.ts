@@ -19,7 +19,7 @@ export function colorDe(id: string, s: Sistema, k = 0): { c: Color; rug: number;
   let hex = '#e9dcc0', rug = 0.6, tipo = 0;
   if (s === 'hueso') { if (/^d[ul]_/.test(id)) { hex = '#f3ecd9'; tipo = 1; } else if (/^cc\d/.test(id)) { hex = '#d9d8c8'; tipo = 2; } }
   else if (s === 'musculo') {
-    if (id.startsWith('lig_')) { hex = '#e8e0cc'; tipo = 1; } else if (/^(meniscus|disci)/.test(id)) { hex = '#d6e0da'; tipo = 1; } else if (CARTILAGO.test(id)) { hex = '#ccd8d8'; tipo = 2; } else if (id.startsWith('nuclei')) { hex = '#9cc7bd'; tipo = 1; } else hex = k === 0 ? '#b27a68' : k === 1 ? '#9c4034' : k === 2 ? '#903a30' : '#82342c';
+    if (/^(ligg_flava|lig_nuchae)$/.test(id)) { hex = '#e6d08f'; tipo = 1; } else if (/^(ligg?_|retinaculum_|membrana_)/.test(id)) { hex = '#e8e0cc'; tipo = 1; } else if (/^(meniscus|disc(i|us)_|fibrocartilago_|symphysis_)/.test(id)) { hex = '#d6e0da'; tipo = 1; } else if (CARTILAGO.test(id)) { hex = '#ccd8d8'; tipo = 2; } else if (id.startsWith('nuclei')) { hex = '#9cc7bd'; tipo = 1; } else hex = k === 0 ? '#b27a68' : k === 1 ? '#9c4034' : k === 2 ? '#903a30' : '#82342c';
   } else if (s === 'organo') {
     if (id.startsWith('pulmo_')) { hex = '#d99a97'; rug = 0.4; tipo = 1; } else if (id.startsWith('ln_')) { hex = '#b9a06f'; rug = 0.4; } else if (id.startsWith('gl_') && !ORGANOS[id]) { hex = '#d3a184'; rug = 0.42; tipo = 5; } else { const o = ORGANOS[id]; if (o) [hex, rug, tipo] = [o[0], o[1], o[2] ?? 0]; }
   } else if (s === 'encefalo') hex = /^(lobus|bulbus)/.test(id) ? '#dcaea0' : id === 'cerebellum' ? '#d5a294' : id === 'hypophysis' ? '#d98f62' : '#e2c3ac';

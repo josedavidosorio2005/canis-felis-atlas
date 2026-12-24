@@ -114,7 +114,7 @@ def lift(Q, mm, layers=(2, 1, 0, -1)):
     for c in layers:
         under = [q for q in Q if q['sys'] == 'hueso' or (q['sys'] == 'musculo' and q['capa'] > c) or (c < 0 and q['sys'] == 'organo' and q['id'][:3] in ('gl_', 'ln_'))]; tr = np.concatenate([q['v'][skin(q)] for q in under] + [(q['v'][skin(q)] * mir)[:, ::-1] for q in under if q['side'] == 'P']); tn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12; sc = rtcs.EmbreeScene(); TriangleMesh(sc, tr.astype(np.float32))
         for q in Q:
-            if (c >= 0 and q['sys'] == 'musculo' and q['capa'] == c and not q['id'].startswith('lig_')) or (c < 0 and q['id'] == 'cutis'):
+            if (c >= 0 and q['sys'] == 'musculo' and q['capa'] == c and not q['id'].startswith(LIGA)) or (c < 0 and q['id'] == 'cutis'):
                 k = cover(q, mm if mm < 1 else 1.8, sc, tn, ring, outwards) if limb(q) else outside(q, mm, sc, tn, (6 if c > 1 else 9 if c > 0 else 12) * (1 if mm < 1 else 1.5));
                 if k: tot[q['id']] = k
     if layers[0] <= 0: return tot
@@ -203,15 +203,18 @@ def build(sp):
     new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more | own; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
     from belly import belly; alba, ends_ = belly(Q, mm, sp, True); Q.append(alba); hold[alba['id']] = ends_
     from croup import tail, outlet; hold |= tail(Q, mm, sp, T); hold |= outlet(Q, mm, sp, T, CT); print(sp, 'tail and outlet of the pelvis, without text', [q['id'] for q in Q if q['sys'] == 'musculo' and q['id'] not in T], round(time.time() - t0, 1), 's')
+    from small_bones import dens; from ligaments import ligaments; print(sp, 'tooth of the axis', dens(Q, sp, mm if mm < 1 else 1.8)); new, more, say = ligaments(Q, mm, sp); Q += new; hold |= more; print(sp, 'ligaments', say, 'without text', [q['id'] for q in new if q['id'] not in T], round(time.time() - t0, 1), 's')
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- nerves and vessels where they really run: on the muscles, through the bones, in the gaps between the muscles ---------
     from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
     VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm)
+    from cord import settle; print(sp, 'spinal cord in its canal', settle(Q, NV, VS, mm, sp)); from roots import roots; print(sp, 'roots of the spinal nerves', roots(Q, NV, mm, sp), round(time.time() - t0, 1), 's')
     from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
     if os.environ.get('ATLAS_BENCH'): save(dict(Q=Q, nerves=NV, vessels=VS, ganglia=GG, eye=eye, mm=mm), f'bank_{sp}.pkl')          # to try out the paths of the cords without the whole
     from ways import lay; print(sp, 'cords of the limbs', lay(Q, NV, VS, mm, sp, eye), round(time.time() - t0, 1), 's')
+    from small_bones import beside_dens; VS['plexus_vertebralis_internus'] = beside_dens(VS['plexus_vertebralis_internus'], sp, mm if mm < 1 else 1.8)
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])

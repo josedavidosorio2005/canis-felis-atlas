@@ -115,7 +115,7 @@ def specs(b):
     lw = np.linalg.norm(P('tibia', .02, 'la') - P('tibia', .02, 'me')) / u; ax = b.ax('tibia')[1]
     for nm, sg in (('meniscus_lateralis', 1), ('meniscus_medialis', -1)):
         c = ct + mm(sg * lw * .25, 0, -1.2) - ax * .5 * u; e2 = np.array([0, 0, 1.]) - ax[2] * ax; e2 /= np.linalg.norm(e2); e1 = np.cross(e2, ax); e1 *= np.sign(e1[0]) * sg; Z(nm, [c + u * (np.cos(np.radians(t)) * e1 * lw * .20 + np.sin(np.radians(t)) * e2 * lw * .23) for t in np.linspace(-150, 150, 11)], 1.15, tend=(.5, .5), r0=.75, r1=.75, asp=.75, up='do', n=26, k=10)
-    Z('lig_nuchae', [SP(7, 0) + mm(.9, -.5, 0), NK(4.5, .9, 14.5), b.E('c2', [0, .5, -1], box=dict(y=(.5, 1))) * [0, 1, 1] + mm(.9, 0, 0)], 1.3, tend=(.5, .5), r0=.8, r1=.8, asp=.7)
+    a, c = SP(7, 0) * [0, 1, 1] + mm(.66, -.4, 0), b.E('c2', [0, .5, -1], box=dict(y=(.5, 1))) * [0, 1, 1] + mm(.66, 0, 0); Z('lig_nuchae', [a + (c - a) * t for t in np.linspace(0, 1, 6)], 1.2, tend=(.5, .5), r0=.8, r1=.8, asp=.5, n=24)      # elastic, so always taut: a straight line from the spine of T1 to that of the axis
     return D
 
 def eye_muscles(b, eye):
