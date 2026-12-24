@@ -9,8 +9,14 @@ OVER_ = ('brachiocephalicus', 'omotransversarius', 'trapezius', 'latissimus_dors
 GROW.update(supraspinatus=(4., 0), infraspinatus=(3., .5), subscapularis=(6., 0), teres_major=(1.2, 3.), teres_minor=(.8, 3.5), coracobrachialis=(.5, 4.), deltoideus_acromialis=(.8, 2.), deltoideus_scapularis=(.8, 1.5), triceps_longum=(5., 0), triceps_laterale=(1.5, 1.), triceps_mediale=(3.5, 1.5), triceps_accessorium=(5.5, 1.), anconeus=(1.6, 3.), tensor_fasciae_antebrachii=(.5, 3.),
             brachialis=(1.6, 3.), biceps_brachii=(.8, 3.5), pectoralis_descendens=(.9, 3.4), pectoralis_transversus=(.9, 3.2), pectoralis_profundus=(2.5, 2.4), pectoantebrachialis=(.6, 3.6))
 # biceps: beside the humerus, on its middle side; the old body counts above and below these heights
-BICEPS = dict(perro=((68, 23), [(31.8, 71, 129.2, 1.3), (31.2, 66, 128.8, 1.6), (31.2, 58, 124.8, 2.5), (31.8, 50, 120.4, 3), (32.5, 42, 115.6, 3.2), (33.8, 34, 110.8, 3.3), (35.8, 26, 107.4, 3), (37.8, 19, 107.1, 2.4)]),
-              gato=((46, -9), [(27.6, 49, 160.3, 1.3), (27.4, 43, 159.6, 1.8), (26, 34, 156.2, 2.8), (25.6, 25, 150.4, 3.3), (24.6, 16, 142.8, 3.4), (24.4, 7, 135.8, 3.4), (25.4, -2, 131.2, 3.2), (26, -12, 128.2, 2.7)]))
+BICEPS = dict(perro=((999, 23), [(31.8, 65, 128, 1.2), (31.5, 61.5, 126.6, 1.8), (31.2, 58, 124.8, 2.5), (31.8, 50, 120.4, 3), (32.5, 42, 115.6, 3.2), (33.8, 34, 110.8, 3.3), (35.8, 26, 107.4, 3), (37.8, 19, 107.1, 2.4)]),
+              gato=((999, -9), [(27.1, 47.5, 158, 1.1), (26.9, 43, 157.5, 1.9), (26.2, 38, 156.6, 2.6), (25.9, 33, 155, 3), (25.6, 25, 150.4, 3.3), (24.6, 16, 142.8, 3.4), (24.4, 7, 135.8, 3.4), (25.4, -2, 131.2, 3.2), (26, -12, 128.2, 2.7)]))
+# its flat tendon of origin: from the tubercle over the glenoid cavity across the front of the head of the humerus into the groove between its tubercles: x, y, z; half width and half thickness, height where the belly begins
+ORIGIN = dict(perro=([(32, 79.8, 121.8), (32.1, 77.6, 124.2), (32.2, 75, 126.2), (32.3, 72.5, 128.3), (32.3, 70, 129.2), (32.2, 67, 129), (31.9, 63.5, 127.7), (31.5, 59, 125.4)], 2.1, 1.05, 63), gato=([(27.6, 59.3, 149.9), (27.5, 57.6, 152.8), (27.4, 55.4, 156.2), (27.3, 53, 158.8), (27.2, 51, 159), (27.2, 49, 158.6), (27.1, 46, 157.8), (26.9, 42.5, 157.4)], 1.6, .85, 46))
+class Up:
+    """a frame for share(): the level is the height"""
+    L = 90.
+    def where(s, p): return p[..., 1] / s.L, None, None
 # superficial pectoral muscles: they leave their old bodies at this x and run over the front of the biceps to the crest of the humerus: heights at the start and at the end, first and last bundle
 CREST = dict(perro=dict(cut=24.5, x=20.5, low=(70, 50), pectoralis_transversus=((66, 64), (42, 39)), pectoralis_descendens=((68, 52), (50, 31))),
              gato=dict(cut=20.5, x=16.5, pectoralis_transversus=((27, 31), (12, 6)), pectoralis_descendens=((38, 41), (30, 24))))
@@ -125,7 +131,7 @@ def arm(R, sp, say=False):
     """the rules of the shoulder and of the arm"""
     d, by, dog = R.d, R.by, sp == 'perro'; X, Y, Z = R.ax
     # free ways for vessels and nerves
-    for l in CANAL[sp]: q = np.array(l, float); b = Bundle([(q, 0, 0)]); lo, hi = np.maximum(((q[:, :3].min(0) - 3 - R.lo) / R.h).astype(int), 0), np.minimum(((q[:, :3].max(0) + 3 - R.lo) / R.h).astype(int) + 1, R.n); k = tuple(slice(*i) for i in zip(lo, hi)); g = np.stack(np.meshgrid(*[R.ax[i][k[i]] for i in range(3)], indexing='ij'), -1); R.G[k] = np.minimum(R.G[k], b.score(g.reshape(-1, 3), 6).reshape(g.shape[:3]))
+    for l in [*CANAL[sp], *R.strap]: q = np.array(l, float); b = Bundle([(q, 0, 0)]); lo, hi = np.maximum(((q[:, :3].min(0) - 3 - R.lo) / R.h).astype(int), 0), np.minimum(((q[:, :3].max(0) + 3 - R.lo) / R.h).astype(int) + 1, R.n); k = tuple(slice(*i) for i in zip(lo, hi)); g = np.stack(np.meshgrid(*[R.ax[i][k[i]] for i in range(3)], indexing='ij'), -1); R.G[k] = np.minimum(R.G[k], b.score(g.reshape(-1, 3), 6).reshape(g.shape[:3]))
     stack(R, sp, say)
     for n, b in R.more.items(): blend(R, n, R.part([], 3., b))
     # subscapularis: on the bone, with its own thickness
@@ -189,8 +195,9 @@ def upper(by, sp, h, do, clock, out, say=False):
     front = {}; girth = (1.1, .9, .7)
     for n in ('pectoralis_transversus', 'pectoralis_descendens'): front[n] = crest_(by, sp, core, n, .95, girth); extra.append(fine(front[n]))
     clock('superficial pectoral muscles')
+    from knee import band; P_, w_, h_, y_ = ORIGIN[sp]; strap = band(P_, [1, 0, 0], w_, h_, 1., n=34, k=14, flare=(.15, -.35)); strap['n'] = vnormals(strap['v'], strap['f']); c_ = curve(np.array(P_, float), 40); c_ = c_[c_[:, 1] > y_ + 2.]
     if 'sheets' in do:
-        rope = [dict(tube(curve(q[:, :3], 40), np.interp(np.linspace(0, 1, 40), np.linspace(0, 1, len(q)), q[:, 3])), side='M') for L in front.values() for q in L] + [dict(tube(curve(B[:, :3], 60), np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, len(B)), B[:, 3])), side='M')]
+        rope = [dict(strap, side='M')] + [dict(tube(curve(q[:, :3], 40), np.interp(np.linspace(0, 1, 40), np.linspace(0, 1, len(q)), q[:, 3])), side='M') for L in front.values() for q in L] + [dict(tube(curve(B[:, :3], 60), np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, len(B)), B[:, 3])), side='M')]
         lay(by, sp, [dict(by[n], side='M') for n in ('humerus', 'scapula', 'radius', 'ulna', 'supraspinatus', 'brachialis', 'clavicula') if n in by] + rope, say); clock('brachiocephalicus')
         thin(by, 'omotransversarius', 2.2, lambda p: smooth((np.interp(sp == 'perro', [0, 1], [172, 136]) - p[..., 2]) / 10)); gather(by, sp, say); clock('omotransversarius, latissimus')
     sub = under(by, sp, say) if 'sheets' in do else fore.sub; fore.sub = sub; clock('serratus')
@@ -204,7 +211,7 @@ def upper(by, sp, h, do, clock, out, say=False):
         R.more = {n: b for n, b in lines.items() if n != 'biceps_brachii'}
         trim = {n: (lambda p: p[..., 0] - cut) for n in front} | dict(biceps_brachii=lambda p: np.minimum(hi - p[..., 1], p[..., 1] - lo), pectoralis_profundus=lambda p: p[..., 0] - cut - 1.5, tensor_fasciae_antebrachii=lambda p: np.maximum(np.abs(p[..., 2] - np.interp(p[..., 1], fy, fz)) - fw, fy[0] + 2 - p[..., 1]))
         if low: trim['pectoralis_descendens'] = lambda p: np.maximum(p[..., 0] - cut, low[0] + (low[1] - low[0]) * p[..., 0] / CREST[sp]['x'] - p[..., 1])
-        R.trim = trim; share(R, arm, sp, by, clock, out, say, lines, trim, drop, walls=OVER_ + ('articularis_humeri',))
+        R.trim = trim; R.strap = [np.c_[c_ + [e * (w_ - h_), 0, 0], np.full(len(c_), h_ + .1)] for e in (-1, 0, 1)]; share(R, arm, sp, by, clock, out, say, lines, trim, drop, tail=dict(biceps_brachii=(Up(), y_ / Up.L, [strap])), walls=OVER_ + ('articularis_humeri',))
 def lower(Q, by, sp, clock, out, say=False, att=None, u=1.):
     """the muscles of the forearm, each with its tendons down to the paw"""
     S = Shaft(by['radius']); p, T = hand(by, sp, S); small = adopt(Q, by, p, p.small, att, u, ('interossei_manus', 'abductor_digiti5')); C = {n: t for n, t in FORE_[sp].items() if n in by}; q = by['carp_acc']['v']; t, a, c = S.where(q); tip = np.r_[q[c < np.quantile(c, .12)].mean(0), .85]; lines, tail = {}, {}; clock('tendons of the paw')

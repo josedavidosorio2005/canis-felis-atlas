@@ -38,12 +38,13 @@ export function tubos(lista: Trazo[], ganglios: Indice['ganglios']): { geo: Buff
         m.push({ p, t: cur.getTangent(u), r: tr[j][3] + (tr[j + 1][3] - tr[j][3]) * (f - j), s: i ? m[i - 1].s + p.distanceTo(m[i - 1].p) : 0 });
       }
       const q = precisos(m), n = q.length - 1;
-      N.set(0.31, 0.9, 0.2);
+      N.set(t.a ? 0 : 0.31, 0.9, 0.2); // a flat cord: N upwards, B to the side
+      const ancho = Math.sqrt(t.a ?? 1), alto = 1 / ancho;
       for (const { p, t: T, r, s } of q) {
         N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N);
         for (let a = 0; a < lados; a++) {
-          const w = (a / lados) * Math.PI * 2, x = Math.cos(w), y = Math.sin(w), nx = N.x * x + B.x * y, ny = N.y * x + B.y * y, nz = N.z * x + B.z * y;
-          pos.push(p.x + nx * r, p.y + ny * r, p.z + nz * r, k); nor.push(nx, ny, nz); tub.push(s, r);
+          const w = (a / lados) * Math.PI * 2, x = Math.cos(w), y = Math.sin(w), X = x * alto * r, Y = y * ancho * r, l = 1 / Math.hypot(x * ancho, y * alto), u = x * ancho * l, v = y * alto * l;
+          pos.push(p.x + N.x * X + B.x * Y, p.y + N.y * X + B.y * Y, p.z + N.z * X + B.z * Y, k); nor.push(N.x * u + B.x * v, N.y * u + B.y * v, N.z * u + B.z * v); tub.push(s, r);
         }
       }
       for (let i = 0; i < n; i++) for (let a = 0; a < lados; a++) { const p = base + i * lados + a, q = base + i * lados + ((a + 1) % lados); idx.push(p, q, p + lados, q, q + lados, p + lados); }

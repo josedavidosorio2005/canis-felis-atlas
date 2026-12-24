@@ -108,3 +108,38 @@ if __name__ == '__main__':
         o = paw_bones(B, mm, sp); B.update(o); print(sp, {k: (len(v), len(f)) for k, (v, f) in o.items()}, 'carp_1', len(B['carp_1'][1])); save(B, f'huesos_{sp}.pkl')
         if sp == 'gato': cl = clavicle(next((q['v'], q['f']) for q in load('banco_gato.pkl') if q['id'] == 'brachiocephalicus'), B, mm); B['clavicula'] = cl; print('clavicle', np.ptp(cl[0], axis=0) / mm); save(B, f'huesos_{sp}.pkl')
         save({k: B[k] for k in ('femur', 'tibia', 'fibula', 'patella', 'os_sesamoideum_laterale', 'os_sesamoideum_mediale', 'os_sesamoideum_popliteum')}, f'rodilla_{sp}.pkl'); print(round(time.time() - t0, 1), 's')
+# ---- the tooth of the axis. The scanned axis has lost it, in both species: its line in the middle plane as y, z and girth, from inside the body to its tip
+DENS = dict(perro=[(161.4, 158., 1.7), (164., 161., 1.9), (166.1, 163.1, 1.58), (167., 165., 1.5), (167.6, 166.7, 1.58), (168., 168., 1.36), (168.3, 169., .86), (168.45, 169.5, .3)],
+            gato=[(95.6, 203.5, 1.6), (96.7, 207., 1.75), (96.5, 209.4, 1.38), (96.3, 211.2, 1.32), (96.4, 212.9, 1.42), (96.7, 214.3, 1.2), (97., 215.2, .72), (97.1, 215.6, .28)])
+def dens_line(sp, n=40):
+    """points along the middle of the tooth and its girth there, in units u"""
+    D = np.array(DENS[sp]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D[:, :2], axis=0), axis=1))]; from scipy.interpolate import PchipInterpolator as Pc; t = np.linspace(0, s[-1], n); return np.c_[0 * t, Pc(s, D[:, 0])(t), Pc(s, D[:, 1])(t)], Pc(s, D[:, 2])(t)
+def dens(Q, sp, u, m=18):
+    """the tooth grows out of the body of the axis; the lower arch of the atlas gives way to both and so gets the hollow in which the tooth turns"""
+    by = {q['id']: q for q in Q}; ax, at = by['c2'], by['c1']; P, r = dens_line(sp); t = unit(np.gradient(P, axis=0)); up = np.cross(t, [1., 0, 0]); up = up * np.sign(up[:, 1:2]); a = np.linspace(0, 2 * np.pi, m, endpoint=False); n = len(P); flat = np.where(np.sin(a) < 0, .9, 1.)
+    V = (P[:, None] + r[:, None, None] * (np.cos(a)[None, :, None] * [1.06, 0, 0] + (np.sin(a) * flat)[None, :, None] * up[:, None])).reshape(-1, 3); V = np.r_[V, P[:1] - .2 * t[:1], P[-1:] + .12 * t[-1:]]; I = np.arange(n * m).reshape(n, m); J = np.roll(I, -1, 1); F = np.concatenate([np.c_[I[:-1].ravel(), J[:-1].ravel(), J[1:].ravel()], np.c_[I[:-1].ravel(), J[1:].ravel(), I[1:].ravel()], np.c_[J[0], I[0], np.full(m, n * m)], np.c_[I[-1], J[-1], np.full(m, n * m + 1)]]); T = trimesh.Trimesh(V, F, process=False)
+    if T.volume < 0: F = F[:, ::-1]; T = trimesh.Trimesh(V, F, process=False)
+    v0, n0 = np.asarray(ax['v'], float) / u, np.asarray(ax['n'], float); body = trimesh.Trimesh(v0, ax['f'], process=False)
+    if body.is_watertight: new = trimesh.boolean.union([body, T], engine='manifold'); v, f = np.asarray(new.vertices, float), np.asarray(new.faces)
+    else: print('the axis is open: its tooth is only put into it'); v, f = np.r_[v0, V], np.r_[ax['f'], F + len(v0)]
+    near = np.maximum(cKDTree(P).query(v)[0] - 1.2, 0) + 0; far = cKDTree(v0).query(v)[0]; k = (far > 1e-4) | (near < 1.1); E = np.r_[f[:, :2], f[:, 1:], f[:, [2, 0]]]; from scipy import sparse; A_ = sparse.coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(v),) * 2).tocsr(); A_.data[:] = 1; A_ = sparse.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_
+    seam = cKDTree(v[(far > 1e-4) & (np.abs(trimesh.proximity.signed_distance(T, v)) < 2e-3) & (np.abs(trimesh.proximity.signed_distance(body, v)) < 2e-3)]) if body.is_watertight else None
+    if seam is not None and seam.n: w = np.clip(1 - seam.query(v)[0] / 1.1, 0, 1)[:, None]; [v.__iadd__(.5 * w * (A_ @ v - v)) for _ in range(6)]                 # the edge between them is made round
+    N = vnormals(v, f); d, i = cKDTree(v0).query(v); s = d < 1e-4; N[s & ~k] = n0[i[s & ~k]]; ax.update(v=v * u, f=f, n=N); [ax.pop(q, None) for q in ('ao',)]
+    # the atlas: out of the tooth and out of the body behind it
+    c = np.asarray(at['v'], float) / u; c0 = c.copy(); f = at['f']; E = np.r_[f[:, :2], f[:, 1:], f[:, [2, 0]]]; A_ = sparse.coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(c),) * 2).tocsr(); A_ = sparse.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_; S, M = sample(v, f0 := ax['f'], 60000, 1)[:2]; tree = cKDTree(S); arch = (np.abs(c[:, 0]) < 5.2) & (c[:, 1] < P[:, 1].max()) 
+    for _ in range(8):
+        d, j = tree.query(c); h = ((c - S[j]) * M[j]).sum(1); push = np.where(arch & (h < .22) & (d < 2.6), .22 - h, 0); way = M[j]; way[way[:, 2] < .2, 2] = .2; way = unit(way); D = push[:, None] * way * .6; 
+        for _ in range(2): D = np.where((push > 0)[:, None], D, .8 * (A_ @ D) * arch[:, None])
+        c = c + D
+    at.update(v=c * u, n=vnormals(c, f)); [at.pop(q, None) for q in ('ao',)]; return dict(faces=len(ax['f']), atlas=round(float(np.linalg.norm(c - c0, axis=1).max()), 2))
+def beside_dens(L, sp, u, gap=.38, up=False):
+    """cords of the canal pass over the tooth, or at its side"""
+    P, r = dens_line(sp); T = cKDTree(P); L = list(L)
+    for i, c in enumerate(L):
+        X = np.asarray(c[0], float) / u; q = np.asarray(c[1], float) / u * np.ones(len(X)); X0 = X.copy()
+        if T.query(X)[0].min() > 5: continue
+        for _ in range(16): d, j = T.query(X); e = np.maximum(r[j] + q + gap - d, 0); X = X + .6 * e[:, None] * (np.tile([0, 1., 0], (len(X), 1)) if up else unit(X - P[j]))
+        D = X - X0; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X0, axis=0), axis=1))]; W = np.exp(-((s[:, None] - s[None]) / 1.6)**2); m = np.linalg.norm(D, axis=1); k = (W * m[None]).argmax(1); X = X0 + D[k] * W[np.arange(len(X)), k][:, None]
+        if m.max() > 0: L[i] = (X * u, *c[1:])
+    return L

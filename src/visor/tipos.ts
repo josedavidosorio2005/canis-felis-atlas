@@ -7,7 +7,8 @@ export type V3 = [number, number, number];
 
 export interface ParteMeta { id: string; s: Sistema; l: 'P' | 'M' | 'U'; c: V3; r: number; f: [number, number]; e: V3; k?: number }
 export interface SistemaMeta { v: number; t: number; tp: number; o: V3; e: number; n: number; b: [number, number] }
-export interface Trazo { id: string; l: 'P' | 'M'; p: [number, number, number, number][][] }
+/** `a`: how much wider than high the section is, for a cord that runs in the middle plane */
+export interface Trazo { id: string; l: 'P' | 'M'; a?: number; p: [number, number, number, number][][] }
 export interface Indice {
   especie: Especie; sistemas: Record<Malla, SistemaMeta>; partes: ParteMeta[];
   nervios: Trazo[]; vasos: Trazo[]; ganglios: { id: string; c: V3; r: V3; d?: V3 }[]; // d: place on the right side, where the two sides are not alike
