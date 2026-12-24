@@ -203,13 +203,14 @@ def build(sp):
     new, more = face(Q, mm, sp, T, eye, load('landmarks.pkl')[sp]); Q += new; hold |= more | own; print(sp, 'face', len(new), 'parts, without text', [q['id'] for q in new if q['id'] not in T])
     from belly import belly; alba, ends_ = belly(Q, mm, sp, True); Q.append(alba); hold[alba['id']] = ends_
     from croup import tail, outlet; hold |= tail(Q, mm, sp, T); hold |= outlet(Q, mm, sp, T, CT); print(sp, 'tail and outlet of the pelvis, without text', [q['id'] for q in Q if q['sys'] == 'musculo' and q['id'] not in T], round(time.time() - t0, 1), 's')
-    from small_bones import dens; from ligaments import ligaments; print(sp, 'tooth of the axis', dens(Q, sp, mm if mm < 1 else 1.8)); new, more, say = ligaments(Q, mm, sp); Q += new; hold |= more; print(sp, 'ligaments', say, 'without text', [q['id'] for q in new if q['id'] not in T], round(time.time() - t0, 1), 's')
+    from small_bones import dens; from ligaments import ligaments; print(sp, 'tooth of the axis', dens(Q, sp, mm if mm < 1 else 1.8)); os.environ.get('ATLAS_BENCH') and save(dict(Q=Q, mm=mm), f'mus_{sp}.pkl'); new, more, say = ligaments(Q, mm, sp); Q += new; hold |= more; print(sp, 'ligaments', say, 'without text', [q['id'] for q in new if q['id'] not in T], round(time.time() - t0, 1), 's')
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- nerves and vessels where they really run: on the muscles, through the bones, in the gaps between the muscles ---------
     from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
     VS.update({n: list(L) for n, L in CT.items() if n != '_'}); companion(NV, VS, mm)
+    if os.environ.get('ATLAS_BENCH'): save(dict(Q=Q, nerves=NV, vessels=VS, ganglia=GG, eye=eye, mm=mm), f'pre_{sp}.pkl')      # for the benches of the cord and its nerves
     from cord import settle; print(sp, 'spinal cord in its canal', settle(Q, NV, VS, mm, sp)); from roots import roots; print(sp, 'roots of the spinal nerves', roots(Q, NV, mm, sp), round(time.time() - t0, 1), 's')
     from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
     if os.environ.get('ATLAS_BENCH'): save(dict(Q=Q, nerves=NV, vessels=VS, ganglia=GG, eye=eye, mm=mm), f'bank_{sp}.pkl')          # to try out the paths of the cords without the whole
@@ -231,7 +232,7 @@ def build(sp):
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
     fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
-    from rest import bones, flow; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'and joined again', graft(Q, NV, VS, mm))
+    from rest import bones, flow, off_gut; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'vessels led out of the gut', off_gut(Q, VS, mm), 'and joined again', graft(Q, NV, VS, mm))
     from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm, sp))
     from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
     if teat is not None:

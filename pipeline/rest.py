@@ -245,6 +245,39 @@ def graft(Q, NV, VS, mm):
                 t = np.linspace(0, 1, max(2, int(np.ceil(L / (1.3 * mm)))) + 1)[:-1, None]; B = (2 * t**3 - 3 * t**2 + 1) * P[i] + (t**3 - 2 * t**2 + t) * m0 + (3 * t**2 - 2 * t**3) * X[0] + (t**3 - t**2) * m1; X = np.r_[B, X]; a = np.r_[np.full(len(B), a[0]), a]; q = len(B) + min(5, len(X) - len(B) - 2); w = np.ones(len(X)); w[q:] = 0; w[0] = 0; X = soft(X, 14 if gap > 4.5 * mm else 3, w)
                 G[n][j] = (X[::-1], a[::-1]) if e else (X, a); done[f'{n}.{j}'] = round(float(gap / mm), 1)
     return done
+HOLLOW = ('colon', 'caecum', 'duodenum', 'uterus', 'vesica_urinaria', 'rectum')        # between the loops of the jejunum the vessels run in the mesentery: that is their place
+def off_gut(Q, G, mm, parts=HOLLOW, skip=('n_', 'nn_'), gap=.08):
+    """the vessels of the gut run on it, not through it: a stretch that lies inside goes out by the nearest wall, its branches come along -> {cord: how far (mm of cat)}"""
+    from scipy import ndimage as ndi; from axial import smooth
+    u = mm if mm < 1 else 1.8; W = [trimesh.Trimesh(np.asarray(q['v'], float) / u, q['f'], process=False) for q in Q if q['id'] in parts]; C = [(n, i, np.asarray(c[0], float) / u, np.asarray(c[1], float) / u * np.ones(len(c[0]))) for n, L in G.items() if not n.startswith(tuple(skip)) for i, c in enumerate(L) if len(c[0]) > 5]; C.sort(key=lambda c: -np.median(c[3])); old = [c[2].copy() for c in C]; new = [c[2].copy() for c in C]; say = {}
+    if not C: return say
+    own = np.repeat(np.arange(len(C)), [len(c[2]) for c in C]); P0 = np.concatenate(old); R0 = np.concatenate([c[3] for c in C]); first = np.r_[0, np.cumsum([len(c[2]) for c in C])]; tree = cKDTree(P0); knots = []
+    for j, (n, i, P, r) in enumerate(C):                                     # where an end hangs on another cord
+        for e in (0, len(P) - 1):
+            k = [a for a in tree.query_ball_point(P[e], 2.5) if own[a] != j and np.linalg.norm(P0[a] - P[e]) < .7 + R0[a]]
+            if k: knots.append((j, e, min(k, key=lambda a: np.linalg.norm(P0[a] - P[e]))))
+    for j, (n, i, P, r) in enumerate(C):
+        X = new[j]
+        for _ in range(4):
+            D = np.zeros_like(X)
+            for T in W:
+                lo, hi = T.bounds; k = np.flatnonzero(((X > lo) & (X < hi)).all(1))
+                if len(k) < 2: continue
+                w = np.zeros(len(X), bool); w[k] = T.contains(X[k])
+                for a, b in zip(np.flatnonzero(np.diff(np.r_[0, w]) == 1), np.flatnonzero(np.diff(np.r_[w, 0]) == -1) + 1):
+                    if b - a < 2: continue
+                    q, d, f = trimesh.proximity.closest_point(T, X[a:b]); g = 1 / (d + .3)**2; way = (T.face_normals[f] * g[:, None]).sum(0); t = unit(X[b - 1] - X[a]); way = unit(way - (way @ t) * t); at, ray, _ = T.ray.intersects_location(X[a:b] + 1e-4 * way, np.tile(way, (b - a, 1)), multiple_hits=False); s = np.full(b - a, d.max()); s[ray] = np.linalg.norm(at - X[a:b][ray], axis=1); m = way * (s + r[a:b] + gap)[:, None]; near = np.arange(len(X)); near = np.where(near < a, a - near, np.where(near >= b, near - b + 1, 0)); D += m[np.clip(np.arange(len(X)) - a, 0, b - a - 1)] * (1 - smooth(near / 7.))[:, None]
+            if not D.any(): break
+            X = X + ndi.gaussian_filter1d(D, 1.2, axis=0, mode='nearest')
+            X[1:-1] = .5 * X[1:-1] + .25 * (X[:-2] + X[2:])
+        new[j] = X
+    N = np.concatenate(new)
+    for j, e, a in knots:
+        to = N[a] + (old[j][e] - P0[a]) - new[j][e]; m = len(new[j]); w = (1 - smooth(np.abs(np.arange(m) - e) / min(9., m - 1.)))[:, None]; new[j] = new[j] + w * to; N[first[j]:first[j + 1]] = new[j]
+    for j, (n, i, P, r) in enumerate(C):
+        far = np.linalg.norm(new[j] - P, axis=1).max()
+        if far > .1: G[n][i] = (new[j] * u, *G[n][i][1:]); say[f'{n}.{i}'] = round(float(far), 1)
+    return say
 def bones(Q, mm):
     """the bones as a scene for rays, for flow()"""
     from axial import solid

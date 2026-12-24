@@ -24,6 +24,17 @@ def plug(v, f, s, h=.08):
 def oval(hh, hw, flat):
     """an opening with a floor that is flatter than its roof"""
     e = lambda p: (np.abs(np.cos(TH) / hw)**p + np.abs(np.sin(TH) / hh)**p)**(-1 / p); return np.where(np.sin(TH) < 0, e(2 + 1.5 * flat), e(2.1))
+def closed(v, f):
+    """a bone without the pin-holes of its scan: each loose border is filled with a fan"""
+    T = trimesh.Trimesh(v, f, process=True)
+    if T.is_watertight: return T
+    e = T.edges; _, i, c = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True); after = {int(b): int(a) for a, b in e[c[i.ravel()] == 1]}; V, F, n = [np.asarray(T.vertices)], [np.asarray(T.faces)], len(T.vertices)
+    while after:
+        a, b = after.popitem(); loop = [a, b]
+        while loop[-1] in after: loop.append(after.pop(loop[-1]))
+        if loop[-1] != loop[0]: continue
+        V.append(T.vertices[loop[:-1]].mean(0)[None]); F.append(np.c_[loop[:-1], loop[1:], np.full(len(loop) - 1, n)]); n += 1
+    return trimesh.Trimesh(np.concatenate(V), np.concatenate(F), process=False)
 def bore(B, sp, u):
     """the bones with their canal open; B: {id: (points, faces)}"""
     B = dict(B); say = []
@@ -36,7 +47,7 @@ def bore(B, sp, u):
             say.append(f'{n} {a[0]:.1f}/{a[1]:.1f} {2 * a[2][0]:.1f}x{a[2][10] + a[2][30]:.1f} -> {b[0]:.1f}/{b[1]:.1f} {2 * b[2][0]:.1f}x{b[2][10] + b[2][30]:.1f}')
         t = np.r_[-.12, 0, np.linspace(0, 1, 9)[1:-1], 1, 1.12]; k = np.clip(t, 0, 1); z = a[0] + (b[0] - a[0]) * k + np.where(t < 0, 2.4, 0) - np.where(t > 1, 2.4, 0); y = a[1] + (b[1] - a[1]) * k; R = (a[2] * .97)[None] * (1 - k[:, None]) + (b[2] * .97)[None] * k[:, None]; m, c = len(t), len(TH); V = np.stack([R * np.cos(TH), y[:, None] + R * np.sin(TH), np.repeat(z[:, None], c, 1)], -1).reshape(-1, 3); I = np.arange(m * c).reshape(m, c); J = np.roll(I, -1, 1); V = np.r_[V, [[0, y[0], z[0]]], [[0, y[-1], z[-1]]]]; F = np.concatenate([np.c_[I[:-1].ravel(), J[:-1].ravel(), J[1:].ravel()], np.c_[I[:-1].ravel(), J[1:].ravel(), I[1:].ravel()], np.c_[J[0], I[0], np.full(c, m * c)], np.c_[I[-1], J[-1], np.full(c, m * c + 1)]]); T = trimesh.Trimesh(V, F, process=False)
         if T.volume < 0: T = trimesh.Trimesh(V, F[:, ::-1], process=False)
-        bone = trimesh.Trimesh(v, f, process=True)
+        bone = closed(v, f)
         if not bone.is_watertight: say.append(f'{n}: open mesh'); continue
         new = trimesh.boolean.difference([bone, T], engine='manifold'); B[n] = (np.asarray(new.vertices) * u, np.asarray(new.faces))
     return B, say
@@ -76,7 +87,7 @@ def pierce(B, sp, u):
     """the bones of the neck with the foramina of their transverse processes; B: {id: (points, faces)}"""
     B = dict(B); say = []
     for n, (a, b, wall) in HOLE[sp].items():
-        k = n[:2]; new = trimesh.Trimesh(np.asarray(B[k][0], float) / u, np.asarray(B[k][1]), process=True)
+        k = n[:2]; new = closed(np.asarray(B[k][0], float) / u, np.asarray(B[k][1]))
         if not new.is_watertight: say.append(f'{n}: open mesh'); continue
         for sg in (1, -1):
             P = np.asarray(COURSE[sp][n]) * [sg, 1, 1]
@@ -84,6 +95,20 @@ def pierce(B, sp, u):
             new = trimesh.boolean.difference([new, loft(P, a, b)], engine='manifold')
         parts = new.split(only_watertight=False); new = max(parts, key=lambda q: abs(q.volume)); say.append(f'{n}: {len(parts)} piece(s), holes {(2 - new.euler_number) // 2}, {len(new.faces)} faces'); B[k] = (np.asarray(new.vertices) * u, np.asarray(new.faces))
     return B, say
+# foramina of the sacrum, left side: from the canal between two of its fused vertebrae to the pelvic foramen (out), and from there up to the dorsal one (up). The scan of the cat shows the holes but not their way to the canal, that of the dog only the pits
+SACRAL = dict(
+    perro=(dict(out=((2.2, 125.3, -107.), (3.6, 124.7, -108.5), (4.8, 123.7, -109.7), (5.5, 122.3, -110.4), (5.8, 120.2, -111.1)), up=((4.7, 123.9, -109.6), (5., 125.8, -110.1), (5.1, 128.4, -110.4))),
+           dict(out=((2., 124.55, -112.4), (3.1, 124.1, -113.6), (4.1, 123.5, -114.5), (4.7, 122.4, -115.2), (4.9, 120.6, -115.9)), up=((4., 123.7, -114.4), (4.5, 125., -114.6), (4.8, 127.6, -114.8)))),
+    gato=(dict(out=((2.5, 106.85, -112.3), (4.4, 106.5, -113.9), (6.3, 106., -115.2), (7.4, 104.9, -115.7), (7.5, 103., -115.9), (7.5, 100.4, -116.4)), up=((7.2, 105.4, -115.5), (7.5, 108.3, -115.6), (7.4, 112., -115.4))),
+          dict(out=((2.2, 108.2, -122.3), (3.9, 107.8, -123.9), (5.6, 107.2, -125.2), (6.6, 106.2, -125.7), (6.7, 104.6, -125.9), (6.7, 102., -126.4)), up=((6.4, 106.5, -125.6), (6.6, 108.4, -125.6), (6.4, 111.2, -125.5)))))
+def sacral(B, sp, u):
+    """the sacrum with its foramina; B: {id: (points, faces)}"""
+    B = dict(B); new = closed(np.asarray(B['sacrum'][0], float) / u, np.asarray(B['sacrum'][1]))
+    if not new.is_watertight: return B, ['sacrum: open mesh']
+    for q in SACRAL[sp]:
+        for sg in (1, -1):
+            for w, a in (('out', .8), ('up', .48)): new = trimesh.boolean.difference([new, loft(np.asarray(q[w]) * [sg, 1, 1], a, a, n=15, c=14)], engine='manifold')
+    parts = new.split(only_watertight=False); new = max(parts, key=lambda q: abs(q.volume)); B['sacrum'] = (np.asarray(new.vertices) * u, np.asarray(new.faces)); return B, [f'sacrum: {len(parts)} piece(s), holes {(2 - new.euler_number) // 2}, {len(new.faces)} faces, closed {new.is_watertight}']
 def lane(sp, parts, up=0., back=False):
     """stations for the tables of ways.py through the foramina of some vertebrae: fixed places, `up` a share of the half height above the middle of the foramen (in the arch of the atlas: towards the tail). back: from the head to the tail"""
     out = []

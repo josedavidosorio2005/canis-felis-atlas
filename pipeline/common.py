@@ -46,6 +46,26 @@ def largest(V, F):
     l = components(V, F); u, c = np.unique(l, return_counts=True)
     return submesh(V, F, l == u[np.argmax(c)])
 
+def apart(v, f):
+    """a simplified surface can touch itself along an edge, which then has four faces: that edge is parted into two, and so are the corners where only points touch; the body is closed again -> v, f, the old vertex of each new one"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    v, f = np.asarray(v, float), np.asarray(f).astype(np.int64).copy(); at = np.arange(len(v))
+    def half(f):
+        n = len(f); a, b = np.concatenate([f[:, 0], f[:, 1], f[:, 2]]), np.concatenate([f[:, 1], f[:, 2], f[:, 0]]); i, s = np.tile(np.arange(n), 3), np.repeat(np.arange(3), n); sw = a > b; lo, hi = np.minimum(a, b), np.maximum(a, b); o = np.lexsort((hi, lo)); k = lo[o] * (len(v) + 1) + hi[o]; _, st, c = np.unique(k, return_index=True, return_counts=True); return i, s, sw, lo, hi, o, st, c
+    for _ in range(12):
+        i, s, sw, lo, hi, o, st, c = half(f); used, new, gone, add, own = set(), [], [], [], []
+        for j, m in zip(st[c > 2], c[c > 2]):                                # around such an edge a face goes with the next one through the solid; every pair gets its own middle of the edge
+            h = o[j:j + m]
+            if used & set(i[h]): continue
+            used |= set(i[h]); a, b = lo[h[0]], hi[h[0]]; d = (v[b] - v[a]) / (np.linalg.norm(v[b] - v[a]) + 1e-30); w = v[f[i[h], (s[h] + 2) % 3]] - v[a]; w = w - (w @ d)[:, None] * d; X, Y = [x for x in range(m) if not sw[h[x]]], [x for x in range(m) if sw[h[x]]]
+            for x in X:
+                if not Y: break
+                e = -np.cross(d, w[x]); y = Y.pop(int((np.arctan2(w[Y] @ e, w[Y] @ w[x]) % (2 * np.pi)).argmin())); k = len(v) + len(add); add.append((v[a] + v[b]) / 2); own.append(at[a])
+                for z in (x, y): t, r = i[h[z]], s[h[z]]; p, q, z_ = f[t, r], f[t, (r + 1) % 3], f[t, (r + 2) % 3]; gone.append(t); new += [(p, k, z_), (k, q, z_)]
+        if not add: break
+        v = np.r_[v, add]; at = np.r_[at, own]; f = np.r_[np.delete(f, gone, 0), new]
+    i, s, sw, lo, hi, o, st, c = half(f); n = len(f); ca, cb = 3 * i + s, 3 * i + (s + 1) % 3; cl, ch = np.where(sw, cb, ca), np.where(sw, ca, cb); j = st[c == 2]; p, q = o[j], o[j + 1]
+    lab = connected_components(coo_matrix((np.ones(2 * len(p)), (np.r_[cl[p], ch[p]], np.r_[cl[q], ch[q]])), (3 * n, 3 * n)), directed=False)[1]; old = np.empty(lab.max() + 1, np.int64); old[lab] = f.ravel(); return v[old], lab.reshape(-1, 3), at[old]
 def vnormals(V, F):
     n = np.zeros_like(V); t = V[F]; fn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     for k in range(3): np.add.at(n, F[:, k], fn)

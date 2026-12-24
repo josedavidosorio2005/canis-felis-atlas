@@ -42,7 +42,7 @@ const DE: Record<string, Region[]> = {
   cuello: ['Cuello'],
   tórax: ['Tronco'], dorso: ['Tronco'], lomo: ['Tronco'], abdomen: ['Tronco'], tronco: ['Tronco'], columna: ['Cuello', 'Tronco'], cuerpo: [...REGIONES],
   hombro: ['Miembro torácico'], brazo: ['Miembro torácico'], codo: ['Miembro torácico'], antebrazo: ['Miembro torácico'], carpo: ['Miembro torácico'], mano: ['Miembro torácico'],
-  pelvis: ['Miembro pelviano', 'Tronco'], grupa: ['Miembro pelviano'], muslo: ['Miembro pelviano'], rodilla: ['Miembro pelviano'], pierna: ['Miembro pelviano'], tarso: ['Miembro pelviano'], pie: ['Miembro pelviano'], periné: ['Miembro pelviano', 'Tronco'], perineo: ['Miembro pelviano', 'Tronco'],
+  pelvis: ['Miembro pelviano', 'Tronco'], cadera: ['Miembro pelviano'], grupa: ['Miembro pelviano'], muslo: ['Miembro pelviano'], rodilla: ['Miembro pelviano'], pierna: ['Miembro pelviano'], tarso: ['Miembro pelviano'], pie: ['Miembro pelviano'], periné: ['Miembro pelviano', 'Tronco'], perineo: ['Miembro pelviano', 'Tronco'],
   cola: ['Cola'],
 };
 export function regionesDe(texto: string): Region[] {

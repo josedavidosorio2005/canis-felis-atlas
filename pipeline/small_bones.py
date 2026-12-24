@@ -119,9 +119,9 @@ def dens(Q, sp, u, m=18):
     by = {q['id']: q for q in Q}; ax, at = by['c2'], by['c1']; P, r = dens_line(sp); t = unit(np.gradient(P, axis=0)); up = np.cross(t, [1., 0, 0]); up = up * np.sign(up[:, 1:2]); a = np.linspace(0, 2 * np.pi, m, endpoint=False); n = len(P); flat = np.where(np.sin(a) < 0, .9, 1.)
     V = (P[:, None] + r[:, None, None] * (np.cos(a)[None, :, None] * [1.06, 0, 0] + (np.sin(a) * flat)[None, :, None] * up[:, None])).reshape(-1, 3); V = np.r_[V, P[:1] - .2 * t[:1], P[-1:] + .12 * t[-1:]]; I = np.arange(n * m).reshape(n, m); J = np.roll(I, -1, 1); F = np.concatenate([np.c_[I[:-1].ravel(), J[:-1].ravel(), J[1:].ravel()], np.c_[I[:-1].ravel(), J[1:].ravel(), I[1:].ravel()], np.c_[J[0], I[0], np.full(m, n * m)], np.c_[I[-1], J[-1], np.full(m, n * m + 1)]]); T = trimesh.Trimesh(V, F, process=False)
     if T.volume < 0: F = F[:, ::-1]; T = trimesh.Trimesh(V, F, process=False)
-    v0, n0 = np.asarray(ax['v'], float) / u, np.asarray(ax['n'], float); body = trimesh.Trimesh(v0, ax['f'], process=False)
+    v0, f0, at0 = apart(np.asarray(ax['v'], float) / u, ax['f']); n0 = np.asarray(ax['n'], float)[at0]; body = trimesh.Trimesh(v0, f0, process=False)
     if body.is_watertight: new = trimesh.boolean.union([body, T], engine='manifold'); v, f = np.asarray(new.vertices, float), np.asarray(new.faces)
-    else: print('the axis is open: its tooth is only put into it'); v, f = np.r_[v0, V], np.r_[ax['f'], F + len(v0)]
+    else: print('the axis is open: its tooth is only put into it'); v, f = np.r_[v0, V], np.r_[f0, F + len(v0)]
     near = np.maximum(cKDTree(P).query(v)[0] - 1.2, 0) + 0; far = cKDTree(v0).query(v)[0]; k = (far > 1e-4) | (near < 1.1); E = np.r_[f[:, :2], f[:, 1:], f[:, [2, 0]]]; from scipy import sparse; A_ = sparse.coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(v),) * 2).tocsr(); A_.data[:] = 1; A_ = sparse.diags(1 / np.maximum(np.asarray(A_.sum(1)).ravel(), 1)) @ A_
     seam = cKDTree(v[(far > 1e-4) & (np.abs(trimesh.proximity.signed_distance(T, v)) < 2e-3) & (np.abs(trimesh.proximity.signed_distance(body, v)) < 2e-3)]) if body.is_watertight else None
     if seam is not None and seam.n: w = np.clip(1 - seam.query(v)[0] / 1.1, 0, 1)[:, None]; [v.__iadd__(.5 * w * (A_ @ v - v)) for _ in range(6)]                 # the edge between them is made round

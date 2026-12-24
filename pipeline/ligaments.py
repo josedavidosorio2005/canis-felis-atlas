@@ -33,7 +33,7 @@ class Set:
             e = np.hypot(v[:, i] - p[a, 0], v[:, j] - p[a, 1]); near = e < e.min() + .4; m = v[near]; out[a] = m[(m[:, ax] * -sg).argmax()]
             if e.min() > .9: print(f'      {say}: {n} {view} {p[a].round(1)} lies {e.min():.1f} beside the bone')
         return out
-    def ground(s, X, more=(), without=()): lo, hi = X.reshape(-1, 3).min(0) - 5, X.reshape(-1, 3).max(0) + 5; return Ground([(s.by[n]['v'], s.by[n]['f']) for n in [*s.bones, *more] if n in s.by and n not in without], lo, hi)
+    def ground(s, X, more=(), without=(), extra=()): lo, hi = X.reshape(-1, 3).min(0) - 5, X.reshape(-1, 3).max(0) + 5; return Ground([(s.by[n]['v'], s.by[n]['f']) for n in [*s.bones, *more] if n in s.by and n not in without] + list(extra), lo, hi)
 def along(X, n):
     """n points at equal steps on a line"""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; return np.stack([np.interp(np.linspace(0, s[-1], n), s, X[:, i]) for i in range(3)], 1)
@@ -91,6 +91,7 @@ lig_transversum_acetabuli .38 3 free : coxae la 104 -135 102.8 -134 | coxae la 1
 lig_collaterale_laterale_tarsi .36 3 : fibula la -60.6 -176.6 -62 -174.8 | tars_4 la -74.4 -180 -74.8 -177.8
 lig_collaterale_laterale_tarsi .36 3 : tars_4 la -73.6 -180 -74 -177.8 | mt5 la -86 -179.4 -86.4 -177
 lig_collaterale_laterale_tarsi .36 3 : fibula la -61 -176.8 -62.6 -175.8 | calcaneus la -67 -181.4 -69 -180
+lig_collaterale_laterale_tarsi .3 3 fine : fibula la -61.8 -175.9 -63 -175.1 | talus la -66.2 -177 -67.4 -175.8
 lig_collaterale_mediale_tarsi .36 3 : tibia me -63 -174 -64.6 -171.8 | mt2 me -85.4 -177.4 -85.4 -175
 lig_collaterale_mediale_tarsi .36 3 : tibia me -64 -174.4 -65 -172.6 | talus me -69.8 -179.4 -70.8 -177.2
 lig_plantare_longum .5 3 : calcaneus ca 36.6 -60 40.4 -60 | calcaneus ca 36.8 -68 41 -68 | tars_4 ca 35.6 -77 38.4 -77 | mt5 ca 35.6 -86 38.6 -86
@@ -110,9 +111,7 @@ lig_collaterale_mediale_cubiti .4 3 +lig_anulare_radii : humerus me -20.6 107.4 
 lig_olecrani .32 3 : humerus ca 24.8 -17.2 26 -18.8 | ulna me -11 101.2 -13 101
 lig_collaterale_laterale_carpi .34 3 : ulna la -114.6 123.6 -115.2 121.6 | carp_u la -118.2 125.4 -118.8 123.4
 lig_collaterale_laterale_carpi .34 3 : carp_u la -116.4 126 -117.4 123.8 | mc5 la -122.4 128.4 -123.4 126.4
-lig_collaterale_mediale_carpi .34 3 : radius me -113 126.6 -113.4 124.6 | carp_ri me -117.4 128 -117.6 126.4
-lig_collaterale_mediale_carpi .32 3 : radius me -115 125.6 -115.4 123.8 | carp_1 me -117.8 126 -118.4 124.6
-lig_collaterale_mediale_carpi .32 3 : carp_ri me -116.8 128.6 -117 126.8 | mc2 me -121.6 128.4 -122 126.4
+lig_collaterale_mediale_carpi .38 3 : radius me -111.4 128.8 -112.8 126.6 | carp_ri me -116.6 126.6 -117.6 124.8
 fibrocartilago_carpi .48 3 broad : carp_,mc ca 18.6 -117 30 -117 | carp_,mc ca 18.6 -119.8 30 -119.8 | carp_,mc ca 18.8 -122.8 29.8 -122.8
 lig_accessoriometacarpeum .32 3 +fibrocartilago_carpi : carp_acc ca 31.8 -126 30.6 -126.2 | mc5 ca 30.2 -124.4 28.8 -124.4
 lig_accessoriometacarpeum .32 3 +fibrocartilago_carpi : carp_acc ca 30.8 -125.2 30.2 -124 | mc4 ca 26.6 -123 25.2 -123
@@ -120,16 +119,30 @@ retinaculum_flexorum_carpi .22 1 +* : carp_acc me -122.4 115.6 -125 114.8 | over
 retinaculum_extensorum_carpi .2 1 +* : radius me -108.6 128 -112.4 128.6 | over cr 18.6 -108.6 18.6 -112.4 | over cr 22 -108.6 22 -112.4 | over cr 25.6 -108.6 25.6 -112.4 | over cr 29 -108.6 29 -112.4 | ulna la -109 122.4 -112.8 122.4
 lig_capitis_femoris .3 3 free : femur me 64 -146.9 63 -148.1 | coxae la 62.4 -147.4 61.6 -148.6
 lig_transversum_acetabuli .34 3 free : coxae la 61.4 -148.2 60.2 -148.2 | coxae la 61.6 -153.4 60.4 -153.8
-lig_collaterale_laterale_tarsi .34 3 : fibula la -77.4 -169 -78.6 -167 | tars_4 la -92.4 -169 -93.4 -167
-lig_collaterale_laterale_tarsi .34 3 : tars_4 la -91.8 -168.8 -92.6 -166.8 | mt5 la -102.4 -161.8 -103.4 -159.4
-lig_collaterale_laterale_tarsi .34 3 : fibula la -78 -169.6 -79 -168.2 | calcaneus la -84.4 -172.4 -86.2 -170.8
-lig_collaterale_mediale_tarsi .34 3 : tibia me -83.6 -162.6 -85 -160.4 | mt2 me -101.2 -159 -100.4 -156.4
-lig_collaterale_mediale_tarsi .34 3 : tibia me -84.4 -163 -85.4 -161.6 | talus me -88 -169 -88.8 -167
+lig_collaterale_laterale_tarsi .34 3 : fibula la -78 -169.8 -79 -168.6 | calcaneus la -83.6 -173 -85.4 -171.6
+lig_collaterale_laterale_tarsi .34 3 : fibula la -78.2 -168.8 -79.2 -167.2 | calcaneus la -87 -170.6 -88.2 -168.8
+lig_collaterale_laterale_tarsi .28 3 fine : fibula la -78.8 -167 -79.5 -165.8 | talus la -82.4 -168 -83.6 -166.8
+lig_collaterale_mediale_tarsi .36 3 : tibia me -84 -162.7 -85.2 -160.8 | tars_c me -89.8 -164.2 -90.6 -162.2
+lig_collaterale_mediale_tarsi .34 3 : tibia me -83 -163.6 -84.4 -162.9 | talus me -86.8 -168 -88.2 -166.6
 lig_plantare_longum .48 3 : calcaneus ca 32 -80 36 -80 | calcaneus ca 32.8 -88 37 -88 | tars_4 ca 32.8 -96 36 -96 | mt5 ca 33.2 -102.6 36.2 -102.6
 retinaculum_flexorum_tarsi .22 1 +* : tibia me -82 -163.6 -84.4 -162.8 | over ca 27 -82 27 -84.6 | over ca 29.4 -81 29.4 -84 | calcaneus ca 32.4 -80.4 32.4 -83.4
 retinaculum_extensorum_crurale .2 1 +* : tibia me -72 -157.6 -75.5 -159.4 | over cr 27 -73 27 -76.5 | over cr 31 -74 31 -77.5 | over cr 35 -74 35 -77.5 | fibula la -72.5 -165.5 -76 -167
 retinaculum_extensorum_tarsi .24 1 +extensor_digitorum_longus : tars_4 cr 36 -89.4 36 -92 | over cr 33.6 -89 33.6 -91.8 | over cr 31 -88.8 31 -91.6 | tars_c cr 28.2 -89 28.2 -91.6
 ''')
+# the vessels and nerves that pass under a retinaculum with the tendons: it is pulled over them too. Radius, then places: in the frame of a bone (T: tibia: t, lateral, cranial) or in space (-). The same places stand in the tables of ways_hind and ways_fore
+BED = dict(perro=dict(
+    retinaculum_extensorum_crurale=(('T', .55, (.88, 1.8, 4.1), (.94, 1.75, 4.05), (1., 1.75, 4.05)), ('T', .5, (.88, 2.9, 3.5), (.94, 2.85, 3.6), (1., 2.85, 3.95)), ('T', .36, (.88, 3.8, 2.6), (.94, 3.75, 3.), (1., 3.8, 3.45))),
+    retinaculum_flexorum_tarsi=(('-', .86, (29.9, -60.5, -179.9), (29.8, -63.5, -180.8), (29.9, -66.5, -181.5)), ('-', .46, (28.7, -60.5, -178), (29.1, -63.5, -178.9), (28.7, -66.5, -179.6)), ('-', .5, (27.6, -60.5, -177.4), (28, -63.5, -177.9), (28.2, -66.5, -178.4))),
+    retinaculum_flexorum_carpi=(('-', .62, (31.9, -77, 92.4), (31.7, -79.5, 91.4), (31.6, -82, 90.8)),)),
+  gato=dict(
+    retinaculum_extensorum_crurale=(('T', .5, (.9, 2.7, 2.3), (.94, 3, 3.1), (.98, 3.5, 4.4)), ('T', .38, (.9, 3.6, 2.4), (.94, 3.85, 2.6), (.98, 3.4, 4.6))),
+    retinaculum_flexorum_tarsi=(('-', .86, (25.2, -80.5, -171.2), (26.3, -83, -172.9), (26.7, -86, -172.9)), ('-', .46, (24.6, -80.5, -169.2), (25.5, -83, -170.9), (25.3, -86, -170.6)), ('-', .5, (24.2, -80.5, -168), (25, -83, -169.4), (24.9, -86, -169.1)))))
+def bed(S, sp, id):
+    """the cords under a band as bodies"""
+    from limbs import tube, Shaft
+    out = []
+    for w, r, *P in BED[sp].get(id, ()): P = np.array([Shaft(S.by['tibia']).at(*p) for p in P] if w == 'T' else P, float); q = tube(curve(P, 24), np.full(24, r), 14); out.append((q['v'], q['f']))
+    return out
 def bands(S, table, sp):
     """the bands of a table -> {id: [(plate, mid-surface, half thickness, layer, words), ...]} and the places where they hold"""
     out, hold, under = {}, {}, {}
@@ -159,7 +172,7 @@ def bands(S, table, sp):
             ok = ~np.isnan(best[:, 0])
             if not ok.any(): print(f'      {id}: nothing under {q[0]} {p[0].round(1)}'); continue
             best[~ok] = best[ok][np.abs(np.flatnonzero(~ok)[:, None] - np.flatnonzero(ok)[None]).argmin(1)]; i, j = VIEW[q[0]][2]; best[:, i], best[:, j] = p.T; best[:, ax] -= sg * (2.5 if n == 'over' else 0); X.append(best)          # it comes from outside
-        X = np.stack(X, 1); G = None if 'free' in words else S.ground(X, parts); P = tight(X, G, h + .06, step=.55 if near or 'fine' in words or any(r[0] == 'over' for r in rows) else 1.1)
+        X = np.stack(X, 1); G = None if 'free' in words else S.ground(X, parts, extra=bed(S, sp, id)); P = tight(X, G, h + .06, step=.55 if near or 'fine' in words or any(r[0] == 'over' for r in rows) else 1.1)
         if G is None: q, mid = sheet_(P, h, out=np.array([1., 0, 0]))
         else: q, mid = sheet_(P, h, G)
         out.setdefault(id, []).append((q, mid, capa, words)); ends = [np.c_[X[:, k], np.full(m, .5 * w0 / m + .3)][[0, m // 2, m - 1]] for k in (0, -1)]; a, b = hold.setdefault(id, ([], [])); a.append(ends[0]); b.append(ends[1])
@@ -304,7 +317,12 @@ def aside(q, plate, mid, words):
     if 'both' in words: near = (e < .7) & (np.abs(t) < 2.5); sg = -1. if near.any() and np.median(t[near]) < 0 else 1.
     t = sg * t + h[i]; H = 2 * h[i] + .1; D = 4 * H; m = (t > -.8) & (t < D) & (e < 1.25); g = smooth(np.clip(1 - (e - .35) / .9, 0, 1)); to = np.where(m, H + np.maximum(t, 0) * (1 - H / D), t); d = np.zeros_like(v); d[k] = (sg * (to - t) * g)[:, None] * N[i]; J = ring(len(v), q['f']); e = d
     for _ in range(4): e = .5 * e + .5 * (J @ e)                             # what lies beside it comes along a little, so that no fold is left at the border
-    v += np.where((np.linalg.norm(e, axis=1) > np.linalg.norm(d, axis=1))[:, None], e, d); return float(((to - t) * g).max())
+    e = np.where((np.linalg.norm(e, axis=1) > np.linalg.norm(d, axis=1))[:, None], e, d); L = np.linalg.norm(e, axis=1); j = np.flatnonzero(L > .02)
+    if len(j):                                                               # a strand as thin as a tendon is moved as a whole, not pressed flat: every place goes as far as the farthest one across it
+        near = cKDTree(v[j]); m = np.flatnonzero(near.query(v, distance_upper_bound=1.5)[0] < 1.5); a_, b_ = [], []
+        for x, l in zip(m, near.query_ball_point(v[m], 1.5)): a_ += [x] * len(l); b_ += l
+        a_, b_ = np.array(a_), j[np.array(b_)]; w = L[b_] * smooth((1.5 - np.linalg.norm(v[a_] - v[b_], axis=1)) / .5); o = np.lexsort((w, a_)); last = np.r_[np.flatnonzero(np.diff(a_[o])), len(o) - 1]; o = o[last]; k = w[o] > L[a_[o]]; e[a_[o][k]] = e[b_[o][k]] * (w[o] / L[b_[o]])[k][:, None]
+    v += e; return float(((to - t) * g).max())
 def ligaments(Q, mm, sp):
     """makes them all on the finished muscles, which give way -> the new parts and where each one holds"""
     u = mm if mm < 1 else 1.8; old = [q for q in Q if q['sys'] in ('hueso', 'musculo')]; L = [dict(q, v=np.asarray(q['v'], float) / u) for q in old]; by = {q['id']: q for q in L}; S = Set(by, sp); out, hold, under = {}, {}, {}
