@@ -233,7 +233,7 @@ def cords(limb):
         for c, (*_, j) in zip(C, CAUDA): c['end'] = None if j is None else C[j]
     elif limb == 'trunk':
         import ways_trunk as W, ways_fore
-        S = beside(F, sp); C = place(W.WAY[sp] + W.same(old, **W.KEPT), S, old); ghost = [l for l in ways_fore.WAY[sp].splitlines() if l.startswith(('a_subclavia', 'v_subclavia'))]; G = place('\n'.join(l.replace('< ', '').replace('> v_jugularis_externa', '') for l in ghost), {}, old)
+        S = beside(F, sp); C = place(W.way(sp, old), S, old); ghost = [l for l in ways_fore.WAY[sp].splitlines() if l.startswith(('a_subclavia', 'v_subclavia'))]; G = place('\n'.join(l.replace('< ', '').replace('> v_jugularis_externa', '') for l in ghost), {}, old)
         for c in C: c['near'] = True; leave(F, c, W.LEAVE.get(c['id'], ()))
         for g in G: g['free'] = np.zeros(len(g['P']))
         relax(F, C + G); slim(F, C); taper(C + G); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, .8)

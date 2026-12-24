@@ -1,5 +1,6 @@
 """Opens the canal of the spine. The scanner could not look into some vertebrae of the dog (second lumbar to sacrum) nor into the sacrum of the cat and the first bones of the tail: their meshes close the canal with a plug a little inside
-both openings, and the spinal cord would run through solid bone. The outline of every plug is read from a map of its depth, and the canal is bored from one opening to the other. Lengths in units u."""
+both openings, and the spinal cord would run through solid bone. The outline of every plug is read from a map of its depth, and the canal is bored from one opening to the other.
+The scans have lost the foramina of the transverse processes of the neck as well (and, in the cat, those of the atlas): they are pierced along the course of the vertebral artery, with a ring of bone round them. Lengths in units u."""
 from common import *
 from scipy import ndimage as ndi
 from trimesh.ray.ray_pyembree import RayMeshIntersector as Ray
@@ -39,3 +40,57 @@ def bore(B, sp, u):
         if not bone.is_watertight: say.append(f'{n}: open mesh'); continue
         new = trimesh.boolean.difference([bone, T], engine='manifold'); B[n] = (np.asarray(new.vertices) * u, np.asarray(new.faces))
     return B, say
+# course of the vertebral artery in the neck, left side (x y z): through the foramen of each transverse process from the sixth to the second vertebra, up to the atlas (up), through its wing (c1), round its notch (way) and through its arch (c1b)
+COURSE = dict(
+    perro=dict(
+        c6=((6, 124.88, 119.86), (5.6, 125.86, 120.88), (5.4, 127.11, 122.04), (5.2, 128.66, 123.31), (5, 130.06, 124.28), (5.1, 131.61, 125.22)),
+        c5=((5.3, 133.28, 125.24), (4.95, 133.88, 126.74), (4.8, 134.72, 127.93), (4.8, 136.03, 128.85), (4.7, 137.3, 129.67), (4.6, 138.28, 130.2), (4.8, 139.31, 130.83)),
+        c4=((5.3, 141.1, 131.49), (4.85, 141.53, 133.04), (4.75, 142.73, 134.66), (4.8, 143.87, 135.65), (4.7, 145, 136.64), (4.6, 145.78, 137.28), (4.9, 146.56, 137.91)),
+        c3=((5.2, 148.25, 138.76), (4.75, 148.71, 140.31), (4.6, 149.52, 141.58), (4.65, 150.48, 142.73), (4.6, 151.49, 143.85), (4.55, 152.34, 144.84), (4.7, 153.33, 146.34)),
+        c2=((5.5, 156.01, 150.89), (5.05, 156.54, 152.5), (4.95, 157.59, 153.71), (5.05, 158.8, 155.05), (5.5, 160.05, 156.11), (6.5, 161.34, 156.89), (7.3, 162.26, 157.44)),
+        up=((8.4, 163.6, 156.6), (9.3, 165.8, 156.2), (9.9, 167.8, 156.7), (10.1, 168.4, 157.7), (10.1, 168.3, 158.9)),
+        c1=((9.95, 168.3, 159.6), (9.75, 168.41, 162), (9.8, 168.13, 163.9), (10.3, 167.9, 165.88)),
+        way=((11.4, 168.29, 167.74), (12.7, 169.44, 168.92), (13, 170.93, 169.09), (12.2, 172.55, 169.19), (10.4, 173.55, 169.42)),
+        c1b=((8.6, 174.18, 169.4), (6.6, 174.05, 169.59), (4.9, 173.63, 169.95))),
+    gato=dict(
+        c6=((4.9, 83.02, 166.45), (4.6, 83.72, 168.14), (4.55, 83.78, 169.46), (4.5, 83.84, 170.78), (4.5, 84.07, 171.76), (4.7, 84.32, 172.83)),
+        c5=((4.9, 85.53, 173.77), (4.4, 85.16, 175.33), (4.2, 85.21, 176.57), (4.2, 85.6, 177.71), (4.1, 85.97, 178.64), (4.1, 86.34, 179.36), (4.3, 86.69, 180.2)),
+        c4=((4.8, 87.87, 181.14), (4.25, 87.81, 182.8), (4.1, 88.05, 184), (4.1, 88.56, 185.09), (4.05, 89.04, 185.97), (4.1, 89.44, 186.67), (4.3, 89.93, 187.55)),
+        c3=((4.4, 90.88, 188.17), (4.05, 91.15, 189.82), (3.95, 91.51, 191.21), (4, 92.1, 192.37), (4, 92.72, 193.28), (4.1, 93.13, 193.98), (4.3, 93.58, 195.09)),
+        c2=((4.9, 95.54, 197.7), (4.25, 95.51, 199.09), (4.2, 95.85, 200.03), (4.8, 96.43, 200.78), (5.9, 97.07, 201.08)),
+        up=((6.6, 97.3, 200.3), (7.6, 98., 199.5)),
+        c1=((8.5, 98.37, 200.01), (8.7, 98.18, 201.52), (9.2, 97.26, 204.08), (9.7, 96.29, 206.44), (10, 95.25, 208.62), (10, 94.74, 210.44)),
+        way=((9.8, 95.2, 212.3), (9.6, 96.3, 213.8), (9.75, 98.4, 214.75), (10.2, 100.8, 215.3), (10.6, 102.88, 215.4), (11.1, 104.13, 214.2)),
+        c1b=((11.1, 104.69, 212.43), (9.4, 104.94, 211.84), (7.1, 105.07, 211.59))))
+# half width and half height of each foramen, and the wall of bone that must be left round it (0: the bone is thick enough, or the hole is there and is only made wide enough)
+HOLE = dict(perro=dict(c6=(.72, 1., .42), c5=(.7, .98, .42), c4=(.7, .98, .42), c3=(.68, .95, .42), c2=(.64, .9, .4), c1=(.72, .72, 0), c1b=(.8, .7, 0)),
+            gato=dict(c6=(.55, .8, .34), c5=(.54, .78, .34), c4=(.54, .78, .34), c3=(.52, .76, .34), c2=(.52, .74, .34), c1=(.66, .66, 0), c1b=(.8, .7, 0)))
+def loft(P, a, b, more=None, n=13, c=18):
+    """a tube of oval section along the points P: half width a (sideways) and half height b; `more` is added to both away from its ends"""
+    from scipy.interpolate import CubicSpline
+    P = np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, s[-1], n); C = CubicSpline(s, P); X, D = C(t), C(t, 1); D /= np.linalg.norm(D, axis=1)[:, None]; ref = np.array([0., 0, 1]) if np.abs(D[:, 0]).mean() > .75 else np.array([1., 0, 0]); W = ref - D * (D @ ref)[:, None]; W /= np.linalg.norm(W, axis=1)[:, None]; H = np.cross(D, W); q = t / s[-1]
+    if more: k = lambda e: np.clip((e - .1) / .2, 0, 1)**2 * (3 - 2 * np.clip((e - .1) / .2, 0, 1)); g = more * np.minimum(k(q), k(1 - q)); a, b = .9 * a + (.1 * a + g) * (g > 0), .9 * b + (.1 * b + g) * (g > 0)
+    else: a, b = np.full(n, float(a)), np.full(n, float(b))
+    th = np.linspace(0, 2 * np.pi, c, endpoint=False); V = X[:, None] + (a[:, None] * np.cos(th))[..., None] * W[:, None] + (b[:, None] * np.sin(th))[..., None] * H[:, None]; i = np.arange(n - 1)[:, None] * c + np.arange(c); j = np.arange(n - 1)[:, None] * c + (np.arange(c) + 1) % c; F = np.r_[np.c_[i.ravel(), j.ravel(), (j + c).ravel()], np.c_[i.ravel(), (j + c).ravel(), (i + c).ravel()]]; V = np.r_[V.reshape(-1, 3), X[:1], X[-1:]]; m = n * c; e = np.arange(c); F = np.r_[F, np.c_[(e + 1) % c, e, np.full(c, m)], np.c_[e + m - c, (e + 1) % c + m - c, np.full(c, m + 1)]]; T = trimesh.Trimesh(V, F, process=False); return T if T.volume > 0 else trimesh.Trimesh(V, F[:, ::-1], process=False)
+def pierce(B, sp, u):
+    """the bones of the neck with the foramina of their transverse processes; B: {id: (points, faces)}"""
+    B = dict(B); say = []
+    for n, (a, b, wall) in HOLE[sp].items():
+        k = n[:2]; new = trimesh.Trimesh(np.asarray(B[k][0], float) / u, np.asarray(B[k][1]), process=True)
+        if not new.is_watertight: say.append(f'{n}: open mesh'); continue
+        for sg in (1, -1):
+            P = np.asarray(COURSE[sp][n]) * [sg, 1, 1]
+            if wall: new = trimesh.boolean.union([new, loft(P, a, b, wall)], engine='manifold')
+            new = trimesh.boolean.difference([new, loft(P, a, b)], engine='manifold')
+        parts = new.split(only_watertight=False); new = max(parts, key=lambda q: abs(q.volume)); say.append(f'{n}: {len(parts)} piece(s), holes {(2 - new.euler_number) // 2}, {len(new.faces)} faces'); B[k] = (np.asarray(new.vertices) * u, np.asarray(new.faces))
+    return B, say
+def lane(sp, parts, up=0., back=False):
+    """stations for the tables of ways.py through the foramina of some vertebrae: fixed places, `up` a share of the half height above the middle of the foramen (in the arch of the atlas: towards the tail). back: from the head to the tail"""
+    out = []
+    for n in parts.split():
+        P = np.asarray(COURSE[sp][n], float); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1)[:, None]; a, b, _ = HOLE[sp].get(n, (1., 1., 0))
+        if n == 'up': P = P - up * np.array([.8, 0, 0])                         # over the border of the atlas side by side, the artery medially
+        elif n == 'c1b': W = np.array([0., 0, 1]) - D * D[:, 2:]; P = P - up * a * W / np.linalg.norm(W, axis=1)[:, None]
+        else: H = np.cross(D, [1., 0, 0]); H /= np.linalg.norm(H, axis=1)[:, None]; H *= np.sign((H @ [0, 1., 0]).sum()); P = P + up * b * H
+        out += list(P)
+    out = out[::-1] if back else out; return ' | '.join(f'{x:.2f} {y:.2f} {z:.2f} f' for x, y, z in out)

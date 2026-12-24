@@ -22,6 +22,10 @@ class Cast:
         """height of the surface seen from below (or from above) at x, z"""
         p = np.c_[np.broadcast_to(x, np.shape(z)), np.zeros(np.shape(z)), z]; sg = 1. if up else -1.; p[:, 1] = -sg * s.far; return p[:, 1] + sg * s(p, [0, sg, 0])
 LOBES = ('lobus_parietalis', 'lobus_frontalis', 'lobus_piriformis', 'lobus_temporalis', 'lobus_occipitalis')
+def into(NV, sp, u, q):
+    """the vertebral artery from the hole in the arch of the atlas to the start q of the basilar artery: beside the cord, then under it"""
+    from canal import COURSE
+    e = np.asarray(COURSE[sp]['c1b'][-1], float) * u; rc = float(np.max(NV['medulla_spinalis'][0][1][:6])); d = q - e; P = through([e, [1.16 * rc + .75 * u, e[1] + .3 * d[1], e[2] + .3 * d[2]], [.6 * rc, q[1] - .1 * u, e[2] + .7 * d[2]], q], 1. * u); return P, np.linspace(.42, .45, len(P)) * u
 def head_vessels(Q, NV, VS, mm, sp):
     u = mm if mm < 1 else 1.8; by = {q['id']: q for q in Q}; st = 1. * u; out = {}; ends = lambda P, r0, r1: (np.asarray(P), np.linspace(r0, r1, len(P)) * u); mir = np.array([-1., 1, 1]); V = lambda n: by[n]['v']
     def add(n, P, r0, r1, both=False):
@@ -30,9 +34,7 @@ def head_vessels(Q, NV, VS, mm, sp):
     # ---- basilar artery: under the medulla and the pons, fed by the vertebral arteries inside the atlas --------------------------
     stem = Cast(Q, ('medulla_oblongata', 'pons', 'mesencephalon')); base = Cast(Q, LOBES + ('medulla_oblongata', 'pons', 'mesencephalon', 'diencephalon', 'bulbus_olfactorius')); hy = V('hypophysis'); zc = hy[:, 2].mean(); a, b = hy[:, 0].max() + 1.2 * u, np.ptp(hy[:, 2]) / 2 + 1.7 * u; m0 = V('medulla_oblongata')[:, 2].min() + .6 * u; rb = .5
     z = np.linspace(m0, zc - b, 16); y = stem.side(.05 * u, z); ok = np.isfinite(y); y = np.interp(z, z[ok], y[ok]); B = soft(np.c_[0 * z, y - (rb + .05) * u, z], 3); add('a_basilaris', B, .5, .45)
-    e = np.asarray(VS['a_vertebralis'][0][0][-1], float); co = np.asarray(NV['medulla_spinalis'][0][0], float); rc = float(np.max(NV['medulla_spinalis'][0][1])); q = B[0]; zi = .5 * (e[2] + q[2]); t = unit(B[1] - B[0]); L = through([e, [.72 * rc + .5 * u, .5 * (e[1] + q[1]), e[2] + .30 * (q[2] - e[2])], [.42 * rc, q[1] - .1 * u, e[2] + .68 * (q[2] - e[2])], q], st); Y0, r0 = np.asarray(VS['a_vertebralis'][0][0], float), VS['a_vertebralis'][0][1]; J = np.r_[Y0, L[1:]]; k = len(Y0) - 1; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(J, axis=0), axis=1))]; w = np.clip(1.6 - np.abs(s - s[k]) / (9 * u), 0, 1); w[[0, -1]] = 0
-    for _ in range(60): Z = J.copy(); Z[1:-1] = .5 * J[1:-1] + .25 * (J[:-2] + J[2:]); J = J + (Z - J) * w[:, None]
-    VS['a_vertebralis'] = [(J[:k + 1], r0), ends(J[k:], .5, .45)]
+    VS['a_vertebralis'] = [VS['a_vertebralis'][0], into(NV, sp, u, B[0])]
     # ---- arterial circle round the pituitary, and the arteries that leave it ------------------------------------------------------------
     th = np.radians(np.linspace(0, 180, 25)); x, z = a * np.sin(th), zc - b * np.cos(th); y = base.side(np.maximum(x, .3 * u), z); ok = np.isfinite(y); y = soft(np.interp(th, th[ok], y[ok]), 10) - .42 * u; ring_ = np.c_[x, y, z]; ring_[0] = B[-1]; ring_ = np.r_[ring_[:1], soft(ring_, 3)[1:]]; add('circulus_arteriosus', ring_, .42, .34, True)
     def hug(o, D, r):

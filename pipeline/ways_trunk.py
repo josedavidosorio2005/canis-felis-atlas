@@ -3,6 +3,7 @@ recurrent nerve turns round it, on the right it turns round the subclavian arter
 Stations: x y z in mm of the cat (dog: / 1.8); 'L y z gap' and 'X y z gap' = on the left and on the right face of the heart and its great vessels; 'D x y gap' = on the diaphragm;
 'O z right up' = beside the oesophagus; 'B x z gap' = below the wall of the belly, 'I x z gap' = on its inner side, over the rectus; 'V level lateral dorsal' = beside the spine (0 = first vertebra of the neck); '= k from to m' = a part of the path as it was, free; k' = the same on the other side"""
 from common import *
+from canal import lane
 
 def same(old, **pick):
     """cords that keep their course: only led out of what they run through"""
@@ -14,6 +15,7 @@ def same(old, **pick):
 KEPT = dict(truncus_vagosympathicus=None, truncus_sympathicus=None, n_accessorius=None, nn_intercostales=None, aa_intercostales_dorsales=None, vv_intercostales_dorsales=(None, 'v_azygos_dextra'), n_costoabdominalis=None, n_iliohypogastricus_cranialis=None, n_iliohypogastricus_caudalis=None,
             n_ilioinguinalis=None, n_genitofemoralis=None, a_renalis=None, a_phrenicoabdominalis=None, a_testicularis=None, v_testicularis=None, a_ovarica=None, v_ovarica=None, a_circumflexa_ilium_profunda=None, a_epigastrica_cranialis=None,
             a_gastrica_sinistra=None, a_uterina=None, nn_splanchnici=None)
+FIXED = dict(nn_cervicales=range(4, 16))                                     # these stay where they are, in their foramina
 # the way out of a part a cord ran through: {cord: ((part, direction), ...)}. Without a rule: the nearest face
 PSOAS, FLANK = (('iliopsoas', (0, -1, 0)), ('psoas_minor', (0, -1, 0)), ('quadratus_lumborum', (0, -1, 0))), (('rectus_abdominis', (0, 1, 0)),)
 RIB = lambda p: (.25 * np.sign(p[0]), 1, 0) if abs(p[0]) < 12 else (np.sign(p[0]), .2, 0)         # beside the spine upwards, further out towards the wall
@@ -31,8 +33,6 @@ v_brachiocephalica 2. 2.5 : 10.5 92.6 106.2 f | 7.4 89.6 102.6 | 2.8 87.9 98.6 |
 v_brachiocephalica 2. 2.4 : -10.5 92.6 106.2 f | -9.6 89.2 102.6 | -7.4 88.4 97.6 | -5.6 90.2 92.4 | -4.8 93.4 87.4 f
 truncus_costocervicalis .8 .5 < a_subclavia : 10.6 100.2 102 | 11.8 103.6 102.6 | 11.8 107.4 103.4 | 10.4 111 105.4 | = 0 .55 1 m
 truncus_costocervicalis .5 .28 < truncus_costocervicalis : 11.2 106.6 102 | 10.4 108.4 98 | 9.8 109.2 93 | 9 110.6 88
-a_vertebralis .8 .5 < a_subclavia : 11 100.2 103 | 11.4 104 106.5 | 11.6 109 110.5 | 10.4 114.5 115 | = 0 .32 1 m
-v_vertebralis .55 .85 > v_brachiocephalica : = 0 0 .64 m | 12.2 113.5 117 | 13 108 112.6 | 12.6 101 110.2 | 9.6 91.6 105.4
 a_thoracica_interna .8 .5 < a_subclavia : 8.6 99.8 98.8 | 7 96 101.6 | 4.4 91 101.8 | 3.4 85 99 | 4.2 79.6 94.6 | = 0 .3 1 m
 a_thoracica_interna .8 .5 < a_subclavia : -8 95.8 104.4 | -6.4 92 104 | -4.8 87 101.4 | -3.6 82.6 97.6 | -4.2 79 94 | = 0' .3 1 m
 v_thoracica_interna .55 .9 : = 0 0 .6 m | 3 80 90 | -.6 86 90.5 | -3 90 88.6 f
@@ -89,8 +89,6 @@ v_brachiocephalica 2. 2.5 : 7.7 52.2 149.2 f | 5.6 50.4 146.2 | 2.2 49.4 142.4 |
 v_brachiocephalica 2. 2.4 : -7.7 52.2 149.2 f | -8 50.4 146 | -7 50.8 141.4 | -5.6 53.6 137.4 | -4.8 56.8 134 f
 truncus_costocervicalis .8 .5 < a_subclavia : 9.6 62.2 147.8 | 10.6 65 148.2 | 10.6 69.4 149 | 9.4 73.4 150.6 | = 0 .5 1 m
 truncus_costocervicalis .5 .28 < truncus_costocervicalis : 10.2 69.6 147 | 9.4 72.4 143.4 | 8.6 74 138 | 8 75 131
-a_vertebralis .8 .5 < a_subclavia : 9.6 62 147 | 10.6 65 151 | 10.4 69 154 | 8.8 74.4 158 | = 0 .32 1 m
-v_vertebralis .55 .85 > v_brachiocephalica : = 0 0 .66 m | 10.8 75 159 | 11.6 70.6 155.6 | 11.4 62 153 | 7.4 51.8 148.4
 a_thoracica_interna .8 .5 < a_subclavia : 8.2 61 145.6 | 7.2 58 147.4 | 5 53.4 147.4 | 3.6 48 144.4 | 4.4 43 140 | = 0 .32 1 m
 a_thoracica_interna .8 .5 < a_subclavia : -7 57.8 148.4 | -6 53.4 148.2 | -4.6 49 146 | -3.6 46 143.4 | -4.4 43 140 | = 0' .32 1 m
 v_thoracica_interna .55 .9 : = 0 0 .58 m | 3.2 42.6 137 | -.6 48 137 | -3.2 53 135.4 f
@@ -139,3 +137,32 @@ n_phrenicus .4 .2 < n_phrenicus' : D -13 45 .25 | D -12 38 .25 | D -11 30 .25
 n_phrenicus .4 .2 < n_phrenicus' : D -17 52.6 .25 | D -20 53 .25 | D -23 53 .25
 n_phrenicus .4 .2 < n_phrenicus' : D -13.6 57.4 .25 | D -11 61 .25 | D -8 63.6 .25
 """)
+
+# the vertebral vessels through the foramina of the neck (canal.py), the third cord of the artery is the one that joins the basilar artery (head_vessels.py);
+# the first two nerves of the neck: the first through the arch of the atlas and round its notch, the second between atlas and axis
+first = lambda s: s.split(' | ')[0]
+NECK = dict(perro=f"""
+a_vertebralis .8 .46 < a_subclavia : 11 100.2 103 | 11.4 104 107.5 | 11 108 113.4 | 9.4 111.3 118 f | 8.4 113.4 118.8 f | 7.8 115.1 119.2 f | 7.1 117 119.6 f | 6.7 118.6 119.9 f | 6.3 119.8 120.4 f | 5.6 120.7 120.7 f | 5.1 121.5 120.6 f | 4.8 122.3 120.4 f | 4.8 123.2 120.2 f | 5 124.2 120 f | {first(lane('perro', 'c6', .42))}
+a_vertebralis .46 .42 : {lane('perro', 'c6 c5 c4 c3 c2 up c1 way c1b', .42)}
+a_vertebralis .42 .45 : = 1 0 1
+v_vertebralis .36 .42 : {lane('perro', 'c6 c5 c4 c3 c2 up c1', -.48, True)}
+v_vertebralis .42 .85 > v_brachiocephalica : {first(lane('perro', 'c6', -.48))} | 5.1 124.2 120.7 f | 4.9 123.3 120.8 f | 5 122.4 121 f | 5.2 121.6 121.2 f | 5.6 120.7 121.3 f | 6.2 119.9 121.4 f | 6.9 119.1 121.2 f | 7.6 117.9 120.6 f | 8.3 116.5 120.1 f | 9.1 114.5 119.8 f | 9.8 112.8 119.3 f | 10.9 110.7 118.2 | 12.6 107.6 114 | 12.6 101 110.2 | 9.6 91.6 105.4
+nn_cervicales .36 .52 : 1.2 172.3 168.7 f | 2.8 173 169.9 f | {lane('perro', 'c1b', -.6, True)} | 10.5 174 169.5 f | 12.1 173.1 169.9 f | 12.7 171.6 170.1 f | 12.4 170.2 170.4 f | 12.2 168.9 170.6 f
+nn_cervicales .4 .26 : 8.65 174.18 169.88 f | 9.6 176 169.2 | 10.8 178.4 167.4 | 12 180.4 165.1 i
+nn_cervicales .5 .62 : 1.2 168 158.6 f | 2.8 167.2 158.6 f | 4.6 166.7 158.3 f | 6.2 166.6 157.6 f | 7.5 166.5 156.3 f | 8.6 165.7 154.9 f | 10.4 163.2 154.7 f | 11.4 161.3 155.1 f
+nn_cervicales .5 .34 : 7.5 166.5 156.3 f | 8.2 167.8 154.8 f | 9.6 170 153.4 | 11.6 172.6 152.6 i
+""", gato=f"""
+a_vertebralis .8 .36 < a_subclavia : 9.6 62 147 | 10.6 65 151 | 10.4 69 154 | 8.6 74.4 158 | 6.4 79.4 162.6 f | {first(lane('gato', 'c6', .42))}
+a_vertebralis .36 .34 : {lane('gato', 'c6 c5 c4 c3 c2 up c1 way c1b', .42)}
+a_vertebralis .34 .45 : = 1 0 1
+v_vertebralis .3 .33 : {lane('gato', 'c6 c5 c4 c3 c2 up c1', -.48, True)}
+v_vertebralis .33 .85 > v_brachiocephalica : {first(lane('gato', 'c6', -.48))} | 7.6 78.6 162 | 10.4 74.5 159 | 11.6 70.6 155.6 | 11.4 62 153 | 7.4 51.8 148.4
+nn_cervicales .32 .5 : 1.2 106.4 213 f | 3.4 106 212.6 f | {lane('gato', 'c1b', -.6, True)} | 11.2 104.8 213.5 f | 11.4 104.1 215.4 f | 11.2 102.4 216.4 f | 11 100.4 216.6 f
+nn_cervicales .34 .24 : 10.95 104.71 212.88 f | 11.9 106.8 213.3 | 13.6 108.8 213.8 | 15.7 110.3 213.9 i
+nn_cervicales .45 .6 : 1.2 101.1 205.8 f | 2.8 101.7 206 f | 4.2 102 205.6 f | 5.7 101.8 204 f | 6 101.1 202.3 f | 6.2 100.5 200.8 f | 6.9 99.6 199.5 f | 8.4 98.1 198.8 f | 9.8 96.3 199.1 f
+nn_cervicales .45 .3 : 6.9 99.6 199.5 f | 7.4 101.1 198.2 f | 8.8 103.6 198 | 10.6 106.4 198.2 i
+""")
+def way(sp, old):
+    """the whole table of the trunk"""
+    stay = '\n'.join(f"{n} {float(np.min(old[n][i][1])):.3f} {float(np.max(old[n][i][1])):.3f} : = {i} 0 1" if i % 2 == 0 else f"{n} {float(old[n][i][1][0]):.3f} {float(old[n][i][1][-1]):.3f} : = {i} 0 1" for n, k in FIXED.items() for i in k)
+    return WAY[sp] + NECK[sp] + stay + '\n' + same(old, **KEPT)
