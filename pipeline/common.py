@@ -20,7 +20,7 @@ MID = ('n_vagus', 'n_phrenicus', 'n_laryngeus_recurrens', 'v_thoracica_interna',
 TRONCO = ('aorta', 'aorta_abdominalis', 'truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales', 'vena_cava_cranialis', 'vena_cava_caudalis', 'vena_cava_abdominalis')
 
 # passive parts of the joints: they belong to the system of the muscles, with a layer of their own
-LIGA = ('lig_', 'meniscus', 'disci', 'nuclei')
+LIGA = ('lig_', 'ligg_', 'meniscus', 'disci', 'nuclei', 'retinaculum_', 'fibrocartilago_', 'membrana_', 'discus_', 'symphysis_')
 # lymph nodes beside the great vessels: each side has its own place, so both are modelled
 CENTRAL = ('ln_sternalis', 'ln_tracheobronchialis', 'ln_jejunalis', 'ln_iliacus_medialis')
 

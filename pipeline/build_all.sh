@@ -14,7 +14,7 @@ paso coyote.py register.py
 paso dog_skeleton.py
 rm -f "$ATLAS_WORK/dog_skel0.pkl"; paso dog_pose.py       # standing pose
 paso transfer.py
-rm -f "$ATLAS_WORK"/{cat_base,dog_skel,dog_muscles}_raw.pkl; paso tail.py       # the root of the tail lifted into its natural curve
+rm -f "$ATLAS_WORK"/{cat_base,dog_skel,dog_muscles}_raw.pkl; paso tail.py       # the root of the tail is lifted, and hock.py seats talus and calcaneus by their joint faces
 paso endocast.py
 paso brain.py
 paso nervous_build.py deep_build.py

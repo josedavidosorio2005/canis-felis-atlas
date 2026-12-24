@@ -30,6 +30,7 @@ def lift(sp):
         if not os.path.exists(W(raw(n))): shutil.copy(W(n), W(raw(n)))
     X = [load(raw(n)) for n in files]; (B, M), more = (X[0], ()) if sp == 'gato' else ((X[0][0], X[1]), X[0][1:]); T = Tail(B, sp, 1 / 140 if sp == 'gato' else 1.8)
     B = {n: (T.bone(int(n[2:]), v), f) if n[:2] == 'cd' and n[2:].isdigit() else (v, f) for n, (v, f) in B.items()}; M = {n: (T(v) if n in ALL else T(v, (7., 19.)) if n in PART else v, f) for n, (v, f) in M.items()}
+    from hock import seat; B, M = seat(B, M, sp, 1 / 140 if sp == 'gato' else 1.8)          # talus and calcaneus in their place
     if sp == 'gato': save((B, M), files[0])
     else: save((B, *more), files[0]); save(M, files[1])
     print(sp, 'turned by', T.turn[:9].round(1).tolist(), 'end of the tail moved', ((T.K[-1] - T.J[-1]) / T.u).round(1).tolist())
