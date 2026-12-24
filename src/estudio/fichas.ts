@@ -24,8 +24,8 @@ export const nombre = (id: string) => FICHAS[id]?.n ?? id;
 export const latin = (id: string) => FICHAS[id]?.la ?? '';
 export const campo = (id: string, k: string) => FICHAS[id]?.c.find((c) => c[0] === k)?.[1];
 
-/** parts that can also be chosen as one: the skull, the hyoid bones and the larynx. Their parts are listed under them */
-export const GRUPOS: Record<string, string[]> = Object.fromEntries(['cranium', 'os_hyoideum', 'larynx'].map((g) => [g, Object.keys(FICHAS).filter((id) => id !== g && FICHAS[id].g === FICHAS[g].g)]));
+/** parts that can also be chosen as one: the skull, the hyoid bones, the larynx and the liver. Their parts are listed under them */
+export const GRUPOS: Record<string, string[]> = Object.fromEntries(['cranium', 'os_hyoideum', 'larynx', 'hepar'].map((g) => [g, Object.keys(FICHAS).filter((id) => id !== g && FICHAS[id].g === FICHAS[g].g)]));
 /** the same list with each group replaced by its parts */
 export const abrir = (l: Iterable<string>) => [...l].flatMap((id) => GRUPOS[id] ?? [id]);
 export const grupoDe = (id: string) => Object.keys(GRUPOS).find((g) => GRUPOS[g].includes(id));

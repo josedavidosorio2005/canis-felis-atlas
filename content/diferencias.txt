@@ -14,9 +14,12 @@ Vena para extraer sangre|Cefálica, safena lateral y yugular|Cefálica, safena m
 Riñones|Poco móviles; el derecho casi no se palpa|Muy móviles, con venas en la superficie; se palpan los dos|ren_sinister ren_dexter
 Estómago y píloro|En «C», píloro a la derecha|En «J», píloro cerca de la línea media|gaster duodenum
 Ciego|En espiral|Corto, en forma de coma|caecum
+Colédoco y conducto pancreático|Se abren por separado en el duodeno|Suelen unirse antes de abrirse|ductus_choledochus vesica_fellea duodenum pancreas
 Próstata|Grande, única glándula accesoria|Pequeña, más un par de glándulas bulbouretrales|prostata gl_bulbourethralis
 Pene|Bajo el abdomen, con hueso peneano y bulbo del glande|En el periné, dirigido hacia atrás y con espículas|penis os_penis
 Ovulación|Espontánea|Inducida por la cópula|ovarium uterus
+Bolsa del ovario|Casi cerrada y con grasa: tapa el ovario|Abierta en parte: el ovario se ve|bursa_ovarica ovarium tuba_uterina
+Ligamento redondo del útero|Cruza el canal inguinal dentro del proceso vaginal|Se pierde junto al anillo inguinal; no hay proceso vaginal|lig_teres_uteri uterus
 Pupila|Redonda|Hendidura vertical|bulbus_oculi
 Esófago|Músculo estriado completo|Músculo liso en el tercio caudal|oesophagus
 Bulla timpánica|Una sola cámara|Dos cámaras separadas por un tabique|temporale

@@ -21,6 +21,8 @@ TRONCO = ('aorta', 'aorta_abdominalis', 'truncus_pulmonalis', 'aa_pulmonales', '
 
 # passive parts of the joints: they belong to the system of the muscles, with a layer of their own
 LIGA = ('lig_', 'ligg_', 'meniscus', 'disci', 'nuclei', 'retinaculum_', 'fibrocartilago_', 'membrana_', 'discus_', 'symphysis_')
+# the lobes of the liver, which can also be chosen as one
+LIVER = ('lobus_hepatis_sinister_lateralis', 'lobus_hepatis_sinister_medialis', 'lobus_quadratus', 'lobus_hepatis_dexter_medialis', 'lobus_hepatis_dexter_lateralis', 'lobus_caudatus')
 # lymph nodes beside the great vessels: each side has its own place, so both are modelled
 CENTRAL = ('ln_sternalis', 'ln_tracheobronchialis', 'ln_jejunalis', 'ln_iliacus_medialis')
 

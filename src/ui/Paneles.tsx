@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { CAPAS, REGIONES, type Capa } from '../estudio/capas';
+import { CAPAS, delSexo, REGIONES, sexoDe, type Capa } from '../estudio/capas';
 import { centrar, enPuesto, irA, irVista, mostrarJuntas, verAccidentes } from '../estudio/escena';
 import * as E from '../estudio/estado';
 import { buscar, DIFERENCIAS, enRegion, FICHAS, type Hallazgo } from '../estudio/fichas';
@@ -71,7 +71,7 @@ function PanelCapas() {
         </div>
         <div>
           <h2>Sexo</h2>
-          <div class="opciones">{([['m', 'Macho'], ['h', 'Hembra']] as const).map(([k, t]) => <button key={k} aria-pressed={E.sexo.value === k} onClick={() => { E.sexo.value = k; }}>{t}</button>)}</div>
+          <div class="opciones">{([['m', 'Macho'], ['h', 'Hembra']] as const).map(([k, t]) => <button key={k} aria-pressed={E.sexo.value === k} onClick={() => { if (E.sel.value && !delSexo(E.sel.value.id, k)) E.elegir(null); E.sexo.value = k; }}>{t}</button>)}</div>
         </div>
       </section>
       {!rx && <p class="nota">Desliza el control vertical junto al modelo para disecar capa por capa. También puedes tocar una parte y ocultarla.</p>}
@@ -84,7 +84,7 @@ const abiertos = new Set<string>();
 function PanelIndice() {
   const q = useSignal(''), campo = useRef<HTMLInputElement>(null), pide = pideBuscar.value;
   useLayoutEffect(() => { if (pide) campo.current?.focus(); }, [pide]); // before the next key arrives
-  const hay = (id: string) => E.existe(id), hallados: Hallazgo[] = q.value.trim() ? buscar(q.value, hay) : [];
+  const hay = E.existe, hallados: Hallazgo[] = q.value.trim() ? buscar(q.value, E.esta) : []; // the search finds the parts of both sexes
   const arbol = useMemo(() => {
     const m = new Map<Capa, Map<string, string[]>>();
     for (const id of Object.keys(FICHAS)) {
@@ -96,7 +96,7 @@ function PanelIndice() {
     }
     return m;
   }, [E.quien.value, E.sexo.value, E.region.value, E.indices.value]);
-  const guardadas = marcadas.value.filter(hay), ocultas = [...E.ocultas.value];
+  const guardadas = marcadas.value.filter(E.esta), ocultas = [...E.ocultas.value];
   return (
     <div class="cuerpo indice">
       <div class="busca"><I.Buscar /><input ref={campo} type="search" placeholder="Bíceps, fémur, n. radialis…" aria-label="Buscar en español o en latín" value={q.value} onInput={(e) => { q.value = e.currentTarget.value; }} onKeyDown={(e) => { if (e.key === 'Enter' && hallados[0]) ir(hallados[0]); }} /></div>
@@ -143,7 +143,7 @@ function Fila({ h }: { h: Hallazgo }) {
     <li>
       <button class="parte" aria-current={s ? 'true' : undefined} onClick={() => ir(h)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') E.encima.value = { especie: E.especies.value[0], id: h.id, lado: 'i' }; }} onPointerLeave={() => { E.encima.value = null; }}>
         <span>{h.n}</span><em lang="la">{h.la}</em>
-        {h.acc && <small>{FICHAS[h.id].n}</small>}
+        {h.acc ? <small>{FICHAS[h.id].n}</small> : !delSexo(h.id, E.sexoVisto.value) && <small>{sexoDe([h.id]) === 'h' ? 'Hembra' : 'Macho'}</small>}
       </button>
     </li>
   );

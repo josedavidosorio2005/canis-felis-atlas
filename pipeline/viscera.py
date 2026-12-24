@@ -12,7 +12,7 @@ from axial import unit
 from fields import either as cap, both as cup, signed, surface          # inside positive: cap = what both share, cup = both together
 from scipy import ndimage as ndi
 from scipy.interpolate import CubicSpline, PchipInterpolator
-LOBES = ('lobus_hepatis_sinister_lateralis', 'lobus_hepatis_sinister_medialis', 'lobus_quadratus', 'lobus_hepatis_dexter_medialis', 'lobus_hepatis_dexter_lateralis', 'lobus_caudatus')
+LOBES = LIVER
 DO = dict(
     perro=dict(lo=(-27, 24, -126), hi=(27, 121, 48), h=.6, seed=(0, 78, 0), core=2.4, wide=8.,
                snout=(-13., 4., 80., 101., 3.), crus=(-9.5, 97.5, 24., 14.), end=(-14., 47.), hilum=[(5, -5, 88), (36, -5, 80)], mid=18., tilt=1.2, lobes=(50, 13, -16, -70), short=(23., 28.), 
@@ -21,7 +21,7 @@ DO = dict(
                duo=[(-13.2, 81, 3.5), (-13.6, 85.5, 8.4), (-13.8, 91, 7.2), (-13.4, 92.4, -2), (-13.3, 92.6, -14), (-13.2, 92.2, -27), (-13.6, 90.4, -39), (-15, 86, -50), (-15.5, 83, -62), (-13, 82, -76), (-7, 84, -85), (1, 87, -84), (5, 91, -74), (6.5, 93.5, -60), (7, 94, -46), (8, 90, -38)],
                jej=[(8, 90, -38), (8, 80, -36), (2, 72, -44), (-6, 70, -52), (6, 70, -60), (-4, 72, -68), (6, 76, -78), (2, 82, -90), (-6, 88, -86), (-7, 92, -74)], into=(5.5, -2.5, 0),
                gland=[(-9.6, 97.4, -48), (-9, 97, -38), (-8.6, 95.4, -27), (-8.4, 92.6, -15), (-8.8, 89.4, -5), (-5, 88.6, -9), (-1, 94, -15), (4, 97.6, -25), (8, 97.4, -34), (11.4, 98.2, -46)],
-               r=3.9, long=1330., root=(-46., 22), ileum=80., roof=99., front=4., stem=[(-4.8, 97, -52), (-3.4, 92, -57), (-1.5, 85, -60)], heart=[(-.5, 79, -56), (3.4, 13, 23)], full=(5., -8., 6.)),
+               r=3.9, long=1235., root=(-46., 22), ileum=80., roof=99., front=4., stem=[(-4.8, 97, -52), (-3.4, 92, -57), (-1.5, 85, -60)], heart=[(-.5, 79, -56), (3.4, 13, 23)], full=(5., -8., 6.)),
     gato=dict(lo=(-40, 6, -140), hi=(40, 100, 97), h=.7, seed=(0, 48, 20), core=2.4, wide=9.,
               snout=(-19., 4., 42., 70., 30.), crus=(-10., 66., 56., 17.), end=(4., 94.), hilum=[(25, -7, 56), (75, -6, 50)], mid=48., tilt=.72, lobes=(47, 10, -17, -68), short=(27., 62.), 
               caudate=[(-9, 59, 34, 5.8), (-14.5, 65, 26, 7.8), (-20, 69.5, 15, 8.4), (-23, 71.5, 5, 6.4)], papilla=[(-7, 52.5, 33, 4.4), (-6.4, 46, 25, 6.), (-6.4, 39.5, 15, 4.8)],
@@ -110,9 +110,9 @@ def wall(Q, G, D):
 def egg(G, c, a):
     """distance to an ellipsoid, inside positive, near its face"""
     x, y, z = G.X - c[0], G.Y - c[1], G.Z - c[2]; q = np.sqrt((x / a[0])**2 + (y / a[1])**2 + (z / a[2])**2); return ((1 - q) * q / np.maximum(np.sqrt((x / a[0]**2)**2 + (y / a[1]**2)**2 + (z / a[2]**2)**2), 1e-3)).astype(np.float32)
-def opened(F, r, h):
-    """the field without what is thinner than a ball of radius r"""
-    k = F > r; return np.where(k, F, r - ndi.distance_transform_edt(~k) * h).astype(np.float32)
+def opened(F, r, h, more=0.):
+    """the field without what is thinner than a ball of radius r; more: so many cells are given back at the edges"""
+    k = F > r; return np.where(k, F, r - (ndi.distance_transform_edt(~k) - more) * h).astype(np.float32)
 def notch(G, D): x, y, z, w = D['crus']; return cap(G.Y - y, z - w * np.clip((1. - G.X) / (1 - x), 0, 2)**2 - G.Z, 1.5)          # where the right crus of the diaphragm comes down
 def cleaned(L, G, D):
     """the scanned liver without the piece of pancreas and the crura"""
@@ -130,6 +130,7 @@ def liver(L0, W, hard, G, D, cat, cava):
     F = dict(zip(LOBES, (np.where(up, hinge, B1), np.where(up, -9., np.minimum(-B1, cup(B2, np.minimum(far, mid), 2.))), np.where(up, -9., cap(np.minimum(-B2, B3), -far, 3.)), np.where(up, -9., np.minimum(cup(-B3, np.minimum(far, -mid), 2.), B4)), np.where(up, -hinge, -B4)))); out = {}
     for n, q in F.items(): out[n] = cap(L, np.minimum(q - .2, -np.maximum(ca, gb) - .3), 1.6).astype(np.float32)
     out[LOBES[5]] = np.minimum(ca, -gb - .3).astype(np.float32); out['vesica_fellea'] = gb.astype(np.float32)
+    for n in LOBES: out[n] = np.minimum(out[n], opened(out[n], .7 if not cat else .9, h, 1.))                  # no ragged webs
     for n, q in out.items(): l, k = ndi.label(q > 0); out[n] = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, q, np.minimum(q, -.3)).astype(np.float32) if k > 1 else q
     return out
 # ---- the bowel ------------------------------------------------------------------------------------------------------------------
@@ -185,7 +186,7 @@ def fan(G, free, X, r, start, K, rv, dear, beyond=None):
         while q['on'] is not None: j, n = q['on']; cords[j]['load'][:n + 1] += 1; q = cords[j]
     room = Room(G, f); out = []
     for c in cords:
-        P = c['P']; P[0] = start if c['on'] is None else out[c['on'][0]][0][min(c['on'][1], len(out[c['on'][0]][0]) - 1)]; w = rv * c['load']**.42 if False else rv * np.maximum(c['load'], 1)**.36
+        P = c['P']; P[0] = start if c['on'] is None else out[c['on'][0]][0][min(c['on'][1], len(out[c['on'][0]][0]) - 1)]; w = rv * np.maximum(c['load'], 1)**.36
         for _ in range(3): P[1:-1] = .5 * P[1:-1] + .25 * (P[:-2] + P[2:])
         P, _ = room.rope(P, w, .1, 160); c['first'] = len(P); N, i, arc = c['N'], c['i'], []
         for d in (1, -1):                                                     # arcades
@@ -210,7 +211,8 @@ def viscera(Q, CT, VS, mm, sp):
     t0 = time.time(); u = mm if mm < 1 else 1.8; cat = sp == 'gato'; D = DO[sp]; G = Grid(D['lo'], D['hi'], D['h']); by = {q['id']: q for q in Q}; say = {}
     for q in Q: q['_'] = np.asarray(q['v'], float) / u
     W = wall(Q, G, D); raw = {n: closed(*weld(by[n]['_'], by[n]['f'])) for n in ('hepar', 'gaster')}; T = lambda c: (np.asarray(c[0], float) / u, np.asarray(c[1], float) / u * np.ones(len(c[0]))); clock = lambda n: say.setdefault('s', {}).update({n: round(time.time() - t0, 1)}); clock('wall')
-    por = max((T(c) for c in CT['vena_portae']), key=lambda c: c[1].max()); S = np.maximum.reduce([G.tube(*T(CT['_'][n])) for n in ('aorta', 'cava')] + [G.solid(*closed(*weld(by[n]['_'], by[n]['f']))) for n in ('vena_cava_abdominalis', 'vena_cava_caudalis') if n in by]); new = []; room = lambda *more: Room(G, np.minimum.reduce([W, -S, *(-f for f in more)])); like = {**{k: by['gaster'][k] for k in ('sys', 'capa', 'zona')}, 'side': 'M'}
+    por = max((T(c) for c in CT['vena_portae']), key=lambda c: c[1].max()); S = np.maximum.reduce([G.tube(*T(CT['_'][n])) for n in ('aorta', 'cava')] + [G.solid(*closed(*weld(by[n]['_'], by[n]['f']))) for n in ('vena_cava_abdominalis', 'vena_cava_caudalis') if n in by]); pl = por[0] if por[0][0, 2] < por[0][-1, 2] else por[0][::-1]; t = length(pl) / length(pl)[-1]; c, d = (np.array([np.interp(x, t, pl[:, j]) for j in range(3)]) for x in (.5, .6)); d = unit(d - c); e = unit(np.cross([0, 1., 0], d)); k = 1.15 if cat else 1.; S = np.maximum(S, np.maximum(*(np.maximum.reduce([egg(G, c + sg * e * (por[1].max() + 1.9 * k) + d * x, (1.9 * k, 2.7 * k, 3.2 * k)) for x in (-2., 0, 2.)]) for sg in (1, -1))).clip(-9))      # on either side of the portal vein there is room for the hepatic lymph nodes
+    new = []; room = lambda *more: Room(G, np.minimum.reduce([W, -S, *(-f for f in more)])); like = {**{k: by['gaster'][k] for k in ('sys', 'capa', 'zona')}, 'side': 'M'}
     def bend(n, gap, whole=False):
         """an organ gives way in place"""
         q = by[n]; k = room(); w = k.whole(q['_'], q['f'], gap) if whole else q['_']; w, _ = k.yields(w, q['f'], gap); d = float(np.linalg.norm(w - q['_'], axis=1).max())
@@ -226,7 +228,7 @@ def viscera(Q, CT, VS, mm, sp):
     # ---- stomach
     d, x0, w = D['full']; F0 = G.solid(*raw['gaster']); more = d * np.clip((G.X - x0) / w, 0, 1); hard = np.maximum(S, G.tube(duo[8:], r)); F = np.maximum(np.minimum(F0 + more, np.minimum(np.minimum(W, -hard), -L0) - .35), np.minimum(F0, np.minimum(W, -hard) - .35)); l, _ = ndi.label(F > 0); F = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, F, np.minimum(F, -.3)); Fg = ndi.gaussian_filter(F, 1.6); say['stomach'] = [int((x > 0).sum() * G.h**3) for x in (F0, Fg)]; put('gaster', *G.mesh(Fg, 4200, 0)); clock('stomach')
     # ---- liver and gallbladder, pancreas
-    oe = CT['_']['oesophagus']; oe = np.asarray(oe[0] if isinstance(oe, tuple) else oe, float)[:, :3] / u; H = liver(L0, W, np.maximum.reduce([S, Fd, Fg, G.tube(oe, 3.4)]), G, D, cat, T(CT['_']['cava'])[0])
+    oe = CT['_']['oesophagus']; oe = np.asarray(oe[0] if isinstance(oe, tuple) else oe, float)[:, :3] / u; H = liver(L0, W, np.maximum.reduce([S, Fd, Fg, *(G.tube(oe + [0, y, 0], 3.4 + .1 * y) for y in (0, 3, 6, 9, 12))]), G, D, cat, T(CT['_']['cava'])[0])        # the notch for the oesophagus is open above
     for n, q in H.items(): put(n, *G.mesh(q, 900 if n == 'vesica_fellea' else 2600)); say.setdefault('liver', {})[n] = int((q > 0).sum() * G.h**3)
     S = np.maximum.reduce([S, Fg, *H.values()]); clock('liver'); k = 1.15 if cat else 1.; p, bad = room(Fd, Fp).rope(line(D['gland'], 1.2), 1.3 * k, .25, 900, (0, 0)); sl = G.box(p.min(0), p.max(0), 7.); s = length(p) / length(p)[-1]; y = np.array([1, 1.9, 1.]); d, i = cKDTree(p * y).query(G.points(sl) * y, workers=2); F = np.full(G.n, -9., np.float32); F[sl] = (k * np.interp(s, [0, .06, .3, .5, .7, .95, 1], [2., 3.6, 5., 4.4, 5.2, 4.2, 2.4])[i] - d).reshape(F[sl].shape); F = ndi.gaussian_filter(np.minimum(F, np.minimum.reduce([W, -S, -Fd, -Fp]) - .3), .9); l, _ = ndi.label(F > 0); F = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, F, np.minimum(F, -.3)); say['pancreas'] = (int((F > 0).sum() * G.h**3), bad)
     v, f = G.mesh(F, 3000, 0); q = cKDTree(sample(v, f, int(trimesh.Trimesh(v, f, process=False).area / 11), 5)[0]).query(v, k=2)[0]; a = np.clip((q[:, 1] - q[:, 0]) / 1.2, 0, 1); put('pancreas', v + vnormals(v, f) * (.42 * a * a * (3 - 2 * a) - .3)[:, None], f); S = np.maximum(S, F); clock('pancreas')            # lobules
@@ -247,7 +249,7 @@ def viscera(Q, CT, VS, mm, sp):
     z, K = D['root']; cords = {}; A, ra = T(CT['a_mesenterica_cranialis'][0]); V, rv = T(CT['v_mesenterica_cranialis'][0]); base = np.minimum.reduce([W, -S, -Fd]); k = 1.15 if cat else 1.; way = np.minimum(G.tube(np.r_[A[-6:], stem], 5.), 0); dear = (34 * np.clip((r * 1.7 - W) / 3., 0, 1) + 34 * np.clip((G.Y - D['roof'] + 5) / 3, 0, 1) * np.clip(-way / 3, 0, 1)).astype(np.float32); art = fan(G, base, X, r, A[-1], K, .26 * k, dear); there = np.maximum.reduce([G.tube(p, q) for p, q in art if len(p) > 1]); V, rv = (V, rv) if V[0, 2] < V[-1, 2] else (V[::-1], rv[::-1]); i = int(np.abs(V[:, 2] - z).argmin()); vein = fan(G, base, X, r, V[i], K, .33 * k, dear, there); clock('vessels')
     cords['a_mesenterica_cranialis'] = [(A * u, ra * u)] + [(p * u, q * u) for p, q in art]; cords['v_mesenterica_cranialis'] = [(V[i:] * u, rv[i:] * u)] + [(p[::-1] * u, q[::-1] * u) for p, q in vein]; say['fan'] = [len(art), len(vein), sum(len(p) for p, _ in art + vein)]
     # ---- the skins
-    ves = np.maximum.reduce([there] + [G.tube(p, q) for p, q in vein if len(p) > 1]); P = even(X, 2.35); s = length(P); cut = int(np.searchsorted(s, s[-1] - D['ileum'])); Fb = G.tube(X, r); k = room(Fd, ves); put('jejunum', *snug(P[:cut + 1], r, k)); put('ileum', *snug(P[cut:], np.interp(s[cut:], [s[cut], s[-1] - 12, s[-1]], [r, r * .92, r * .8]), k, more=1.1, seed=9)); S = np.maximum(S, -99)
+    ves = np.maximum.reduce([there] + [G.tube(p, q) for p, q in vein if len(p) > 1]); P = even(X, 2.35); s = length(P); cut = int(np.searchsorted(s, s[-1] - D['ileum'])); Fb = G.tube(X, r); k = room(Fd, ves); put('jejunum', *snug(P[:cut + 1], r, k)); put('ileum', *snug(P[cut:], np.interp(s[cut:], [s[cut], s[-1] - 12, s[-1]], [r, r * .92, r * .8]), k, more=1.1, seed=9))
     Wd = np.minimum.reduce([W, -np.maximum.reduce([Fc, Fk, Fp, *H.values()]), -Fb, -ves]); put('duodenum', *snug(even(duo, 2.35), r, Room(G, Wd), more=1.06)); Wc = np.minimum.reduce([W, -Fb, -Fd, -ves]); q = even(np.c_[C, Rc], 2.3); put('colon', *snug(q[:, :3], q[:, 3], Room(G, Wc), k=18, more=1.02, wob=.025)); q = even(np.c_[Pk, Rk], 1.6); put('caecum', *snug(q[:, :3], q[:, 3], Room(G, Wc), k=16, more=1.02, wob=.05)); clock('skins')
     for q in Q: q.pop('_', None)
     return new, ('hepar', 'gaster', 'vesica_fellea', 'duodenum', 'jejunum_et_ileum', 'pancreas', 'colon', 'caecum'), cords, dict(G=G, W=W, S=S, bowel=X, duo=duo, colon=C, caecum=Pk), say
@@ -260,19 +262,21 @@ def others_(Q, u, q, names, G, m=4.):
             w = np.asarray(o['v'], float) / u * [sg, 1, 1]
             if (w.max(0) > G.lo).all() and (w.min(0) < hi).all(): F = np.maximum(F, G.solid(*closed(*weld(w, o['f'] if sg > 0 else o['f'][:, ::-1])), m))
     return F
-def press(Q, u, n, others, gap=.15, whole=False, h=.55, m=4., line_=None, cut=None):
-    """a part gives way in place to others -> the greatest way; one that is drawn on both sides gives way on both alike. line_: the axis of a tube with its radii, which moves first; cut: a bulky organ that reaches deeper than this is cut back instead"""
+def press(Q, u, n, others, gap=.15, whole=False, h=.55, m=4., cut=None):
+    """a part gives way in place to others -> the greatest way; one that is drawn on both sides gives way on both alike. cut: a bulky organ that reaches deeper than this is cut back instead"""
     q = next((q for q in Q if q['id'] == n), None)
     if q is None: return 0.
-    v = np.asarray(q['v'], float) / u; f = q['f']; G = Grid(v.min(0) - 3, v.max(0) + 3, h); F = others_(Q, u, q, others, G, m); k = Room(G, -F)
+    v = np.asarray(q['v'], float) / u; f = q['f']; G = Grid(v.min(0) - 3, v.max(0) + 3, h); F = others_(Q, u, q, others, G, m)
+    k = Room(G, -F)
     if cut:
         A = G.solid(*closed(*weld(v, f)), m); deep = 2 * float(np.minimum(A, F).max())
         if deep > cut:
-            X = np.minimum(A, -F - gap); l, c = ndi.label(X > 0); X = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, X, np.minimum(X, -.3)) if c > 1 else X; w, f = G.mesh(X, len(f), .7); f = turned(w - w.mean(0), f); q.update(v=w * u, f=f, n=vnormals(w, f)); return round(deep, 2)
-    if line_ is not None: P, r = line_; N, _ = k.rope(P, r, gap, 500, (3, 3), base=True); d, i = cKDTree(P).query(v); w = v + ndi.gaussian_filter1d(N - P, 2, axis=0, mode='nearest')[i]
-    else: w = k.whole(v, f, gap) if whole else v
-    w, _ = k.yields(w, f, gap); d = float(np.linalg.norm(w - v, axis=1).max())
-    if d > .05: q['v'], q['n'] = w * u, vnormals(w, f)
+            X = np.minimum(A, -F - gap); l, c = ndi.label(X > 0); X = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, X, np.minimum(X, -.3)) if c > 1 else X; w, f = G.mesh(X, len(f), .7); f = turned(w - w.mean(0), f); i = cKDTree(v).query(w)[1]; q.update({k: np.asarray(q[k])[i] for k in ('fib', 'ten') if k in q} | dict(v=w * u, f=f, n=vnormals(w, f))); return round(deep, 2)
+    w = k.whole(v, f, gap) if whole else v
+    a, _ = k.yields(w, f, gap)
+    d = np.linalg.norm(a - v, axis=1); m_ = d > .02
+    if d.max() > .05: q['v'] = a * u; q['n'] = np.where(m_[:, None], vnormals(a, f), q['n'])
+    d = float(d.max())
     return round(d, 2)
 def parted(Q, u, a, b, h=.6, size=2700):
     """two lobes that share a piece of room part it halfway"""
@@ -280,14 +284,22 @@ def parted(Q, u, a, b, h=.6, size=2700):
     if deep < .35: return 0.
     for n, F, O in ((a, Fa, Fb), (b, Fb, Fa)): X = np.where(np.minimum(Fa, Fb) > -1.2, np.minimum(F, (F - O) / 2 - .15), F); l, k = ndi.label(X > 0); X = np.where(l == np.bincount(l.ravel())[1:].argmax() + 1, X, np.minimum(X, -.3)) if k > 1 else X; v, f = G.mesh(X, size, .7); f = turned(v - v.mean(0), f); by[n].update(v=v * u, f=f, n=vnormals(v, f))
     return round(2 * deep, 2)
-CHEST = (('longus_colli', ('trachea', 'oesophagus')), ('transversus_thoracis', ('ventriculus_dexter', 'ventriculus_sinister')), 
-         *((n, ('oesophagus', 'aorta', 'vena_cava_cranialis', 'vena_cava_caudalis', 'longus_colli', 'transversus_thoracis', 'diaphragma')) for n in ('pulmo_sinister_cranialis', 'pulmo_sinister_caudalis', 'pulmo_dexter_cranialis', 'pulmo_dexter_medius', 'pulmo_dexter_caudalis', 'pulmo_dexter_accessorius')))
+CHEST = (('trachea', ('aorta',)), ('vena_cava_cranialis', ('trachea',)), ('longus_colli', ('trachea', 'oesophagus', 'c7', *(f't{i}' for i in range(1, 7)))), ('transversus_thoracis', ('ventriculus_dexter', 'ventriculus_sinister')), 
+         *((n, ('oesophagus', 'aorta', 'vena_cava_cranialis', 'vena_cava_caudalis', 'longus_colli', 'transversus_thoracis', 'diaphragma', *LIVER)) for n in ('pulmo_sinister_cranialis', 'pulmo_sinister_caudalis', 'pulmo_dexter_cranialis', 'pulmo_dexter_medius', 'pulmo_dexter_caudalis', 'pulmo_dexter_accessorius')))
 PELVIS = (('prostata', ('obturator_internus', 'coxae', 'levator_ani', 'rectum')), ('gl_bulbourethralis', ('obturator_internus', 'coxae', 'gracilis', 'adductor')), ('testis', ('semimembranosus', 'gracilis', 'adductor', 'semitendinosus')), ('epididymis', ('gracilis', 'semimembranosus', 'adductor')),
-          ('ductus_deferens', ('gracilis', 'adductor', 'pectineus', 'semimembranosus')), ('gl_mammaria', ('cutaneus_trunci', 'rectus_abdominis', 'obliquus_externus', 'pectoralis_*', 'triceps_*', 'latissimus_dorsi', 'gracilis', 'sartorius*')), ('temporalis', ('bulbus_oculi',)))
-def chest(Q, CT, mm):
-    u = mm if mm < 1 else 1.8; P, r = CT['_']['oesophagus']; P, r = np.asarray(P, float) / u, np.asarray(r, float) / u * np.ones(len(P)); say = {'oesophagus': press(Q, u, 'oesophagus', ('rib1', 'rib2', *(f't{i}' for i in range(1, 12)), 'disci_thoracici', 'aorta', 'intercostales_*', 'serratus_cervicis', 'trachea', 'gaster', 'lobus_*', 'atrium_sinistrum'), line_=(P, .62 * r))}; L = [q['id'] for q in Q if q['id'].startswith('pulmo_')]; say |= {f'{a} | {b}': x for i, a in enumerate(L) for b in L[i + 1:] if (x := parted(Q, u, a, b))}; return say | {n: x for n, o in CHEST if (x := press(Q, u, n, o, cut=.8 if n in L else None))}
+          ('ductus_deferens', ('gracilis', 'adductor', 'pectineus', 'semimembranosus')), ('gl_mammaria', ('cutaneus_trunci', 'rectus_abdominis', 'obliquus_externus', 'pectoralis_*', 'triceps_*', 'latissimus_dorsi', 'gracilis', 'sartorius*')), ('gl_zygomatica', ('bulbus_oculi', 'cranium', 'mandibula', 'obliquus_ventralis', 'rectus_*', 'pterygoideus_*', 'temporalis', 'masseter', 'zyg*', 'max*', 'pal*')), ('temporalis', ('bulbus_oculi', 'gl_lacrimalis')))
+def hose(P, a, b, room, gap=.15, k=16):
+    """a soft tube with a flat oval section (half width a, half height b); where it is pressed it grows flatter, with no dents -> vertices, faces; open at both ends"""
+    t = unit(np.gradient(P, axis=0)); e = unit(np.cross([0, 1., 0], t)); e *= np.sign(e[:, :1]) + (e[:, :1] == 0); c = np.cross(t, e); w = np.linspace(0, 2 * np.pi, k, endpoint=False); N = np.cos(w)[None, :, None] * e[:, None] + np.sin(w)[None, :, None] * c[:, None]; R = 1 / np.sqrt((np.cos(w) / a)**2 + (np.sin(w) / b)**2); n = len(P); S = np.ones((n, k)); soft_ = lambda x: ndi.gaussian_filter1d(ndi.gaussian_filter1d(x, 1.6, axis=0, mode='nearest'), 1., axis=1, mode='wrap')
+    for _ in range(14): d = room.at((P[:, None] + N * (S * R)[..., None]).reshape(-1, 3))[0].reshape(n, k); S = np.clip(S - .6 * np.maximum(gap - d, 0) / R, .45, 1)
+    S = soft_(ndi.minimum_filter1d(ndi.minimum_filter1d(S, 3, axis=0), 3, axis=1, mode='wrap')); V = (P[:, None] + N * (S * R)[..., None]).reshape(-1, 3); I = np.arange(n * k).reshape(n, k); x, y, z, w = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel(); f = np.r_[np.c_[x, y, z], np.c_[x, z, w]]; j = f[k * (n // 2)]; q = V[j].mean(0) - P[n // 2]; return V, f if np.cross(V[j[1]] - V[j[0]], V[j[2]] - V[j[0]]) @ q > 0 else f[:, ::-1]
+def gullet(Q, CT, VS, u):
+    """the oesophagus once more, along the same line, between spine, windpipe, aorta and the left subclavian artery"""
+    q = next(q for q in Q if q['id'] == 'oesophagus'); P = np.asarray(CT['_']['oesophagus'][0], float) / u; top = np.asarray(q['v'])[:, 2].max() / u; P = even(P[P[:, 2] < top + .5], 1.7); G = Grid(P.min(0) - 9, P.max(0) + 9, .6); F = others_(Q, u, q, ('rib1', 'rib2', 'c7', *(f't{i}' for i in range(1, 12)), 'disci_thoracici', 'aorta', 'trachea', 'gl_thyroidea', *LIVER, 'atrium_sinistrum'), G, 5.); F = np.maximum(F, G.tube(np.asarray(VS['a_subclavia'][0][0], float) / u, np.asarray(VS['a_subclavia'][0][1], float) / u * np.ones(len(VS['a_subclavia'][0][0])), 5.)); k = Room(G, -F); N, bad = k.rope(P, 2.75, .3, 700, (3, 3), base=True); d = ndi.gaussian_filter1d(N - P, 2.5, axis=0, mode='nearest'); d[:2] = 0; d[-2:] = 0; N = P + d; v, f = hose(N, 4.6, 2.75, k); q.update(v=v * u, f=f, n=vnormals(v, f)); return round(float(np.linalg.norm(d, axis=1).max()), 2), bad, len(f)
+def chest(Q, CT, VS, mm):
+    u = mm if mm < 1 else 1.8; say = {'oesophagus': gullet(Q, CT, VS, u)}; L = [q['id'] for q in Q if q['id'].startswith('pulmo_')]; say |= {f'{a} | {b}': x for i, a in enumerate(L) for b in L[i + 1:] if (x := parted(Q, u, a, b))}; return say | {n: x for n, o in CHEST if (x := press(Q, u, n, o, cut=.8 if n in L else .5 if n == 'longus_colli' else None))}
 def pelvis(Q, mm): u = mm if mm < 1 else 1.8; return {n: x for n, o in PELVIS if (x := press(Q, u, n, o, whole=n in ('prostata', 'gl_bulbourethralis', 'testis')))}
 if __name__ == '__main__':
     import sys
     for sp in sys.argv[1:]:
-        R = load(f'final_{sp}.pkl'); CT = load('ct_lines.pkl')[sp]; new, gone, cords, more, say = viscera(R['Q'], CT, R['vessels'], R['mm'], sp); more = {}; print(sp, *say.items(), {q['id']: len(q['f']) for q in new}, 'chest', chest(R['Q'], CT, R['mm']), 'pelvis', pelvis(R['Q'], R['mm']), sep='\n   '); R['vessels'].update(cords); R['Q'] = [q for q in R['Q'] if q['id'] not in gone] + [dict(q, ao=np.full(len(q['v']), .9)) for q in new]; save(R, f'vis_{sp}.pkl'); save(CT, f'ct_vis_{sp}.pkl')
+        R = load(f'final_{sp}.pkl'); CT = load('ct_lines.pkl')[sp]; new, gone, cords, more, say = viscera(R['Q'], CT, R['vessels'], R['mm'], sp); more = {}; print(sp, *say.items(), {q['id']: len(q['f']) for q in new}, 'chest', chest(R['Q'], CT, R['vessels'], R['mm']), 'pelvis', pelvis(R['Q'], R['mm']), sep='\n   '); R['vessels'].update(cords); R['Q'] = [q for q in R['Q'] if q['id'] not in gone] + [dict(q, ao=np.full(len(q['v']), .9)) for q in new]; save(R, f'vis_{sp}.pkl'); save(CT, f'ct_vis_{sp}.pkl')

@@ -5,6 +5,7 @@ import re
 from export import *
 from nervous_build import tube
 from skull_fit import SKULL
+from common import LIVER
 from throat import HYOID, LARYNX
 AZ, POL, FOV = np.radians(np.arange(0, 360, 30)), (.6, 1.4, 2.3), 26
 MARGIN = dict(piel=1.05, musculo=1.7, ligamento=3.2, hueso=1.5, nervio=1.35, vaso=1.35, organo=1.9, linfa=5, encefalo=1.8)
@@ -23,8 +24,8 @@ def depth(n, c, capa):
     if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer', 'malleus', 'incus', 'stapes') else 7
     if n == 'ductus_thoracicus': return 10
     if c == 'vaso': return 10 if re.match(DEEP, n) else 6
-    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_', n): return 10
-    if re.match('cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
+    if re.match('vesica_fellea|ductus_choledochus|ovarium|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_', n): return 10
+    if re.match('cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|bursa_ovarica|tuba_uterina|lig_|lobus_caudatus|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
     return 6
 # thin parts among bones and organs: share of them that must be free before something deeper is asked to give way
@@ -46,7 +47,7 @@ def views(parts, size, names=None):
     def scene(c, h, away=()):
         """what stays solid around a part of layer c and depth h; without a layer, everything from that depth on"""
         k = (c, h, away)
-        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n not in ('cranium', 'os_hyoideum', 'larynx') + away and ((q['h'] > 0 and over(q) >= h) if c is None else q['c'] in SOLID[c] and q['h'] >= h)]).astype(np.float32))
+        if k not in scenes: scenes[k] = rtcs.EmbreeScene(); TriangleMesh(scenes[k], np.concatenate([q['t'] for n, q in P.items() if n not in ('cranium', 'os_hyoideum', 'larynx', 'hepar') + away and ((q['h'] > 0 and over(q) >= h) if c is None else q['c'] in SOLID[c] and q['h'] >= h)]).astype(np.float32))
         return scenes[k]
     D = np.array([[np.sin(p) * np.sin(a), np.cos(p), np.sin(p) * np.cos(a)] for p in POL for a in AZ]); out = {}
     def seen(q, sc, own=None):
@@ -83,7 +84,7 @@ def gather(sp):
         if n not in SKULL or len(p) < 6: continue
         for k in ([1, 1, 1], [-1, 1, 1])[:2 if p[3] else 1]: V.append(p[1] * k); F.append((p[5] if k[0] > 0 else p[5][:, ::-1]) + o); o += len(p[1])
     parts['cranium'] = ('hueso', np.concatenate(V), np.concatenate(F), False, 0)
-    for set_, l in (('os_hyoideum', HYOID), ('larynx', LARYNX)):
+    for set_, l in (('os_hyoideum', HYOID), ('larynx', LARYNX), ('hepar', LIVER)):
         V, F, o = [], [], 0
         for n in l:
             for k in ([1, 1, 1], [-1, 1, 1])[:2 if parts[n][3] else 1]: V.append(parts[n][1] * k); F.append((parts[n][2] if k[0] > 0 else parts[n][2][:, ::-1]) + o); o += len(V[-1])

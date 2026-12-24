@@ -20,7 +20,7 @@ export interface Paso {
   puntos?: string[]; // labelled landmarks
   velo?: boolean; // everything that is not selected becomes translucent
 }
-export interface Leccion { id: string; t: string; r: string; tema: string; especie?: Especie; pasos: Paso[] }
+export interface Leccion { id: string; t: string; r: string; tema: string; especie?: Especie; sexo?: 'm' | 'h'; pasos: Paso[] }
 
 const SUPERIORES = ['du_i1', 'du_i2', 'du_i3', 'du_c', 'du_p1', 'du_p2', 'du_p3', 'du_p4', 'du_m1', 'du_m2'], INFERIORES = ['dl_i1', 'dl_i2', 'dl_i3', 'dl_c', 'dl_p1', 'dl_p2', 'dl_p3', 'dl_p4', 'dl_m1', 'dl_m2', 'dl_m3'], CABEZA = ['cranium', 'mandibula', ...SUPERIORES, ...INFERIORES];
 const CORAZON = ['ventriculus_sinister', 'ventriculus_dexter', 'atrium_sinistrum', 'atrium_dextrum', 'auricula_cordis_sinistra', 'auricula_cordis_dextra'], GRANDES = ['aorta', 'truncus_pulmonalis', 'aa_pulmonales', 'venae_pulmonales', 'vena_cava_cranialis', 'vena_cava_caudalis'];

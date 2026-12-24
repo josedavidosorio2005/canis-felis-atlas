@@ -90,7 +90,7 @@ function deAccidente(): Pregunta | null {
 }
 
 /** always inside another organ: they can be lit up, never touched */
-const NO_SE_TOCAN = new Set(['os_penis', 'vesica_fellea', 'rectus_medialis', 'tympanum', 'cochlea', 'labyrinthus_vestibularis', 'tuba_auditiva', 'tensor_tympani', 'stapedius', ...DENTRO]);
+const NO_SE_TOCAN = new Set(['os_penis', 'vesica_fellea', 'ductus_choledochus', 'tuba_uterina', 'lig_ovarii_proprium', 'rectus_medialis', 'tympanum', 'cochlea', 'labyrinthus_vestibularis', 'tuba_auditiva', 'tensor_tympani', 'stapedius', ...DENTRO]);
 export function empezar(juego: Juego, lista?: string[]) {
   const pool = (lista ?? disponibles.value).filter((id) => juego !== 'encuentra' || !NO_SE_TOCAN.has(id));
   if (!pool.length) return;

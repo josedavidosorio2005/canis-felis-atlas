@@ -62,6 +62,8 @@ export interface Guion {
   /** what covers the highlighted parts becomes translucent */
   velo?: boolean;
   ten?: number;
+  /** when what it shows belongs to one sex only */
+  sexo?: Sexo;
   /** what the caption says */
   titulo?: string;
 }
@@ -73,7 +75,11 @@ export const marcas = signal<Marca[]>([]);
 export const indices = signal<Partial<Record<Especie, Indice>>>({});
 const idsDe = (i?: Indice) => new Set(i ? [...i.grupos, ...i.partes, ...i.nervios, ...i.ganglios, ...i.vasos].map((p) => p.id) : []);
 export const ids = computed<Record<Especie, Set<string>>>(() => ({ perro: idsDe(indices.value.perro), gato: idsDe(indices.value.gato) }));
-export const existe = (id: string) => especies.value.some((e) => ids.value[e].has(id)) && delSexo(id, sexo.value);
+/** the sex on show: the scene decides when it has to, otherwise the reader */
+export const sexoVisto = computed<Sexo>(() => guion.value?.sexo ?? sexo.value);
+/** in the models on show, whatever the sex */
+export const esta = (id: string) => especies.value.some((e) => ids.value[e].has(id));
+export const existe = (id: string) => esta(id) && delSexo(id, sexoVisto.value);
 export const capaPorId = computed(() => {
   const m = new Map<string, Capa>();
   for (const i of Object.values(indices.value)) {

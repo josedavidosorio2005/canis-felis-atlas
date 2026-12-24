@@ -207,6 +207,8 @@ def build(sp):
     from small_bones import dens; from ligaments import ligaments; print(sp, 'tooth of the axis', dens(Q, sp, mm if mm < 1 else 1.8)); os.environ.get('ATLAS_BENCH') and save(dict(Q=Q, mm=mm), f'mus_{sp}.pkl'); new, more, say = ligaments(Q, mm, sp); Q += new; hold |= more; print(sp, 'ligaments', say, 'without text', [q['id'] for q in new if q['id'] not in T], round(time.time() - t0, 1), 's')
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
+    # ---- the viscera, inside the finished wall; chest and pelvis make room
+    from viscera import chest, pelvis, viscera; new, gone, cords, _, say = viscera(Q, CT, VS, mm, sp); Q = [q for q in Q if q['id'] not in gone] + new; CT.update(cords); print(sp, 'viscera', say, 'chest', chest(Q, CT, VS, mm), 'pelvis', pelvis(Q, mm), round(time.time() - t0, 1), 's')
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- nerves and vessels where they really run: on the muscles, through the bones, in the gaps between the muscles ---------
     from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
@@ -218,7 +220,8 @@ def build(sp):
     from ways import lay; print(sp, 'cords of the limbs', lay(Q, NV, VS, mm, sp, eye), round(time.time() - t0, 1), 's')
     from cord import sinuses; print(sp, 'veins on the floor of the canal', sinuses(Q, NV, VS, mm, sp))
     from cord import horsetail; print(sp, 'roots in the sacrum', horsetail(Q, NV, mm, sp))
-    from lymph import nodes; new, say = nodes(Q, VS, mm, sp); Q += new; print(sp, 'nodes and parathyroids', say)
+    from adnexa import MESO, adnexa, bile; new, say = adnexa(Q, VS, CT, mm, sp); Q += new; print(sp, 'what holds the uterus', say); q, say = bile(Q, VS, mm, sp); Q.append(q); print(sp, 'way of the bile', say)
+    from lymph import nodes; new, say = nodes(Q, {**NV, **VS}, mm, sp); Q += new; print(sp, 'nodes and parathyroids', say)
     from ear import ear; say, more = ear(Q, NV, mm, sp); hold |= more; print(sp, 'the ear', say)
     # ---- the muscles in the skin, over everything else, and the skin over them ------------------------------------------------
     from mantle import mantle, epitrochlear
@@ -228,7 +231,7 @@ def build(sp):
     from wrap import wrap, outlets, cover, thin; hide_ = wrap(Q, NV, VS, mm, sp, paws); print(sp, 'scrotum, prepuce, vulva and anus', outlets(Q, NV, VS, hide_, mm if mm < 1 else 1.8, sp), round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
-    heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
+    heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis') + MESO; ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
     for c in range(4): ctx[f'musculo{c}'] = np.concatenate([tb, tri([q for q in Q if q['sys'] == 'musculo' and q['capa'] >= c and not q['id'].startswith('serratus_dorsalis') and q['id'] not in SEX])])      # those thin sheets would leave their shadow on the muscles they cover
     SH['ctx'] = ctx; SH['dm'] = {'hueso': 26 * mm, 'encefalo': 9 * mm, 'piel': 60 * mm, 'organo': 16 * mm, 'tronco': 16 * mm, 'musculo': 22 * mm}; SH['Q'] = Q; keys = sorted(ctx, key=lambda k: -len(ctx[k]))
     with ProcessPoolExecutor(4) as ex:

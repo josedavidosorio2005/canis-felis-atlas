@@ -245,7 +245,7 @@ def graft(Q, NV, VS, mm):
                 t = np.linspace(0, 1, max(2, int(np.ceil(L / (1.3 * mm)))) + 1)[:-1, None]; B = (2 * t**3 - 3 * t**2 + 1) * P[i] + (t**3 - 2 * t**2 + t) * m0 + (3 * t**2 - 2 * t**3) * X[0] + (t**3 - t**2) * m1; X = np.r_[B, X]; a = np.r_[np.full(len(B), a[0]), a]; q = len(B) + min(5, len(X) - len(B) - 2); w = np.ones(len(X)); w[q:] = 0; w[0] = 0; X = soft(X, 14 if gap > 4.5 * mm else 3, w)
                 G[n][j] = (X[::-1], a[::-1]) if e else (X, a); done[f'{n}.{j}'] = round(float(gap / mm), 1)
     return done
-HOLLOW = ('colon', 'caecum', 'duodenum', 'uterus', 'vesica_urinaria', 'rectum')        # between the loops of the jejunum the vessels run in the mesentery: that is their place
+HOLLOW = ('gaster', 'duodenum', 'ileum', 'colon', 'caecum', 'rectum', 'uterus', 'vesica_urinaria')        # between the loops of the jejunum the vessels run in the mesentery: that is their place
 def off_gut(Q, G, mm, parts=HOLLOW, skip=('n_', 'nn_'), gap=.08):
     """the vessels of the gut run on it, not through it: a stretch that lies inside goes out by the nearest wall, its branches come along -> {cord: how far (mm of cat)}"""
     from scipy import ndimage as ndi; from axial import smooth

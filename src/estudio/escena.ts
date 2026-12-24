@@ -4,7 +4,7 @@ import { Color, MathUtils } from 'three';
 import { Animal } from '../visor/animal';
 import type { Especie, Lado, Parte, Sistema, V3 } from '../visor/tipos';
 import { Visor, type Toque, type Vista } from '../visor/visor';
-import { capaDe, delSexo, DENTRO, SISTEMAS, type Capa } from './capas';
+import { capaDe, delSexo, DENTRO, sexoDe, SISTEMAS, type Capa } from './capas';
 import * as E from './estado';
 import { abrir, accidentesDe, ACCIDENTES, enRegion, FICHAS, musculosDe } from './fichas';
 import { conoce, tema } from './memoria';
@@ -104,11 +104,13 @@ function hondura(p: Parte, c: Capa): number {
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
   if (p.id === 'ductus_thoracicus') return 10;
   if (c === 'vaso') return HONDOS.test(p.id) ? 10 : 6;
-  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_)/.test(p.id)) return 10;
-  if (/^(cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
+  if (/^(vesica_fellea|ductus_choledochus|ovarium|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_)/.test(p.id)) return 10;
+  if (/^(cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|bursa_ovarica|tuba_uterina|lig_|lobus_caudatus|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
   if (c === 'organo' || c === 'encefalo' || /^(medulla_spinalis|cauda_equina|n_olfactorius|ggl_trigeminale)$/.test(p.id)) return 8;
   return 6;
 }
+/** folds of the peritoneum: what they wrap shows through */
+const VELADAS = /^(bursa_ovarica|lig_latum_uteri)$/;
 const esCordon = (c?: string) => c === 'nervio' || c === 'vaso';
 const VELO = [0.06, 0.1, 0.1, 0.1, 0.1, 0.16, 0.3, 0.2, 0.2, 0.2, 1];
 
@@ -116,7 +118,7 @@ function pintar() {
   void llegada.value;
   const g = E.guion.value, c = capasVistas.value, estilo = E.estilo.value, rx = estilo === 'rayos', prof = g ? (g.prof ?? 0) : rx ? 0 : E.prof.value;
   const elegida = E.sel.value, encima = E.encima.value, solo = !g && E.solo.value ? new Set(abrir(E.solo.value)) : null, ocultas = new Set(abrir(E.ocultas.value)), region = g ? null : E.region.value, aparato = g ? null : E.aparato.value;
-  const sexo = E.sexo.value, lados = g ? (g.lado ?? 'ambos') : E.lados.value, sep = E.sep.value > 0.01, lamina = g || rx ? null : E.lamina.value;
+  const sexo = E.sexoVisto.value, lados = g ? (g.lado ?? 'ambos') : E.lados.value, sep = E.sep.value > 0.01, lamina = g || rx ? null : E.lamina.value;
   const marcados = new Set(abrir([...(g?.sel ?? []), ...(elegida ? [elegida.id] : [])]));
   const velo = (elegida && E.atraves.value) || !!g?.velo;
   const deHueso = [...marcados].some((id) => E.capaPorId.value.get(id) === 'hueso'); // for the rest, the bones inside the skull are bones like any other
@@ -147,13 +149,14 @@ function pintar() {
         if (tenue && elegida && p.par && l !== elegida.lado) op = capa === 'hueso' ? Math.min(op, 0.13) : 0;
         const suyo = marcados.has(p.id) && (!elegida || elegida.id !== p.id || !p.par || elegida.lado === l || marcadoPorGuion(g, p.id));
         if (suyo && !falta) {
-          op = clavos ? 0.6 : 1;
+          op = clavos ? 0.6 : VELADAS.test(p.id) ? 0.62 : 1;
           s = 1;
         } else {
           if (velo && hondo >= 0) { const h = capa === 'hueso' && !deHueso ? 7 : hondura(p, capa); if (h < hondo) op = Math.min(op, VELO[h]); }
           if (velo && !cordon && esCordon(capa)) op = Math.min(op, 0.3); // nerves and vessels cross over everything: before a muscle they step back
           if (marcados.size && !velo && !tenue) ten = g ? (g.ten ?? 0.22) : elegida ? (estilo === 'holo' ? 0.5 : 0.2) : 0;
           if (cordon && esCordon(capa)) ten = 0.8;
+          if (VELADAS.test(p.id)) op = Math.min(op, 0.42);
         }
         const h = encima && encima.id === p.id && (!p.par || encima.lado === l) && (ambos || encima.especie === a.especie) ? 1 : 0;
         a.fijar(p, l, op, s, h, ten);
@@ -196,6 +199,7 @@ export function irA(id: string, lado?: Lado) {
   const especie = E.especies.value.find((e) => E.ids.value[e].has(id));
   if (!especie) return;
   const l = lado ?? E.sel.value?.lado ?? 'i', p = animales.get(especie)?.porId.get(id);
+  E.sexo.value = sexoDe([id]) ?? E.sexo.value; // a part that only the other sex has brings that sex along
   E.elegir({ especie, id, lado: p?.par ? l : 'i' }, true);
   requestAnimationFrame(() => visor.enfocar(id, p?.par ? l : 'i', margenDe(id)));
 }
@@ -220,7 +224,7 @@ export function verAccidentes(id: string, buscado?: string) {
 export function mostrarJuntas(lista: string[], titulo: string, conHuesos = 0.25) {
   const capas: Partial<E.Capas> = { hueso: conHuesos }, otros: string[] = [];
   for (const id of lista) { const k = E.capaPorId.value.get(id); if (!k) continue; if (k === 'hueso') capas.hueso = 1; else { capas[k] = 1; otros.push(id); } }
-  E.guion.value = { capas, solo: otros, sel: lista, ten: 0.3, titulo };
+  E.guion.value = { capas, solo: otros, sel: lista, ten: 0.3, sexo: sexoDe(lista), titulo };
 }
 export function verInserciones(id: string) {
   const f = FICHAS[id];
