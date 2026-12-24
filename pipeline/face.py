@@ -14,9 +14,9 @@ EYE = ('rectus_dorsalis', 'rectus_ventralis', 'rectus_medialis', 'rectus_lateral
 OLD = EYE + ('orbicularis_oculi', 'orbicularis_oris', 'buccinator', 'frontoscutularis', 'zygomaticus', 'malaris', 'levator_nasolabialis', 'caninus', 'retractor_anguli_oculi', 'levator_anguli_oculi', 'frontalis')
 BED = ('temporalis', 'masseter', 'digastricus', 'mylohyoideus', 'gl_mandibularis', 'ln_parotideus', 'gl_zygomatica', 'gl_lacrimalis', 'sternocephalicus', 'sternomastoideus', 'brachiocephalicus', 'cleidomastoideus', 'cleidocervicalis', 'trapezius', 'splenius', 'rhomboideus', 'stylohyoideus', 'sternohyoideus', 'platysma_')
 CARTILAGE = ('cartilago_auriculae', 'cartilago_anularis', 'scutulum')
-# A point is (z, y) seen from the side ('L'), (x, z) seen from above ('D'), (x, y) seen from the front ('F'), or on the cartilage of the ear ('E', row, column, distance from its back).
+# A point is (z, y) seen from the side ('L'), (x, z) seen from above ('D') or from below ('V'), (x, y) seen from the front ('F'), or on the cartilage of the ear ('E', row, column, distance from its back).
 # A muscle is a list of cross rows from its origin to its insertion, each from one border to the other: (rows, thickness, how far it stays stretched over a hollow)
-L = lambda *p: [('L', *q) for q in p]; D = lambda *p: [('D', *q) for q in p]; F = lambda *p: [('F', *q) for q in p]; E = lambda *p: [('E', *q) for q in p]
+L = lambda *p: [('L', *q) for q in p]; D = lambda *p: [('D', *q) for q in p]; F = lambda *p: [('F', *q) for q in p]; E = lambda *p: [('E', *q) for q in p]; V = lambda *p: [('V', *q) for q in p]
 def strap(kind, path, w):
     """rows of a ribbon that keeps its width"""
     P = np.array(path, float); t = unit(np.gradient(P, axis=0)); n = np.c_[-t[:, 1], t[:, 0]]; w = np.broadcast_to(np.asarray(w, float), len(P))[:, None] / 2; return [[(kind, *(p + n_ * a)) for a in (-w_[0], 0, w_[0])] for p, n_, w_ in zip(P, n, w)]
@@ -86,7 +86,7 @@ class Hide:
     def ray(s, o, d): r = s.sc.run(np.atleast_2d(o).astype(np.float32), np.atleast_2d(d).astype(np.float32), query='DISTANCE')[0]; return np.asarray(o, float) + np.asarray(d, float) * r if r < 400 else None
     def sight(s, p):
         """the line along which a point of a table is seen: where it enters the skin, and its direction"""
-        k, *c = p; o, d = (A(90, c[1], c[0]), A(-1, 0, 0)) if k == 'L' else (A(c[0], 320, c[1]), A(0, -1, 0)) if k == 'D' else (A(c[0], c[1], 380), A(0, 0, -1)); return s.ray(o, d), d
+        k, *c = p; o, d = (A(90, c[1], c[0]), A(-1, 0, 0)) if k == 'L' else (A(c[0], 320, c[1]), A(0, -1, 0)) if k == 'D' else (A(c[0], -240, c[1]), A(0, 1, 0)) if k == 'V' else (A(c[0], c[1], 380), A(0, 0, -1)); return s.ray(o, d), d
     def over(s, P, N):
         """distance along N from points under the skin to the skin"""
         q = lambda O, D: s.sc.run(O.reshape(-1, 3).astype(np.float32), D.reshape(-1, 3).astype(np.float32), query='DISTANCE').reshape(O.shape[:-1]); O = P + N * 16; d = q(O, -N); e = q(P - N * .3, N) - .3; h = np.where(e < 16, e, np.where(d < 30, 16 - d, 5.)); return ndi.gaussian_filter(ndi.median_filter(h, 3, mode='nearest'), .8, mode='nearest')
@@ -112,6 +112,17 @@ def stretch(lim, h, reach, closed=False, rounds=260):
         if closed: a[:, 0], a[:, -1] = a[:, -2], a[:, 1]
         m = (a[:-2, 1:-1] + a[2:, 1:-1] + a[1:-1, :-2] + a[1:-1, 2:]) / 4; t = np.minimum(lim, (m + pull * lim) / (1 + pull))
     return t
+def drape(S, Fl, rows, reach, cap=11., ear=None, most=(21, 44), step=(.85, .9), deep=14., name=''):
+    """a sheet drawn from outside and laid on what `Fl` holds -> its lower face as a grid (across the fibres, along them), the normals there, the same grid where it was drawn, and how much of it belongs to the ear"""
+    ex = np.array([float(row[0][0] == 'E') for row in rows]); sc = Fl.scene(); W = []; f = lambda K: curve(K, 5) if len(K) > 2 else np.linspace(K[0], K[1], 5)
+    for row in rows:                                                         # five points across every row: fixed ones on the ear, the others somewhere along their line of sight
+        q = [(ear(*p[1:]), A(0, 0, 0)) if p[0] == 'E' else S.sight(p) for p in row]; assert all(o is not None for o, _ in q), (name, row); W.append((f(np.array([o for o, _ in q])), np.repeat([q[0][1]], 5, 0) if len({p[0] for p in row}) == 1 else unit(f(np.array([d for _, d in q])))))
+    O, D = np.array([w_[0] for w_ in W]), np.array([w_[1] for w_ in W]); S_ = np.full(O.shape[:2], 4.); long = np.linalg.norm(np.diff(O[:, 2], axis=0), axis=1); at = np.r_[0, np.cumsum(long)] / long.sum(); nu, nv = int(np.clip(np.linalg.norm(O[:, -1] - O[:, 0], axis=1).max() / step[0], 7, most[0])), int(np.clip(long.sum() / step[1], 12, most[1])); ci, cj = np.linspace(0, nu - 1, 5).round().astype(int), (at * (nv - 1)).round().astype(int); e = np.interp(np.linspace(0, 1, nv), at, ex); exact = np.broadcast_to(e * e * (3 - 2 * e), (nu, nv)); cap = np.interp(np.linspace(0, 1, nv), at, np.broadcast_to(cap, len(rows)))[None]
+    for turn in range(4):
+        R = O + D * S_[..., None]; P = np.array([_through(at, R[:, j], np.linspace(0, 1, nv)) for j in range(5)]); P = np.array([curve(P[:, k], nu) for k in range(nv)]).transpose(1, 0, 2); mid = (np.abs(P[..., 0]) < 3) & (exact < .5); N = S.near(P)[1]
+        for _ in range(40): N = unit(N * .4 + .15 * (np.concatenate([N[:1], N[:-1]]) + np.concatenate([N[1:], N[-1:]]) + np.concatenate([N[:, :1], N[:, :-1]], 1) + np.concatenate([N[:, 1:], N[:, -1:]], 1)))
+        N[..., 0] *= np.where(mid, np.clip(P[..., 0] / 3, 0, 1), 1); N = unit(N); K = P + N * S.over(P, N)[..., None]; h = np.linalg.norm(np.diff(P, axis=1), axis=2).mean() * .5 + np.linalg.norm(np.diff(P, axis=0), axis=2).mean() * .5; lim = Fl.depth(K, N, deep, sc) - .12; t = stretch(np.minimum(lim, cap), h, reach); low = K - N * t[..., None]; S_ = ((low[ci][:, cj].transpose(1, 0, 2) - O) * D).sum(-1)
+    return low, N, P, exact
 class Ear:
     """the pinna as a grid (from its base to the tip, from the inner border to the outer one) and its continuation as a tube down to the ear canal"""
     def __init__(s, q, X, u, n=15):
@@ -171,14 +182,7 @@ def face(Q, mm, sp, T, eye, marks):
             for _ in range(8): nn = .5 * nn + .25 * (np.roll(nn, 1, 0) + np.roll(nn, -1, 0))
             I0 = I0[None] + unit(nn)[None] * (np.linspace(0, 1, nu)[:, None] * wd)[..., None]; back, R0 = c - ax[2] * r, 2.2 * r; h = np.sqrt(R0**2 - (I0**2).sum(-1)); N = unit(I0[..., :1] * ax[0] + I0[..., 1:] * ax[1] + h[..., None] * ax[2]); K = P = back + N * (R0 + 6); cap = R0 + 6 - 1.28 * r; exact = np.zeros((nu, nv)); closed = True
         else:
-            rows, Tk, reach, cap = (*spec, 11.)[:4]; closed = False; ex = np.array([float(row[0][0] == 'E') for row in rows]); sc = Fl.scene(); W = []
-            for row in rows:                                                 # five points across every row: fixed ones on the ear, the others somewhere along their line of sight
-                q = [(ear(*p[1:]), A(0, 0, 0)) if p[0] == 'E' else S.sight(p) for p in row]; assert all(o is not None for o, _ in q), (sp, n, row); f = lambda K: curve(K, 5) if len(K) > 2 else np.linspace(K[0], K[1], 5); W.append((f(np.array([o for o, _ in q])), np.repeat([q[0][1]], 5, 0) if len({p[0] for p in row}) == 1 else unit(f(np.array([d for _, d in q])))))
-            O, D = np.array([w_[0] for w_ in W]), np.array([w_[1] for w_ in W]); S_ = np.full(O.shape[:2], 4.); long = np.linalg.norm(np.diff(O[:, 2], axis=0), axis=1); at = np.r_[0, np.cumsum(long)] / long.sum(); nu, nv = int(np.clip(np.linalg.norm(O[:, -1] - O[:, 0], axis=1).max() / .85, 7, 21)), int(np.clip(long.sum() / .9, 12, 44)); ci, cj = np.linspace(0, nu - 1, 5).round().astype(int), (at * (nv - 1)).round().astype(int); e = np.interp(np.linspace(0, 1, nv), at, ex); exact = np.broadcast_to(e * e * (3 - 2 * e), (nu, nv)); cap = np.interp(np.linspace(0, 1, nv), at, np.broadcast_to(cap, len(rows)))[None]
-            for turn in range(4):
-                R = O + D * S_[..., None]; P = np.array([_through(at, R[:, j], np.linspace(0, 1, nv)) for j in range(5)]); P = np.array([curve(P[:, k], nu) for k in range(nv)]).transpose(1, 0, 2); mid = (np.abs(P[..., 0]) < 3) & (exact < .5); N = S.near(P)[1]
-                for _ in range(40): N = unit(N * .4 + .15 * (np.concatenate([N[:1], N[:-1]]) + np.concatenate([N[1:], N[-1:]]) + np.concatenate([N[:, :1], N[:, :-1]], 1) + np.concatenate([N[:, 1:], N[:, -1:]], 1)))
-                N[..., 0] *= np.where(mid, np.clip(P[..., 0] / 3, 0, 1), 1); N = unit(N); K = P + N * S.over(P, N)[..., None]; h = np.linalg.norm(np.diff(P, axis=1), axis=2).mean() * .5 + np.linalg.norm(np.diff(P, axis=0), axis=2).mean() * .5; lim = Fl.depth(K, N, 14., sc) - .12; t = stretch(np.minimum(lim, cap), h, reach); low = K - N * t[..., None]; S_ = ((low[ci][:, cj].transpose(1, 0, 2) - O) * D).sum(-1)
+            rows, Tk, reach, cap = (*spec, 11.)[:4]; closed = False; low, N, P, exact = drape(S, Fl, rows, reach, cap, ear, name=(sp, n)); nu, nv = low.shape[:2]
         if closed: h = np.linalg.norm(np.diff(P, axis=1), axis=2).mean() * .5 + np.linalg.norm(np.diff(P, axis=0), axis=2).mean() * .5; lim = Fl.depth(K, N, cap) - .12; t = stretch(lim, h, reach, True); low = K - N * t[..., None]
         if exact.max() > 0:                                                  # towards the ear the sheet leaves the skin and goes to the cartilage
             own = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); own = unit(own); own *= np.sign((own * N).sum(-1).mean()); x = exact[..., None]; mid = low * (1 - x) + (P - own * Tk / 2) * x; N = unit(N * (1 - x) + own * x); low = mid

@@ -75,8 +75,8 @@ def clavicle(muscle, B, mm):
     for i in range(len(P) - 1): d = P[i + 1] - P[i]; t = np.clip((G - P[i]) @ d / (d @ d), 0, 1); E = np.minimum(E, np.linalg.norm(G - P[i] - t[:, None] * d, axis=1) / u - (r[i] + (r[i + 1] - r[i]) * t))
     return surface(smooth(E.reshape(n), .6), lo, g, 900)
 # places in units u from the outer opening of the ear, measured in the free room between the drum and the petrous bone of each skull
-EAR = dict(gato=dict(head=(-1.8, 6.2, 1.9, .85), neck=(-2.45, 4.1, 2.), grip=[(-3.55, 2.95, 2.1), (-4.2, 2., 2.2), (-4.55, 1., 2.3)], body=(-1.35, 6.35, .28, .74), short=(-1.0, 6.9, -1.8), long=(.7, .3, -.1), foot=(-4.05, 4.3, .3), high=1.5),
-           perro=dict(head=(-.6, 4., 1.35, .72), neck=(-1., 2.45, 1.45), grip=[(-1.75, 1.35, 1.55), (-2.15, .3, 1.7), (-2.3, -.65, 1.85)], body=(-.45, 4.15, 0., .62), short=(.2, 4.8, -1.75), long=(.6, .25, -.05), foot=(-3.4, 2.75, 0.), high=1.12))
+EAR = dict(gato=dict(head=(-1.8, 6.2, 1.9, .85), neck=(-1.6, 4.2, 1.6), grip=[(-.62, 2.45, 1.05), (-1.25, 1.05, .72), (-1.87, -.42, .52)], body=(-1.35, 6.35, .28, .74), short=(-1.0, 6.9, -1.8), long=(.7, .3, -.1), foot=(-4.05, 4.3, .3), high=1.5),
+           perro=dict(head=(-.6, 4., 1.35, .72), neck=(-.9, 2.3, 1.2), grip=[(-1.05, .95, .95), (-1.55, -.15, .85), (-2.03, -1.28, .77)], body=(-.45, 4.15, 0., .62), short=(.2, 4.8, -1.75), long=(.6, .25, -.05), foot=(-3.4, 2.75, 0.), high=1.12))
 def rods(G, L):
     """union of tapered rods and balls: every item is a list of (x, y, z, radius)"""
     E = np.full(G.shape[:-1], 9.)
@@ -95,7 +95,7 @@ def ossicles(ear, petrosal, mm, sp):
         if extra is not None: E = either(E, extra(G), .1)
         v, f = surface(smooth(E, .6), lo, h, size); return (v + o) * u, f
     H, N, g = e['head'], e['neck'], e['grip']; out['malleus'] = make([[at(H, H[3] / k), at(.35 * H[:3] + .65 * N, .42), at(N, .36), at(g[0], .34), at(g[1], .28), at(g[2], .33)], [at(N, .34), at(N + [.75, .05, 0], .24)], [at(N, .3), at(N + [-.1, -.1, 1.7], .1)], [at(.4 * N + .6 * g[0], .28), at(.4 * N + .6 * g[0] + [-.55, .2, .15], .14)]], .085, 900)
-    B_, S_, L_ = e['body'], e['short'], T_ + e['long']; m = .45 * B_[:3] + .55 * L_ + [.12, -.1, 0]; out['incus'] = make([[at(B_, B_[3] / k), at(.5 * (B_[:3] + S_), .42), at(S_, .17)], [at(B_, .5), at(m, .3), at(L_, .2)], [at(L_, .2), at(L_ + .42 * (T_ - L_), .2)]], .075, 700)
+    B_, S_, L_ = e['body'], e['short'], T_ + e['long']; m = .45 * B_[:3] + .55 * L_ + [.12, -.1, 0]; out['incus'] = make([[at(B_, B_[3] / k), at(.5 * (B_[:3] + S_), .42), at(S_, .17)], [at(B_, .5), at(m, .3), at(L_, .2)], [at(L_, .2), at(L_ + .6 * (T_ - L_), .2)]], .075, 700)
     a = unit(F_ - T_); w = unit(np.array([0, 0, 1.]) - a[2] * a); s = np.cross(a, w); half = .72 * k
     plate = lambda G: egg(np.stack([(G - F_) @ w, (G - F_) @ s, (G - F_) @ a], -1), np.array([half, .42 * k, .13]))
     arch = lambda q: [at(T_ + a * .12, .15), at(T_ + (F_ - T_) * .38 + w * q * half * .62, .1), at(F_ - a * .05 + w * q * half * .8, .11)]

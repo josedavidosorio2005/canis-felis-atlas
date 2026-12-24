@@ -22,7 +22,7 @@ def depth(n, c, capa):
     if c == 'hueso': return 8 if n in ('ethmoidale', 'concha_nasalis_ventralis', 'pars_petrosa', 'vomer', 'malleus', 'incus', 'stapes') else 7
     if n == 'ductus_thoracicus': return 10
     if c == 'vaso': return 10 if re.match(DEEP, n) else 6
-    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_', n): return 10
+    if re.match('vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_', n): return 10
     if re.match('cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis', n): return 9
     if c in ('organo', 'encefalo') or n in ('medulla_spinalis', 'cauda_equina', 'n_olfactorius', 'ggl_trigeminale'): return 8
     return 6

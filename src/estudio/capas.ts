@@ -32,7 +32,7 @@ export const DENTRO = new Set(['ethmoidale', 'concha_nasalis_ventralis', 'pars_p
 export const PLANOS = ['Piel', 'Cutáneos', 'Superficiales', 'Medios', 'Profundos', 'Esqueleto'] as const;
 
 const SOLO_HEMBRA = new Set(['uterus', 'ovarium', 'vagina', 'urethra_feminina', 'gl_mammaria', 'a_ovarica', 'v_ovarica', 'a_uterina', 'a_vaginalis', 'constrictor_vestibuli', 'constrictor_vulvae']);
-const SOLO_MACHO = new Set(['prostata', 'penis', 'os_penis', 'testis', 'praeputium', 'scrotum', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis', 'a_testicularis', 'v_testicularis', 'a_prostatica', 'a_dorsalis_penis', 'v_dorsalis_penis', 'n_dorsalis_penis', 'retractor_penis', 'bulbospongiosus', 'ischiocavernosus', 'ischiourethralis', 'cremaster']);
+const SOLO_MACHO = new Set(['prostata', 'penis', 'os_penis', 'testis', 'praeputium', 'scrotum', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis', 'a_testicularis', 'v_testicularis', 'a_prostatica', 'a_dorsalis_penis', 'v_dorsalis_penis', 'n_dorsalis_penis', 'retractor_penis', 'preputialis', 'bulbospongiosus', 'ischiocavernosus', 'ischiourethralis', 'cremaster']);
 export const delSexo = (id: string, sexo: 'm' | 'h') => !(sexo === 'm' ? SOLO_HEMBRA : SOLO_MACHO).has(id);
 
 export const REGIONES = ['Cabeza', 'Cuello', 'Tronco', 'Miembro torácico', 'Miembro pelviano', 'Cola'] as const;

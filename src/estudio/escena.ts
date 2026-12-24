@@ -104,7 +104,7 @@ function hondura(p: Parte, c: Capa): number {
   // inside the chest and the belly some organs lie under others: lungs over the heart, heart over the great vessels, liver over the gallbladder…
   if (p.id === 'ductus_thoracicus') return 10;
   if (c === 'vaso') return HONDOS.test(p.id) ? 10 : 6;
-  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_)/.test(p.id)) return 10;
+  if (/^(vesica_fellea|ureter|urethra_|ductus_deferens|os_penis|gl_adrenalis|plica_|cochlea|labyrinthus_)/.test(p.id)) return 10;
   if (/^(cartilago_(epi|ary)|palatum_molle|ventriculus_|atrium_|auricula_cordis|ren_|pancreas|duodenum|oesophagus|trachea|ovarium|uterus|prostata|gl_bulbourethralis|sinus_paranalis|vesica_urinaria|diencephalon|mesencephalon|hypophysis)/.test(p.id)) return 9;
   if (c === 'organo' || c === 'encefalo' || /^(medulla_spinalis|cauda_equina|n_olfactorius|ggl_trigeminale)$/.test(p.id)) return 8;
   return 6;
@@ -199,7 +199,7 @@ export function irA(id: string, lado?: Lado) {
   E.elegir({ especie, id, lado: p?.par ? l : 'i' }, true);
   requestAnimationFrame(() => visor.enfocar(id, p?.par ? l : 'i', margenDe(id)));
 }
-const DIMINUTOS = /^(malleus|incus|stapes)$/;
+const DIMINUTOS = /^(malleus|incus|stapes|tympanum|cochlea|labyrinthus_vestibularis|tensor_tympani|stapedius)$/;
 export const margenDe = (id: string) => DIMINUTOS.test(id) ? 0.75 : ({ piel: 1.05, musculo: 1.7, ligamento: 3.2, hueso: 1.5, nervio: 1.35, vaso: 1.35, organo: 1.9, linfa: 5, encefalo: 1.8 })[E.capaPorId.value.get(id) ?? 'hueso'];
 
 /** marks the landmarks of a bone, seen from the side that shows most of them; the one looked for counts more */
