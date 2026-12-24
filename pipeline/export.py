@@ -161,7 +161,7 @@ def build(sp):
     t0 = time.time(); T = table(TAB); T['sacrocaudales'] = T['sacrocaudalis_dorsalis_lateralis']; cat = sp == 'gato'; mm = 1 / 140 if cat else 1.; sc = 1.4 if cat else .01
     B = load('cat_base.pkl')[0] if cat else load('dog_skel.pkl')[0]; M = load('cat_base.pkl')[1] if cat else load('dog_muscles.pkl'); D, DD, er, erd = load('deep.pkl'); D, er = (D, er) if cat else (DD, erd); O = load('organs.pkl')[sp]; ON = load('organ_normals.pkl')[sp]; CT = load('ct_lines.pkl')[sp]; S = load('skin.pkl')[sp]; NV, GG, eye, _ = load('nerves.pkl')[sp]; VS = load('vessels.pkl')[sp]
     from small_bones import knee_bones, paw_bones, clavicle, ossicles; knee_bones(B, mm, sp); B.update(paw_bones(B, mm, sp))
-    from spine import spine; SP, _ = spine(B, mm); teat = S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
+    from spine import spine; SP, _ = spine(B, mm); S.pop('_papilla', None); O.update({n: S.pop(n) for n in ('gl_mammaria',) if n in S})     # the discs open their space between the bodies
     # ---- level the paws on the ground ---------------------------------------------------------------------------------
     from feet import Feet, level; u_ = mm if mm < 1 else 1.8; R_, g = level(lambda n: np.asarray(B[n][0], float) / u_, sp); g *= u_; mid = np.mean([(B['coxae'][0] @ R_.T)[:, 2].mean(), (B['scapula'][0] @ R_.T)[:, 2].mean()]); X = lambda v: (np.asarray(v) @ R_.T - [0, g, mid]) * sc; Rn = lambda n: n @ R_.T
     from throat import throat, OLD; from face import face, OLD as FACE; skip = (DOGONLY if cat else CATONLY) | set(OLD) | set(FACE); mus = {}; O = {n: q for n, q in O.items() if n not in OLD}         # throat and face are made as sets, further down
@@ -208,7 +208,8 @@ def build(sp):
     print(sp, 'laid again', lift(Q, mm, (0, -1)))
     if cat: Q.append(bone('clavicula', *clavicle(next((q['v'], q['f']) for q in Q if q['id'] == 'brachiocephalicus'), B, mm)))
     # ---- the viscera, inside the finished wall; chest and pelvis make room
-    from viscera import chest, pelvis, viscera; new, gone, cords, _, say = viscera(Q, CT, VS, mm, sp); Q = [q for q in Q if q['id'] not in gone] + new; CT.update(cords); print(sp, 'viscera', say, 'chest', chest(Q, CT, VS, mm), 'pelvis', pelvis(Q, mm), round(time.time() - t0, 1), 's')
+    from viscera import chest, glands, pelvis, viscera; new, gone, cords, _, say = viscera(Q, CT, VS, mm, sp); Q = [q for q in Q if q['id'] not in gone] + new; CT.update(cords); print(sp, 'viscera', say, 'chest', chest(Q, CT, VS, mm), 'pelvis', pelvis(Q, CT, VS, mm, sp), round(time.time() - t0, 1), 's')
+    teat, say = glands(Q, mm, sp); print(sp, 'glands', say)                  # flat lenses on the finished wall; their teats stand on the skin later
     print(sp, 'light meshes', {s: sum(len(q['f']) for q in Q if q['sys'] == s) for s in ('hueso', 'musculo', 'organo', 'tronco', 'encefalo', 'piel')}, round(time.time() - t0, 1), 's')
     # ---- nerves and vessels where they really run: on the muscles, through the bones, in the gaps between the muscles ---------
     from courses import courses; print(sp, 'courses of head and throat', courses(Q, NV, VS, mm, sp)); from rest import rest; print(sp, 'laid on the muscles (mm)', rest(Q, NV, VS, mm)); print(sp, 'courses again', courses(Q, NV, VS, mm, sp, False))
@@ -247,10 +248,10 @@ def build(sp):
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
     fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
-    from rest import bones, flow, off_gut; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'vessels led out of the gut', off_gut(Q, VS, mm), 'and joined again', graft(Q, NV, VS, mm))
+    from rest import bones, flow, off_gut; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'vessels led out of the gut', off_gut(Q, VS, mm) | off_gut(Q, {n: L for n, L in VS.items() if 'lienalis' in n or 'gastroepiploica' in n}, mm, ('jejunum',)), 'and joined again', graft(Q, NV, VS, mm))
     from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm, sp))
     k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', cover(Q, NV, VS, mm, sp, hide_)); k['flag'] = np.maximum(thin(Q, k['v'] / u_, u_), paws.bare(k['v'] / u_))                # of the skin: 1 where the hair is thin
-    if teat is not None:
+    if len(teat[0]):
         q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(k['flag'], np.maximum(np.exp(-(d / 6.)**2), .62 * low))
     from hair import lie; print(sp, 'how the hair lies; whorls', lie(Q, u_, R_))
     return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus} | hold, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])

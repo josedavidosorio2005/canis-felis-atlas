@@ -36,7 +36,7 @@ export function mostrar() {
   const p = a.l.pasos[a.i], lado = p.lado ?? 'i';
   batch(() => {
     E.estilo.value = p.estilo ?? (antes?.estilo === 'rayos' ? 'real' : (antes?.estilo ?? 'real'));
-    E.guion.value = { capas: p.capas, prof: p.prof, sel: p.sel, solo: p.solo, no: p.no, lado: p.lado, dos: p.dos, ten: 0.22, sexo: a.l.sexo ?? sexoDe([...(p.sel ?? []), ...(p.foco ?? [])]) };
+    E.guion.value = { capas: p.capas, prof: p.prof, sel: p.sel, solo: p.solo, no: p.no, lado: p.lado, dos: p.dos, corte: p.corte, ten: 0.22, sexo: a.l.sexo ?? sexoDe([...(p.sel ?? []), ...(p.foco ?? [])]) };
     puntosExtra.value = p.puntos?.length ? { ids: p.puntos, lado } : null;
   });
   enPuesto(() => requestAnimationFrame(() => {

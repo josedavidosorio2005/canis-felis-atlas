@@ -16,15 +16,15 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 | Músculos, ligamentos y discos | 283 | 284 |
 | Nervios y ganglios | 123 | 123 |
 | Arterias y venas | 130 | 130 |
-| Órganos, glándulas y piel | 93 | 93 |
+| Órganos, glándulas y piel | 106 | 106 |
 | Partes del encéfalo | 12 | 12 |
 
-- **844 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **105 accidentes óseos** señalados sobre el hueso.
+- **858 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **105 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
 - **23 lecciones** paso a paso: el cráneo hueso por hueso, venopunción, pulso femoral, epidural, bloqueos dentales, ligamento cruzado, reflejos, Horner, el oído y la otitis y más.
-- **Perro y gato lado a lado**, con 23 diferencias explicadas sobre el modelo.
+- **Perro y gato lado a lado**, con 26 diferencias explicadas sobre el modelo.
 - **Práctica:** encontrar partes, nombrarlas, preguntas de teoría y tarjetas con repaso espaciado.
 
 ## Qué es real y qué es un modelo didáctico

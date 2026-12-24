@@ -53,7 +53,7 @@ def adnexa(Q, VS, CT, mm, sp):
     u = mm if mm < 1 else 1.8; cat = sp == 'gato'; by = {q['id']: q for q in Q}; V = lambda n: np.asarray(by[n]['v'], float) / u; L = PLACE[sp]; vs = lambda n: [(np.asarray(c[0], float) / u, np.asarray(c[1], float) / u * np.ones(len(c[0]))) for c in VS.get(n, [])]; say = {}
     both_ = lambda n: [(V(n), by[n]['f'])] + ([(V(n) * [-1, 1, 1], by[n]['f'][:, ::-1])] if by[n]['side'] == 'P' else []); have = lambda *N: [m for n in N if n in by for m in both_(n)]
     wall = have('transversus_abdominis', 'obliquus_internus', 'iliopsoas', 'psoas_minor', 'quadratus_lumborum', 'coxae', 'levator_ani', 'obturator_internus', 'rectus_abdominis'); gut = have('ren_sinister', 'ren_dexter', 'colon', 'caecum', 'duodenum', 'rectum', 'vesica_urinaria', 'lien', *LIVER, 'pancreas', 'jejunum', 'ileum', 'ln_iliacus_medialis', 'gaster', 'diaphragma')
-    tubes = [c for n in ('a_iliaca_externa', 'v_iliaca_externa', 'v_iliaca_communis', 'a_circumflexa_ilium_profunda', 'a_testicularis') for c in vs(n)]; ur = V('ureter'); K = Keep(wall + gut + [(ur, by['ureter']['f'])], tubes, .8); hard = Keep(wall + gut, tubes, .8); vag = V('vagina'); parts = {n: [] for n in MESO}; lines = []; tr = np.asarray(CT['_']['tractus'], float) / u; vg = np.asarray(CT['_']['vagina'], float)[:, :3] / u; end = int(np.linalg.norm(tr - vg[0], axis=1).argmin()) + 4; ov = V('ovarium'); art = vs('a_uterina')
+    tubes = [c for n in ('a_iliaca_externa', 'v_iliaca_externa', 'v_iliaca_communis', 'a_circumflexa_ilium_profunda', 'a_testicularis') for c in vs(n)]; ur = [(np.asarray(p, float) / u, np.asarray(r, float) / u) for p, r in CT['_']['ureter']]; K = Keep(wall + gut, tubes + ur, .8); hard = Keep(wall + gut, tubes, .8); vag = V('vagina'); parts = {n: [] for n in MESO}; lines = []; tr = np.asarray(CT['_']['tractus'], float) / u; vg = np.asarray(CT['_']['vagina'], float)[:, :3] / u; end = int(np.linalg.norm(tr - vg[0], axis=1).argmin()) + 4; ov = V('ovarium'); art = vs('a_uterina')
     for P, sg in zip(CT['_']['cornua'], (1, -1)):
         m = np.array([sg, 1, 1.]); o = ov[ov[:, 0] * sg > 0]; c = .5 * (o.min(0) + o.max(0)); fw = unit(np.array([0, .1, 1.])); up = unit(np.array([0, 1., -.1])); A = np.array([[sg, 0, 0], up, fw], float); at = lambda x, y, z: c + np.array([x, y, z]) @ A; P = np.asarray(P, float) / u
         P = P[np.linalg.norm(P - at(0, -1.5, -4.6), axis=1) > 5.2]; P = even(P, 60); tip = P[-1]; r = np.interp(np.linspace(0, 1, 60), [0, .06, .9, 1], [2.2, 1.95, 1.7, 1.05]) * (1 + .05 * np.sin(np.linspace(0, 34, 60))); lines.append((P, r)); G = Keep([(ov, by['ovarium']['f'])], [(P, r)], .5)
@@ -89,8 +89,7 @@ def bile(Q, VS, mm, sp):
     v, f = join(parts); like = by['vesica_fellea']; return {**{k: like[k] for k in ('sys', 'capa', 'zona')}, 'id': 'ductus_choledochus', 'side': 'M', 'v': v * u, 'f': f, 'n': vnormals(v, f)}, dict(length=round(float(np.linalg.norm(np.diff(T, axis=0), axis=1).sum()), 1), start=J.round(1).tolist(), end=T[-1].round(1).tolist(), room=round(float(np.linalg.norm(K.out(T[6:70], r[0], 0.), axis=1).max()), 2))
 if __name__ == '__main__':
     import sys
-    for sp in sys.argv[1:]:
-        R = load(f'final_{sp}.pkl'); CT = load('ct_lines.pkl')[sp]; new, say = adnexa(R['Q'], R['vessels'], CT, R['mm'], sp); print(sp, say); q, say = bile(R['Q'], R['vessels'], R['mm'], sp); print(sp, 'bile', say); new.append(q); R['Q'] = [q for q in R['Q'] if q['id'] not in MESO + ('ductus_choledochus',)] + [dict(q, ao=np.full(len(q['v']), .9)) for q in new]
-        for q in R['Q']:
-            if q['id'] == 'uterus': q['ao'] = np.full(len(q['v']), .9)
+    for sp in sys.argv[1:]:                                                  # on what viscera.py leaves behind
+        R = load(f'vis_{sp}.pkl'); CT = load(f'ct_vis_{sp}.pkl'); new, say = adnexa(R['Q'], R['vessels'], CT, R['mm'], sp); print(sp, say); q, say = bile(R['Q'], R['vessels'], R['mm'], sp); print(sp, 'bile', say); new.append(q); R['Q'] = [q for q in R['Q'] if q['id'] not in MESO + ('ductus_choledochus',)] + new
+        for q in R['Q']: q['ao'] = np.full(len(q['v']), .9)
         save(R, f'adn_{sp}.pkl')

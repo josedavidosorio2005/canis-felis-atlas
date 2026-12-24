@@ -276,7 +276,7 @@ export function iniciar(lienzo: HTMLCanvasElement) {
   effect(() => { visor.pulso = E.sel.value !== null && /^(nervio|vaso)$/.test(E.capaPorId.value.get(E.sel.value.id) ?? ''); visor.pedir(); });
   effect(() => {
     void llegada.value;
-    const g = E.guion.value, l = g || E.estilo.value === 'rayos' ? null : E.lamina.value, c = g ? null : E.corte.value;
+    const g = E.guion.value, l = g || E.estilo.value === 'rayos' ? null : E.lamina.value, c = g ? (g.corte ?? null) : E.corte.value;
     // skin in front, muscles in the middle, bones with their nerves and vessels behind
     const zonas = l === 'progresiva' && !(E.sel.value && E.atraves.value) ? { piel: [0.64, 1], musculo: [0.33, 0.66], nervio: [0, 0.35], vaso: [0, 0.35], tronco: [0, 0.35] } as Partial<Record<Sistema, [number, number]>> : null;
     visor.ponerCorte(c, zonas, l === 'mitad' ? { piel: 1 } : null);

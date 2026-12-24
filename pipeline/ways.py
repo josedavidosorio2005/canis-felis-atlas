@@ -117,6 +117,10 @@ def leave(F, c, rules, reach=26., gap=.12):
         if not hit.any(): break
         i = np.arange(len(P)); near = np.abs(i[:, None] - np.flatnonzero(hit)[None]); j = np.flatnonzero(hit)[near.argmin(1)]; far = near.min(1); D = np.where(hit[:, None], D, D[j] * (1 - smooth(far / 9.))[:, None]); D = ndi.gaussian_filter1d(D, 1.6, axis=0, mode='nearest'); w = c['free'] * smooth(i / 4); c['P'] = P + D * w[:, None]
     return c
+def below(c, X, r, gap=.15):
+    """a vessel that crosses a tube is led over to its belly side"""
+    P = c['P']; d, j = cKDTree(X[:, [0, 2]]).query(P[:, [0, 2]]); need = r[j] + c['r'] + gap; D = np.where(d < need + .8, np.clip(P[:, 1] - X[j, 1] + need, 0, None), 0)
+    if D.max() > 0: i = np.arange(len(P)); D = (D[None] * (1 - smooth(np.abs(i[:, None] - i[None]) / 9.))).max(1); P[:, 1] -= ndi.gaussian_filter1d(D, 1.2, mode='nearest') * smooth(i / 4) * smooth(i[::-1] / 4)
 def slim(F, cords, least=.42):
     """where a bony canal is narrower than a cord, the cord gets as thin as the canal (never below a share of itself)"""
     for c in cords:
@@ -239,6 +243,8 @@ def cords(limb):
         import ways_trunk as W, ways_fore
         S = beside(F, sp); C = place(W.way(sp, old), S, old); ghost = [l for l in ways_fore.WAY[sp].splitlines() if l.startswith(('a_subclavia', 'v_subclavia'))]; G = place('\n'.join(l.replace('< ', '').replace('> v_jugularis_externa', '') for l in ghost), {}, old)
         for c in C: c['near'] = True; leave(F, c, W.LEAVE.get(c['id'], ()))
+        for X, r in by['ureter'].get('line', ()):                              # the ureter is there already: a cord that stays
+            G.append(dict(id='ureter', P=X.copy(), r=r, m=np.zeros(len(X)), s=np.zeros(len(X)), start=None, end=None)); [below(c, X, r) for c in C if c['id'] in W.BELOW]
         for g in G: g['free'] = np.zeros(len(g['P']))
         relax(F, C + G); slim(F, C); return [{k: c[k] for k in ('id', 'P', 'r', 's', 'm')} for c in C], inside(F, C, .8)
     elif limb == 'head':
@@ -255,7 +261,7 @@ NERVE = lambda n: n[:2] in ('n_', 'nn') or n.startswith(('plexus', 'ansa_', 'cho
 def lay(Q, NV, VS, mm, sp, eye, limbs=('trunk', 'hind', 'fore', 'cauda', 'head')):
     """puts the new cords of the limbs in the place of the old ones and lets the muscles make room for them"""
     from rest import bones, flow
-    u = mm if mm < 1 else 1.8; JOB.update(sp=sp, eye=(np.asarray(eye['c'], float) / u, float(eye['r']) / u, np.asarray(eye['A'], float)), by={q['id']: dict(id=q['id'], sys=q['sys'], capa=q['capa'], side=q['side'], v=q['v'] / u, f=q['f'], **({'as': 'cavity'} if q['id'] in CAVITY else {'as': 'cor'} if q['id'].startswith(COR) else {'as': PULMO[q['id']]} if q['id'] in PULMO else {'as': 'hepar'} if q['id'] in LIVER[:5] else {})) for q in Q if q['sys'] in ('hueso', 'musculo', 'organo', 'tronco') and not q['id'].startswith(('ln_', 'testis', 'epididymis'))}, old={n: [(np.asarray(P, float) / u, np.asarray(r) / u) for P, r in L] for G in (NV, VS) for n, L in G.items()})
+    u = mm if mm < 1 else 1.8; JOB.update(sp=sp, eye=(np.asarray(eye['c'], float) / u, float(eye['r']) / u, np.asarray(eye['A'], float)), by={q['id']: dict(id=q['id'], sys=q['sys'], capa=q['capa'], side=q['side'], v=q['v'] / u, f=q['f'], **({'as': 'cavity'} if q['id'] in CAVITY else {'as': 'cor'} if q['id'].startswith(COR) else {'as': PULMO[q['id']]} if q['id'] in PULMO else {'as': 'hepar'} if q['id'] in LIVER[:5] else {}), **({'line': [(np.asarray(P, float) / u, np.asarray(r, float) / u * np.ones(len(P))) for P, r in q['line']]} if 'line' in q else {})) for q in Q if q['sys'] in ('hueso', 'musculo', 'organo', 'tronco') and not q['id'].startswith(('ln_', 'testis', 'epididymis'))}, old={n: [(np.asarray(P, float) / u, np.asarray(r) / u) for P, r in L] for G in (NV, VS) for n, L in G.items()})
     with ProcessPoolExecutor(2) as ex: R = list(ex.map(cords, limbs))
     C = [c for c_, _ in R for c in c_]; G = {}; [G.setdefault(c['id'], []).append((c['P'], c['r'])) for c in C]; round_ = flow(G, 1 - 1e-9, bones(list(JOB['by'].values()), 1 - 1e-9)); k = {}
     for c in C: j = k[c['id']] = k.get(c['id'], -1) + 1; c['P'] = G[c['id']][j][0]

@@ -64,6 +64,8 @@ export interface Guion {
   ten?: number;
   /** when what it shows belongs to one sex only */
   sexo?: Sexo;
+  /** the body cut by a plane */
+  corte?: Corte;
   /** what the caption says */
   titulo?: string;
 }

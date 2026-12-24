@@ -60,7 +60,7 @@ def seated(Q, L, T, sp, u):
     return say
 def nodes(Q, VS, mm, sp):
     """-> new parts, room round each one"""
-    u = mm if mm < 1 else 1.8; L = [dict(id=q['id'], sys=q['sys'], side=q['side'], v=np.asarray(q['v'], float) / u, f=q['f']) for q in Q if q['sys'] not in ('piel', 'encefalo') and q['id'] not in NODES]; by = {q['id']: q for q in L}; L += [dict(q, v=q['v'] * [-1, 1, 1]) for q in L if q['side'] == 'P']; T = cords(VS, u); out, say = {}, {'seated (way, size, room)': seated(Q, L, T, sp, u)}; Q[:] = [q for q in Q if q['id'] not in NODES]
+    u = mm if mm < 1 else 1.8; L = [dict(id=q['id'], sys=q['sys'], side=q['side'], v=np.asarray(q['v'], float) / u, f=q['f']) for q in Q if q['sys'] not in ('piel', 'encefalo') and q['id'] not in NODES]; by = {q['id']: q for q in L}; L += [dict(q, v=q['v'] * [-1, 1, 1], f=np.asarray(q['f'])[:, ::-1]) for q in L if q['side'] == 'P']; T = cords(VS, u); out, say = {}, {'seated (way, size, room)': seated(Q, L, T, sp, u)}; Q[:] = [q for q in Q if q['id'] not in NODES]
     def beside(c, a, rv, r, side, hold=1.):
         """round a vessel, at every angle and some distances"""
         A = frame(a); F = Around(L, T, c); th = np.linspace(0, 2 * np.pi, 24, endpoint=False); best = None

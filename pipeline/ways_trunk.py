@@ -20,19 +20,20 @@ FIXED = dict(nn_cervicales=range(4, 16))                                     # t
 PSOAS, FLANK = (('iliopsoas', (0, -1, 0)), ('psoas_minor', (0, -1, 0)), ('quadratus_lumborum', (0, -1, 0))), (('rectus_abdominis', (0, 1, 0)),)
 RIB = lambda p: (.25 * np.sign(p[0]), 1, 0) if abs(p[0]) < 12 else (np.sign(p[0]), .2, 0)         # beside the spine upwards, further out towards the wall
 KID = (('ren_sinister', (0, 1, 0)), ('ren_dexter', (0, 1, 0)))
+BELOW = ('a_testicularis', 'v_testicularis', 'a_ovarica', 'v_ovarica')           # these cross the ureter on its belly side
 LEAVE = {'truncus_sympathicus': (('oesophagus', (.6, 1, 0)), ('pulmo_s', (0, 1, 0)), ('quadratus_lumborum', (-.5, -1, 0)), ('psoas_minor', (-1, -.5, 0)), ('iliopsoas', (-1, -.5, 0))), 'a_testicularis': PSOAS, 'v_testicularis': PSOAS, 'a_ovarica': PSOAS + (('ren_sinister', (0, 0, -1)), ('ren_dexter', (0, 0, -1))),
          'v_ovarica': PSOAS + (('ren_sinister', (-1, 0, 0)), ('ren_dexter', (1, 0, 0))), 'a_renalis': PSOAS, 'a_phrenicoabdominalis': KID, 'a_epigastrica_caudalis': FLANK, 'a_epigastrica_cranialis': FLANK, 'n_accessorius': (('brachiocephalicus', (-1, 0, 0)), ('supraspinatus', (0, 1, 0))), 'n_genitofemoralis': PSOAS[:2], 'nn_intercostales': (('pulmo_s', (1, .2, 0)),), 'n_costoabdominalis': FLANK, 'n_iliohypogastricus_cranialis': FLANK,
          'n_iliohypogastricus_caudalis': FLANK, 'n_ilioinguinalis': FLANK, 'a_gastrica_sinistra': (('lobus_caudatus', (1, -.2, 0)), ('hepar', (.5, -1, 0))), 'a_vertebralis': (('longissimus_cervicis', (-1, 0, 0)), ('oesophagus', (1, .3, 0))), 'v_vertebralis': (('longissimus_cervicis', (-1, 0, 0)), ('oesophagus', (1, .3, 0))), 'v_azygos_dextra': (('pulmo_d', (1, .25, 0)), ('oesophagus', (-1, .6, 0)), ('hepar', (0, 1, 0))),
          'ductus_thoracicus': (('hepar', (0, 1, 0)),),
-         'aa_intercostales_dorsales': (('pulmo_s', RIB), ('pulmo_d', RIB)), 'vv_intercostales_dorsales': (('pulmo_s', RIB), ('pulmo_d', RIB))}
+         'aa_intercostales_dorsales': (('oesophagus', lambda p: (.6, 1, 0) if p[0] > 3 else (0, 1, 0)), ('trachea', (0, 1, 0)), ('pulmo_s', RIB), ('pulmo_d', RIB)), 'truncus_costocervicalis': (('oesophagus', (1, .5, 0)),), 'n_phrenicus': (('pulmo_a', (-1, 0, 0)), ('pulmo_s', (-1, 0, 0)), ('pulmo_d', (1, 0, 0))), 'n_vagus': (('gaster', (-.6, 1, 0)), ('trachea', lambda p: (np.sign(p[0]), .3, 0))), 'vv_intercostales_dorsales': (('pulmo_s', RIB), ('pulmo_d', RIB))}
 WAY = dict(perro="""
 # the arteries that leave the arch, and the great veins below them
 truncus_brachiocephalicus 2.3 1.9 : .1 93.8 87.8 | -.3 94 89.6 | -.6 92.9 93.5 | -.9 92.1 97 | -1.2 91.7 99.8 f
 a_carotis_communis 1.5 1.25 < truncus_brachiocephalicus : -.4 92.4 95.5 | 1.6 92.2 99.6 | 4.4 93.6 103.6 | 6.4 96.8 107.6 | 7.2 100.4 112 | = 0 .22 1 m
 v_brachiocephalica 2. 2.5 : 10.5 92.6 106.2 f | 7.4 89.6 102.6 | 2.8 87.9 98.6 | -1.6 88.3 94 | -3.8 90.8 90 | -4.7 93.6 87 f
 v_brachiocephalica 2. 2.4 : -10.5 92.6 106.2 f | -9.6 89.2 102.6 | -7.4 88.4 97.6 | -5.6 90.2 92.4 | -4.8 93.4 87.4 f
-truncus_costocervicalis .8 .5 < a_subclavia : 10.6 100.2 102 | 11.8 103.6 102.6 | 11.8 107.4 103.4 | 10.4 111 105.4 | = 0 .55 1 m
-truncus_costocervicalis .5 .28 < truncus_costocervicalis : 11.2 106.6 102 | 10.4 108.4 98 | 9.8 109.2 93 | 9 110.6 88
+truncus_costocervicalis .8 .5 < a_subclavia : 11.8 100.6 102 | 13.6 103.8 102.6 | 13.6 107 103.2 | 11.2 111 105.4 | = 0 .55 1 m
+truncus_costocervicalis .5 .28 < truncus_costocervicalis : 13.4 106.4 101.8 | 12.6 109 98 | 11 110.2 93 | 9.2 110.8 88
 a_thoracica_interna .8 .5 < a_subclavia : 8.6 99.8 98.8 | 7 96 101.6 | 4.4 91 101.8 | 3.4 85 99 | 4.2 79.6 94.6 | = 0 .3 1 m
 a_thoracica_interna .8 .5 < a_subclavia : -8 95.8 104.4 | -6.4 92 104 | -4.8 87 101.4 | -3.6 82.6 97.6 | -4.2 79 94 | = 0' .3 1 m
 v_thoracica_interna .55 .9 : = 0 0 .6 m | 3 80 90 | -.6 86 90.5 | -3 90 88.6 f
@@ -52,10 +53,10 @@ a_pudenda_externa .42 .22 : 10.9 85 -120.8 f | 9.4 84.4 -123.6 | 7.2 84.6 -126.8
 a_epigastrica_caudalis_superficialis .55 .2 < a_pudenda_externa : 10.9 85 -120.8 | 10.4 82.4 -118.4 | B 9.6 -115 .7 | B 9.4 -110 .7 | B 9.4 -104 .7 | B 9.8 -98 .7 | B 10.4 -92 .7 | B 11 -86 .7 | B 11.4 -80 .7 | B 11.7 -74 .7 | B 12.2 -68 .7 | = 0 .55 1 m
 v_epigastrica_caudalis_superficialis .3 .8 > v_iliaca_externa : = 0 0 .4 m | B 14.2 -65 .8 | B 13.6 -71 .8 | B 13.2 -78 .8 | B 13 -84 .8 | B 12.6 -90 .8 | B 12 -96 .8 | B 11.4 -102 .8 | B 11 -108 .8 | B 11 -113 .8 | 11.6 82.6 -117.2 | 11.8 85.8 -119.6 | 11 88.6 -120.6 | 9.4 91 -120.4 f
 # nerves
-ansa_subclavia .42 .42 : 8.8 98 107.8 f | 8.4 100.6 105.2 | 9 103.6 103.6 | 10.6 106.9 102.4 f
-ansa_subclavia .42 .42 : 8.8 98 107.8 f | 9.8 96.4 105 | 12.4 96.2 102.2 | 13.6 98.8 101.2 | 13 102.4 101 | 10.6 106.9 102.4 f
-ansa_subclavia .42 .42 : -8.9 96.4 108.6 f | -8.2 98.8 107.6 | -8.8 102 105.6 | -10.6 106.9 102.4 f
-ansa_subclavia .42 .42 : -8.9 96.4 108.6 f | -9.8 93.4 105 | -11.6 94 102.6 | -12.2 97 101.8 | -12 101.4 101.4 | -10.6 106.9 102.4 f
+ansa_subclavia .42 .42 : 8.8 98 107.8 f | 10.8 99.8 106.6 | 13 102.8 105 | 13.2 105.8 103.4 | 11.4 107.9 102.4 f
+ansa_subclavia .42 .42 : 8.8 98 107.8 f | 9.8 96.4 105 | 12.4 96.2 102.2 | 13.8 98.8 101.2 | 14 102.4 101 | 13.2 105.8 101.6 | 11.4 107.9 102.4 f
+ansa_subclavia .42 .42 : -8.9 96.4 108.6 f | -8.2 98.8 107.6 | -8.8 102 105.6 | -10.4 105.4 103.4 | -11.4 107.9 102.4 f
+ansa_subclavia .42 .42 : -8.9 96.4 108.6 f | -9.8 93.4 105 | -11.6 94 102.6 | -12.2 97 101.8 | -12.2 101.4 101.4 | -12.2 105 101.8 | -11.4 107.9 102.4 f
 n_vagus .85 .6 < truncus_vagosympathicus : 9 97 106 | 4.6 97.2 101 | 3.2 97.6 96 | 3.2 98.4 91.5 | 5.6 98 84.5 | 7.6 97.4 78 | 8.3 96.6 71 | 7 96.6 63 | 3.4 96 55 | O 47 2.4 -3.3 | O 40 1.2 -3.4 | O 33 .8 -3.4 | O 26 .8 -3.4 | 1.8 92 17 | -1.6 91 8 | -4 89.4 1
 n_vagus .8 .6 : -9 97.6 110 f | -8.8 94.2 106.4 | -8.6 94 102.8 | -8.6 95.8 99 | -9 99 94 | -9.8 101.4 87 | -10 102.4 80 | -9.4 103.4 73 | -7.6 103.6 66 | -6.4 104.6 59 | O 50 -1.2 3.5 | O 40 -.8 3.4 | O 33 -.6 3.4 | O 26 .4 3.4 | 8 101.4 17 | 4 102.6 9 | -1 105 0
 n_vagus .5 .4 < n_vagus : 6 96.8 60 | 2.4 97.6 53 | O 45 2.6 2.2 | O 38 0 3.4
