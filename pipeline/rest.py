@@ -306,17 +306,3 @@ def flow(G, mm, hard=None):
             n, i, e = E[o]; Y = at(n, i, e).copy(); k_ = min(6, len(Y) - 1); f = np.linspace(1, 0, k_ + 1)[:-1, None]; Y[:k_] += (Z[m] - Y[0]) * f * f * (3 - 2 * f); G[n][i] = (Y if e == 0 else Y[::-1], *G[n][i][1:])
         done[f'{E[b][0]}.{E[b][1]} {E[c][0]}.{E[c][1]}'] = (round(float(bend)), round(float(np.linalg.norm(Z[m] - old) / mm), 1))
     return done
-def dress(Q, NV, VS, mm, A):
-    """the skin goes over everything: where a muscle, a vein or a nerve would come through, it gives way outwards"""
-    mm = mm if mm < 1 else 1.8; q = next(q for q in Q if q['id'] == 'cutis'); mir = np.array([-1., 1, 1]); T = []; v = q['v']; n = np.asarray(q['n'], float); done = np.zeros(len(v))
-    solid = [(p['v'], np.zeros(len(p['v']))) for p in Q if p['sys'] in ('hueso', 'musculo') or p['id'][:3] in ('gl_', 'ln_')]; lines = [(np.asarray(p[0]), np.broadcast_to(p[1], len(p[0]))) for G in (NV, VS) for L in G.values() for p in L]
-    for g in (solid, lines): X, R = np.concatenate([x for x, _ in g]), np.concatenate([r for _, r in g]); T.append((cKDTree(np.r_[X, X * mir]), np.r_[R, R]))
-    for _ in range(4):
-        need = np.zeros(len(v))
-        for t, R in T:
-            d, i = t.query(v, k=40, distance_upper_bound=8 * mm); ok = np.isfinite(d); i = np.where(ok, i, 0); e = t.data[i] - v[:, None]; h = (e * n[:, None]).sum(2); l = np.sqrt(np.maximum((e * e).sum(2) - h * h, 0)); need = np.maximum(need, np.where(ok, (h + R[i] + .45 * mm) * np.clip(1.3 - (l / (3.2 * mm))**2, 0, 1), 0).max(1))
-        need = np.clip(need, 0, 5 * mm); d0 = need.copy()
-        if need.max() < .05 * mm: break
-        for _ in range(7): need = np.maximum(d0, A @ need)
-        v = v + n * need[:, None]; done += need; n = vnormals(v, q['f'])
-    q['v'] = v; q['n'] = n; return int((done > .1 * mm).sum()), round(float(done.max() / mm), 1)

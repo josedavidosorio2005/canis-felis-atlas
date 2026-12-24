@@ -225,7 +225,7 @@ void main(){
       #endif
       if (ojo && uEstilo == 1) discard;
       float parpado = smoothstep(1.55, 1.05, length(vec2(al, ar))) * step(0., e.z); vec3 nm = normalize(uLado > .5 ? vN * vec3(-1., 1., 1.) : vN); vec3 dir = peine(vP, nm, uAlto, uOjoC.xyz);
-      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10); vec3 b = manto(vP, mech); b = mix(b, uEspecie == 1 ? vec3(.47, .33, .27) : vec3(.42, .27, .20), smoothstep(.25, 1., vA.x) * .8); b = mix(b, vec3(.018, .014, .012), parpado * .9);
+      float mech = hebras(vP / uEsc + 1.7, dir, .55, .10); vec3 b = manto(vP, mech); b = mix(b, vTipo > 1.5 ? vCol.rgb : uEspecie == 1 ? vec3(.47, .33, .27) : vec3(.42, .27, .20), smoothstep(.25, 1., vA.x) * .8); b = mix(b, vec3(.018, .014, .012), parpado * .9);
       bool oreja = vId - (uLado > .5 ? 1024. : 0.) < uBase + .5; if (oreja) { b = uEspecie == 1 ? mix(vec3(.23, .165, .115), vec3(.50, .30, .24), smoothstep(.15, .6, nm.z)) : mix(vec3(.075, .048, .033), vec3(.30, .19, .13), smoothstep(.15, .6, nm.z)); ao *= mix(1., .62, smoothstep(.0, .6, nm.z)); }
       { vec2 a = vP.yz - uBoca.xy, c = uBoca.zw - uBoca.xy; float t = dot(a, c) / dot(c, c), d = abs(a.x * c.y - a.y * c.x) / length(c); float u = uNariz.w, w = u * mix(.17, .07, clamp(t, 0., 1.)); float lab = smoothstep(w * 1.7, w * .5, d) * smoothstep(1.04, .97, t) * step(-.6, t); float fil_ = smoothstep(u * .13, u * .05, abs(vP.x)) * step(0., dot(a, vec2(-c.y, c.x)) * sign(c.x + 1e-5) * 0. + 1.) * smoothstep(u * 2.0, u * 1.5, length(vP - uNariz.xyz)) * step(vP.y, uNariz.y); b = mix(b, vec3(.030, .018, .016), max(lab, fil_) * .93); ao *= 1. - .5 * lab; }
       if (ojo) {                                                                   // the eyeball behind the lids, found along the line of sight

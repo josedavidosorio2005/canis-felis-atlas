@@ -223,6 +223,7 @@ def build(sp):
     from mantle import mantle, epitrochlear
     if cat: q, hold['epitrochleoanconeus'], say = epitrochlear(Q, NV, VS, mm); Q.append(q); print(sp, 'over the ulnar nerve; the others gave way', say)
     new, more = mantle(Q, NV, VS, mm, sp, T); Q += new; hold |= more; print(sp, 'in the skin', {q['id']: len(q['f']) for q in new}, 'laid again', lift(Q, mm, (-1,)), round(time.time() - t0, 1), 's')
+    from wrap import wrap, outlets, cover; hide_ = wrap(Q, NV, VS, mm, sp); print(sp, 'scrotum, prepuce, vulva and anus', outlets(Q, NV, VS, hide_, mm if mm < 1 else 1.8, sp), round(time.time() - t0, 1), 's')
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
@@ -236,12 +237,14 @@ def build(sp):
                 Q[i]['ao'] = x
     same = [q for q in Q if q.get('fijo')]; V = np.concatenate([q['v'] for q in same]); x = np.concatenate([q['ao'] for q in same]); _, i = np.unique(np.round(V / (.01 * mm)).astype(np.int64), axis=0, return_inverse=True); i = i.reshape(-1); x = (np.bincount(i, x) / np.bincount(i))[i]; o = 0     # one shade on each side of a seam
     for q in same: q['ao'] = x[o:o + len(q['v'])]; o += len(q['v'])
+    for q in Q:
+        if 'thin' in q: q['flag'] = q.pop('thin')                             # where the hair is thin
     print(sp, 'occlusion', round(time.time() - t0, 1), 's')
     fat(Q, CT, mm)
     from rest import graft; print(sp, 'joined to its trunk (mm of cat)', graft(Q, NV, VS, mm))
     from rest import bones, flow, off_gut; hard = bones(Q, mm); print(sp, 'elbows made round (degrees, mm of cat)', flow(NV, mm, hard), flow(VS, mm, hard), 'vessels led out of the gut', off_gut(Q, VS, mm), 'and joined again', graft(Q, NV, VS, mm))
     from ways import seat; print(sp, 'ganglia on the sympathetic trunk', seat(Q, NV, VS, GG, mm, sp))
-    from rest import dress; k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', dress(Q, NV, VS, mm, ring(len(k['v']), k['f'])))
+    k = next(q for q in Q if q['id'] == 'cutis'); print(sp, 'skin gives way at', cover(Q, NV, VS, mm, sp, hide_))
     if teat is not None:
         q = papillae(k, teat, mm); Q.append(q); P = teat[0] * [[[1, 1, 1]], [[-1, 1, 1]]]; P = P.reshape(-1, 3); u = mm if mm < 1 else 1.8; d = cKDTree(P).query(k['v'])[0] / u; z = k['v'][:, 2] / u; zt = P[:, 2] / u; low = np.clip((-np.asarray(k['n'])[:, 1] - .45) / .4, 0, 1) * np.clip((20 - np.abs(k['v'][:, 0]) / u) / 9, 0, 1) * np.clip((z - zt.min() + 24) / 12, 0, 1) * np.clip((zt.max() - 8 - z) / 40, 0, 1) * (k['v'][:, 1] / u > P[:, 1].min() / u - 6); k['flag'] = np.maximum(np.exp(-(d / 6.)**2), .62 * low)     # of the skin: 1 where the hair is thin
     return sp, dict(Q=Q, X=(R_, g, mid, sc), att={n: F_[n][3:] for n in mus} | hold, nerves=NV, ganglia=GG, vessels=VS, eye=eye, mm=mm, mouth=HD.h.inside['mouth'])
@@ -264,7 +267,7 @@ def ao_group(k):
     s = k.rstrip('0123'); q = [(i, p) for i, p in enumerate(SH['Q']) if p['sys'] == s and (s != 'musculo' or p['capa'] == int(k[-1]))]
     if not q: return []
     v = np.concatenate([p['v'] for _, p in q]); n = np.concatenate([p['n'] for _, p in q]); r = ao(v, n, SH['ctx'][k], SH['dm'][s]); o = 0; out = []
-    for i, p in q: out.append((i, r[o:o + len(p['v'])])); o += len(p['v'])
+    for i, p in q: out.append((i, ao(p['v'], p['n'], SH['ctx']['musculo1'], SH['dm'][s]) if p['id'] == 'sphincter_colli_profundus' else r[o:o + len(p['v'])])); o += len(p['v'])      # that one lies under another muscle of the skin
     return out
 if __name__ == '__main__':
     for sp in (sys.argv[1:] or ['gato', 'perro']): _, R = build(sp); save(R, f'final_{sp}.pkl')
