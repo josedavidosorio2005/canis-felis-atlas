@@ -13,13 +13,13 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
 | | Perro | Gato |
 |---|---|---|
 | Huesos, dientes y cartílagos | 193 | 189 |
-| Músculos, ligamentos y discos | 276 | 277 |
+| Músculos, ligamentos y discos | 278 | 279 |
 | Nervios y ganglios | 123 | 123 |
 | Arterias y venas | 130 | 130 |
-| Órganos, glándulas y piel | 78 | 77 |
+| Órganos, glándulas y piel | 83 | 82 |
 | Partes del encéfalo | 12 | 12 |
 
-- **821 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **99 accidentes óseos** señalados sobre el hueso.
+- **828 fichas** con origen, inserción, inervación, acción, función y nota clínica, y **105 accidentes óseos** señalados sobre el hueso.
 - **El cráneo hueso por hueso**, por fuera y por dentro: 17 piezas en el perro y 18 en el gato, además de la mandíbula y cada diente. Se estudian juntas o separadas.
 - **Tres vistas:** realista, holograma (con modo pirámide para el teléfono) y radiografía simulada.
 - **Disección:** quita capas, aísla una parte, mira a través de lo que la cubre, sepáralas, corta en tres planos o pon rótulos.
@@ -33,7 +33,7 @@ Funciona en el navegador, en el computador y en el teléfono. No necesita cuenta
   - Un escaneo solo registra la superficie. La cara interna de los huesos, las raíces y los alvéolos de los dientes, los senos frontales, el etmoides, las conchas nasales, el vómer y la porción petrosa son modelos didácticos ajustados a esa cavidad.
   - Se enderezó el hocico del perro, se cerraron o abrieron pequeñas zonas dañadas y se alisaron las inscripciones del ejemplar del gato. Sus incisivos superiores se perdieron y son modelados.
 - **Resto del esqueleto del perro.** Escápula, pelvis, huesos largos, atlas, C7, L1 y cuatro costillas son escaneos de huesos reales. El sacro y las vértebras T2 a T9 y L2 a L7 se ajustaron desde escaneos de coyote, y las demás costillas desde las reales. Manos, pies, esternón, cola y el resto de vértebras se adaptaron del esqueleto del gato.
-- **Columna.** En los dos esqueletos faltaba el diente del axis y venían cerrados los agujeros por donde sube la arteria vertebral y una parte del conducto vertebral (el lomo y el sacro del perro, el sacro del gato y las primeras vértebras de la cola). El diente es un modelo didáctico y los conductos se abrieron con código; la médula va centrada en ellos.
+- **Columna.** En los dos esqueletos faltaba el diente del axis y venían cerrados los agujeros por donde sube la arteria vertebral y una parte del conducto vertebral (el lomo y el sacro del perro, el sacro del gato y las primeras vértebras de la cola). El diente es un modelo didáctico y los conductos se abrieron con código; la médula va centrada en ellos. También se completaron con código los agujeros del sacro, y las costillas de las dos especies se asentaron en sus articulaciones con las vértebras.
 - **Huesos pequeños.** La rótula de las dos especies, la tróclea del fémur del gato, los sesamoideos, el primer carpiano, la clavícula del gato y los huesecillos del oído no estaban en los escaneos: son modelos didácticos.
 - **Posturas corregidas.** Los huesos de los miembros del perro son piezas sueltas: se articularon entre sí con el esqueleto del gato como guía. En las dos especies se corrigió la articulación del tarso, donde el astrágalo y el calcáneo no encajaban, y se modeló de nuevo la cabeza del astrágalo. También se levantó la raíz de la cola y se separaron un poco los muslos por debajo de la sínfisis de la pelvis.
 - **Resto del esqueleto y músculos superficiales del gato.** Modelo esculpido a mano, no un escaneo. Los músculos superficiales del perro son ese mismo modelo adaptado a su esqueleto.

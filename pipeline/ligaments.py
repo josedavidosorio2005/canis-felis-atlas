@@ -285,6 +285,16 @@ SEAMS = dict(perro=dict(symphysis_pelvina=('coxae', (91, 103, -154, -127), 'x', 
              gato=dict(symphysis_pelvina=('coxae', (51, 60, -174, -149), 'x', 2.6, .28), symphysis_mandibulae=('mandibula', (40, 52, 241, 256), 'x', .35, .07)))
 SPAN = dict(perro=dict(lig_interosseum_antebrachii=('radius', 'ulna', .24, .5, .42), membrana_interossea_antebrachii=('radius', 'ulna', .5, .9, .13), membrana_interossea_cruris=('tibia', 'fibula', .14, .5, .13)),
             gato=dict(lig_interosseum_antebrachii=('radius', 'ulna', .22, .42, .36), membrana_interossea_antebrachii=('radius', 'ulna', .42, .88, .13), membrana_interossea_cruris=('tibia', 'fibula', .14, .8, .13)))
+def ribs(S, sp):
+    """the table of the ligaments of the ribs, from the places of their joints: the fan from the head of each rib to the two bodies that it touches, and the short band from beyond its tubercle to the transverse process"""
+    T = []; row = lambda n, view, a, b: f'{n} {view} ' + ' '.join(f'{x:.2f}' for x in (*a, *b))
+    for i in range(1, 14):
+        r, own = S.by[f'rib{i}']['v'], S.by[f't{i}']['v']; m = r[r[:, 0].argmin()]; e = np.linalg.norm(r - m, axis=1); x, _, z = r[e < 2.4].mean(0); k = np.flatnonzero((e > 4.5) & (e < 13)); d, _ = cKDTree(own).query(r[k]); _, ty, tz = r[k[d.argmin()]]
+        for n, sg in ((f't{i - 1}' if i > 1 else 'c7', 1), (f't{i}', -1)):
+            if sg > 0 and i > 10: continue                                   # the last three touch only their own vertebra
+            T.append(f'lig_capitis_costae_radiatum .14 3 fine broad : ' + row(f'rib{i}', 've', (x + .9, z + .15 * sg), (x + .7, z + 1. * sg)) + ' | ' + row(n, 've', (x - 2.2, z + .6 * sg), (x - 1.6, z + 2.7 * sg)))
+        if i < 11: T.append(f'lig_costotransversarium .16 3 fine : ' + row(f'rib{i}', 'la', (ty - 1.7, tz + .7), (ty - 1.7, tz - .7)) + ' | ' + row(f't{i}', 'la', (ty + 1.1, tz + .7), (ty + 1.1, tz - .7)))
+    return {sp: '\n'.join(T)}
 def special(S, sp):
     """what a table of bands cannot say"""
     out, hold = {}, {}
@@ -326,7 +336,7 @@ def aside(q, plate, mid, words):
 def ligaments(Q, mm, sp):
     """makes them all on the finished muscles, which give way -> the new parts and where each one holds"""
     u = mm if mm < 1 else 1.8; old = [q for q in Q if q['sys'] in ('hueso', 'musculo')]; L = [dict(q, v=np.asarray(q['v'], float) / u) for q in old]; by = {q['id']: q for q in L}; S = Set(by, sp); out, hold, under = {}, {}, {}
-    for T in (LIMBS, TRUNK, JAW): o, h, b = bands(S, T, sp); out |= o; hold |= h; under |= b
+    for T in (LIMBS, TRUNK, JAW, ribs(S, sp)): o, h, b = bands(S, T, sp); out |= o; hold |= h; under |= b
     o, h = special(S, sp); out |= o; hold |= h; moved = {}
     if 'lig_nuchae' in by: v = by['lig_nuchae']['v']; a = v.mean(0); d = np.linalg.svd(v - a, full_matrices=False)[2][0]; t = (v - a) @ d; k = np.linspace(t.min(), t.max(), 24); out['lig_nuchae'] = [(None, (np.array([v[np.argsort(np.abs(t - x))[:14]].mean(0) for x in k]), None, .85), 3, ('cord',))]
     for q in L:

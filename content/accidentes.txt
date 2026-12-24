@@ -30,18 +30,24 @@ m_cond|mandibula|Apófisis condilar|Processus condylaris|Forma la articulación 
 m_ang|mandibula|Apófisis angular|Processus angularis|Inserción del masetero y del pterigoideo medial.
 m_fosa|mandibula|Fosa masetérica|Fossa masseterica|Depresión lateral de la rama donde se inserta el masetero.
 at_ala|c1|Ala del atlas|Ala atlantis|Apófisis transversa ancha, palpable detrás de la mandíbula.
+at_fovl|c1|Agujero vertebral lateral|Foramen vertebrale laterale|Salida del primer nervio cervical y entrada de la arteria vertebral al conducto.
 ax_diente|c2|Diente del axis|Dens axis|Eje sobre el que gira el atlas; su falta o fractura causa inestabilidad atlantoaxial.
 ax_espina|c2|Apófisis espinosa del axis|Processus spinosus|Lámina alta que se proyecta sobre el atlas.
+c4_fotr|c4|Agujero transverso|Foramen transversarium|La fila de agujeros de C6 a C1 lleva la arteria, la vena y el nervio vertebrales. C7 no lo tiene.
 c6_lam|c6|Lámina ventral de C6|Lamina ventralis|Permite reconocer C6 en la radiografía.
 t1_esp|t1|Apófisis espinosa torácica|Processus spinosus|Las primeras torácicas tienen las espinas más largas: forman la cruz.
 t11_anti|t11|Vértebra anticlinal|Vertebra anticlinalis|T11: su espina es casi vertical y cambia la dirección de las siguientes. Referencia radiográfica y quirúrgica.
 l4_trans|l4|Apófisis transversa lumbar|Processus transversus|Se dirige hacia craneal y ventral.
 l3_mam|l3|Apófisis mamilar|Processus mamillaris|Origen de los músculos multífidos.
+l6_foin|l6|Agujero intervertebral|Foramen intervertebrale|Entre L6 y L7: sale el sexto nervio lumbar. Un disco herniado hacia el lado lo comprime.
 l7_ls|l7|Espacio lumbosacro (L7-S1)|Spatium lumbosacrale|Lugar de la inyección epidural: depresión palpable entre L7 y el sacro, entre las alas del ilion.
 sac_ala|sacrum|Ala del sacro|Ala ossis sacri|Se une al ilion en la articulación sacroilíaca.
 sac_prom|sacrum|Promontorio|Promontorium|Borde craneoventral del sacro; límite dorsal de la entrada de la pelvis.
 sac_cresta|sacrum|Cresta sacra media|Crista sacralis mediana|Fusión de las apófisis espinosas del sacro.
+sac_fopel|sacrum|Agujeros sacros pelvianos|Foramina sacralia pelvina|Dos por lado: salen las ramas ventrales de S1 y S2 hacia el plexo sacro.
+sac_fodor|sacrum|Agujeros sacros dorsales|Foramina sacralia dorsalia|Salida de las ramas dorsales sacras, que dan los nervios cluniales medios.
 r_cab|rib7|Cabeza de la costilla|Caput costae|Se articula con los cuerpos de dos vértebras vecinas.
+r_tub|rib7|Tubérculo de la costilla|Tuberculum costae|Se articula con la apófisis transversa de la vértebra de su mismo número.
 r_ang|rib7|Ángulo de la costilla|Angulus costae|Punto de curvatura máxima; se toma como referencia en los bloqueos intercostales.
 r_ccj|rib7|Unión costocondral|Articulatio costochondralis|Unión de la costilla ósea con su cartílago; se ensancha en el raquitismo.
 st_man|st1|Manubrio del esternón|Manubrium sterni|Primera esternebra; se palpa en la base del cuello.

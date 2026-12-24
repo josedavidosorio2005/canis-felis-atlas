@@ -215,7 +215,9 @@ def build(sp):
     from head_vessels import head_vessels; print(sp, 'vessels of the head', head_vessels(Q, NV, VS, mm, sp))
     if os.environ.get('ATLAS_BENCH'): save(dict(Q=Q, nerves=NV, vessels=VS, ganglia=GG, eye=eye, mm=mm), f'bank_{sp}.pkl')          # to try out the paths of the cords without the whole
     from ways import lay; print(sp, 'cords of the limbs', lay(Q, NV, VS, mm, sp, eye), round(time.time() - t0, 1), 's')
-    from small_bones import beside_dens; VS['plexus_vertebralis_internus'] = beside_dens(VS['plexus_vertebralis_internus'], sp, mm if mm < 1 else 1.8)
+    from cord import sinuses; print(sp, 'veins on the floor of the canal', sinuses(Q, NV, VS, mm, sp))
+    from cord import horsetail; print(sp, 'roots in the sacrum', horsetail(Q, NV, mm, sp))
+    from lymph import nodes; new, say = nodes(Q, VS, mm, sp); Q += new; print(sp, 'nodes and parathyroids', say)
     # ---- ambient occlusion ------------------------------------------------------------------------------------------------
     mir = np.array([-1., 1, 1]); tri = lambda L_: np.concatenate([q['v'][q['f']] for q in L_] + [q['v'][q['f']] * mir for q in L_ if q['side'] == 'P']); bones = [q for q in Q if q['sys'] == 'hueso']; tb = tri(bones); ctx = {'hueso': tb, 'encefalo': tri([q for q in Q if q['sys'] == 'encefalo']), 'piel': tri([q for q in Q if q['sys'] == 'piel'])}
     heart = [q for q in Q if q['sys'] in ('organo', 'tronco')]; hide = ('vagina', 'uterus', 'ovarium', 'urethra_feminina', 'gl_mammaria', 'penis', 'testis', 'prostata', 'os_penis', 'urethra_masculina', 'epididymis', 'ductus_deferens', 'gl_bulbourethralis'); ctx['organo'] = ctx['tronco'] = tri([q for q in heart if q['id'] not in hide and not q['id'].startswith('ln_')])
